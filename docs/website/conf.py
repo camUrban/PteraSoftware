@@ -232,6 +232,11 @@ napoleon_attr_annotations = True
 html_theme = "furo"
 html_title = "PteraSoftware"
 html_favicon = "favicon/favicon.ico"
+# Give every page a canonical link, which tells search engines the preferred URL for the
+# page when the same content is served at more than one address. Read the Docs provides
+# the URL through this environment variable during its builds. A local build has no such
+# variable and falls back to "/".
+html_baseurl = os.environ.get("READTHEDOCS_CANONICAL_URL", "/")
 # Drop the "View this page" source link (and the _sources/*.txt dump it points to) so no
 # page exposes a link to its underlying source.
 html_show_sourcelink = False

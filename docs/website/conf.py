@@ -61,7 +61,6 @@ autodoc_mock_imports = [
 project = "PteraSoftware"
 author = "Cameron Urban and contributors"
 CURRENT_YEAR = datetime.now().year
-# noinspection PyShadowingBuiltins
 copyright = f"{CURRENT_YEAR}, {author}"
 
 # -- General configuration ---------------------------------------------------
@@ -533,7 +532,6 @@ def setup(app: Any) -> None:
     app.connect("autodoc-skip-member", skip_deprecated_members)
 
     # Copy extra assets to the site root after build
-    # noinspection PyShadowingNames
     def _copy_extra_assets(app: Any, exception: Exception | None) -> None:
         if exception is not None:
             return

@@ -123,7 +123,6 @@ class TestOperatingPoint(unittest.TestCase):
 
         for invalid_rho in invalid_rho_values:
             with self.subTest(invalid_rho=invalid_rho):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.OperatingPoint(rho=invalid_rho)
 
@@ -142,7 +141,6 @@ class TestOperatingPoint(unittest.TestCase):
 
         for invalid_vCg in invalid_vCg_values:
             with self.subTest(invalid_vCg=invalid_vCg):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.OperatingPoint(vCg__E=invalid_vCg)
 
@@ -239,7 +237,6 @@ class TestOperatingPoint(unittest.TestCase):
 
         for invalid_nu in invalid_nu_values:
             with self.subTest(invalid_nu=invalid_nu):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.OperatingPoint(nu=invalid_nu)
 
@@ -964,7 +961,6 @@ class TestOperatingPoint(unittest.TestCase):
 
         for invalid_angles in invalid_angles_values:
             with self.subTest(invalid_angles=invalid_angles):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.OperatingPoint(
                         angles_E_to_BP1_izyx=invalid_angles,
@@ -1034,7 +1030,6 @@ class TestOperatingPoint(unittest.TestCase):
 
         for invalid_cg in invalid_cg_values:
             with self.subTest(invalid_cg=invalid_cg):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.OperatingPoint(CgP1_E_Eo=invalid_cg)
 

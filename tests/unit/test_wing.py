@@ -64,7 +64,6 @@ class TestWing(unittest.TestCase):
         # Test non-list raises error.
         bad_wing_cross_sections: Any = "not a list"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(wing_cross_sections=bad_wing_cross_sections)
 
         # Test single WingCrossSection raises error (need at least 2).
@@ -270,7 +269,6 @@ class TestWing(unittest.TestCase):
         invalid_types: list[Any] = [0, 5, -1, 10, "invalid", None]
         for invalid_type in invalid_types:
             with self.subTest(invalid_type=invalid_type):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     wing._generate_mesh(invalid_type)
 
@@ -443,7 +441,6 @@ class TestWing(unittest.TestCase):
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
         bad_Ler_Gs_Cgs: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
                 Ler_Gs_Cgs=bad_Ler_Gs_Cgs,
@@ -456,7 +453,6 @@ class TestWing(unittest.TestCase):
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
         bad_angles_Gs_to_Wn_ixyz: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
                 angles_Gs_to_Wn_ixyz=bad_angles_Gs_to_Wn_ixyz,
@@ -467,7 +463,6 @@ class TestWing(unittest.TestCase):
             geometry_fixtures.make_root_wing_cross_section_fixture()
         )
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
@@ -492,7 +487,6 @@ class TestWing(unittest.TestCase):
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
         bad_symmetric: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
                 symmetric=bad_symmetric,
@@ -505,7 +499,6 @@ class TestWing(unittest.TestCase):
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
         bad_mirror_only: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
                 mirror_only=bad_mirror_only,
@@ -518,7 +511,6 @@ class TestWing(unittest.TestCase):
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
         bad_explode_into_strips: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
                 explode_into_strips=bad_explode_into_strips,
@@ -545,7 +537,6 @@ class TestWing(unittest.TestCase):
         tip_wing_cross_section = geometry_fixtures.make_tip_wing_cross_section_fixture()
         bad_name: Any = 123
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Wing(
                 wing_cross_sections=[root_wing_cross_section, tip_wing_cross_section],
                 name=bad_name,
@@ -1426,7 +1417,6 @@ class TestWingDeepCopy(unittest.TestCase):
         # Attempting to call append should raise AttributeError.
         wing_cross_sections: Any = wing.wing_cross_sections
         with self.assertRaises(AttributeError):
-            # noinspection PyUnresolvedReferences
             wing_cross_sections.append(self.root_wing_cross_section)
 
     def test_deepcopy_preserves_geometric_properties(self) -> None:
@@ -1607,7 +1597,6 @@ class TestWingDiagram(unittest.TestCase):
 
         bad_save: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             wing.diagram(save=bad_save)
 
 

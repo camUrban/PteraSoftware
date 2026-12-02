@@ -3741,7 +3741,6 @@ class TestFreeFlightUnsteadyProblemRoundTrip(unittest.TestCase):
         :return: None
         """
 
-        # noinspection PyUnusedLocal
         def external_loads_fn(
             operating_point: OperatingPoint, airplane: Airplane
         ) -> tuple[np.ndarray, np.ndarray]:
@@ -3767,7 +3766,6 @@ class TestFreeFlightUnsteadyProblemRoundTrip(unittest.TestCase):
         :return: None
         """
 
-        # noinspection PyUnusedLocal
         def external_loads_fn(
             operating_point: OperatingPoint, airplane: Airplane
         ) -> tuple[np.ndarray, np.ndarray]:

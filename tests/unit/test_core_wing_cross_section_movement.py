@@ -402,7 +402,6 @@ class TestCoreWingCrossSectionMovement(unittest.TestCase):
 
         # Test invalid types raise error.
         bad_amp: Any = "invalid"
-        # noinspection PyTypeChecker
         with self.assertRaises((TypeError, ValueError)):
             _core.CoreWingCrossSectionMovement(
                 base_wing_cross_section=base_wing_cross_section,
@@ -845,13 +844,11 @@ class TestCoreWingCrossSectionMovement(unittest.TestCase):
         core_wing_cross_section_movement = self.basic_core_wing_cross_section_movement
 
         # Test invalid num_steps.
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_wing_cross_section_movement._generate_wing_cross_sections(
                 num_steps=0, delta_time=0.01
             )
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_wing_cross_section_movement._generate_wing_cross_sections(
                 num_steps=-1, delta_time=0.01
@@ -864,13 +861,11 @@ class TestCoreWingCrossSectionMovement(unittest.TestCase):
             )
 
         # Test invalid delta_time.
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_wing_cross_section_movement._generate_wing_cross_sections(
                 num_steps=10, delta_time=0.0
             )
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_wing_cross_section_movement._generate_wing_cross_sections(
                 num_steps=10, delta_time=-0.01

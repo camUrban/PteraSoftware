@@ -87,7 +87,6 @@ class TqdmLoggingHandler(logging.Handler):
         :return: None
         """
         # Catch all exceptions to prevent logging failures from crashing the program.
-        # noinspection PyBroadException
         try:
             msg = self.format(record)
             tqdm.write(msg, file=self.stream)

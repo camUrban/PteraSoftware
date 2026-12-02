@@ -202,7 +202,6 @@ class TestCoreAirplaneMovement(unittest.TestCase):
 
         # Test invalid types raise error.
         bad_amp: Any = "invalid"
-        # noinspection PyTypeChecker
         with self.assertRaises((TypeError, ValueError)):
             _core.CoreAirplaneMovement(
                 base_airplane=base_airplane,
@@ -395,11 +394,9 @@ class TestCoreAirplaneMovement(unittest.TestCase):
         airplane_movement = self.basic_airplane_movement
 
         # Test invalid num_steps.
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             airplane_movement._generate_airplanes(num_steps=0, delta_time=0.01)
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             airplane_movement._generate_airplanes(num_steps=-1, delta_time=0.01)
 
@@ -410,11 +407,9 @@ class TestCoreAirplaneMovement(unittest.TestCase):
             )
 
         # Test invalid delta_time.
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             airplane_movement._generate_airplanes(num_steps=10, delta_time=0.0)
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             airplane_movement._generate_airplanes(num_steps=10, delta_time=-0.01)
 

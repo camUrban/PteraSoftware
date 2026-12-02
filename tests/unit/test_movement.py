@@ -126,7 +126,6 @@ class TestMovement(unittest.TestCase):
             base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
         )
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             ps.Movement(
                 airplane_movements=airplane_movements,
@@ -144,7 +143,6 @@ class TestMovement(unittest.TestCase):
             base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
         )
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             ps.Movement(
                 airplane_movements=airplane_movements,
@@ -271,7 +269,6 @@ class TestMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -5, 2.5, "three"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.Movement(
                         airplane_movements=airplane_movements,
@@ -301,7 +298,6 @@ class TestMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -5, 2.5, "ten"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.Movement(
                         airplane_movements=airplane_movements,
@@ -331,7 +327,6 @@ class TestMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -5, 2.5, "hundred"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.Movement(
                         airplane_movements=airplane_movements,
@@ -1222,7 +1217,6 @@ class TestMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -1, 2.5, "three"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.Movement(
                         airplane_movements=airplane_movements,
@@ -2577,7 +2571,6 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         # num_steps, so the best is at min_num_steps (lower bound = largest delta_time).
         # This mirrors the original 1.0 / delta_time shape via delta_time = lcm_period /
         # num_steps.
-        # noinspection PyUnusedLocal,PyShadowingNames
         def mock_cached_mismatches(
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,
@@ -2638,7 +2631,6 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         # num_steps, so the best is at max_num_steps (upper bound = smallest
         # delta_time). Mirrors the original delta_time * 10.0 shape via delta_time =
         # lcm_period / num_steps.
-        # noinspection PyUnusedLocal,PyShadowingNames
         def mock_cached_mismatches(
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,

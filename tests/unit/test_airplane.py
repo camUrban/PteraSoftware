@@ -44,13 +44,11 @@ class TestAirplane(unittest.TestCase):
         # Test non-list raises error
         bad_wings: Any = "not a list"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airplane(wings=bad_wings)
 
         # Test non-Wing objects raise error
         non_wing_list: Any = ["not a wing"]
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airplane(wings=non_wing_list)
 
         # Test mixed valid and invalid Wings
@@ -70,13 +68,11 @@ class TestAirplane(unittest.TestCase):
         test_wing = geometry_fixtures.make_type_1_wing_fixture()
         bad_name: Any = 123
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airplane(wings=[test_wing], name=bad_name)
 
         test_wing = geometry_fixtures.make_type_1_wing_fixture()
         none_name: Any = None
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airplane(wings=[test_wing], name=none_name)
 
     def test_Cg_GP1_CgP1_parameter_validation(self) -> None:
@@ -108,7 +104,6 @@ class TestAirplane(unittest.TestCase):
             with self.subTest(invalid_position=invalid_position):
                 # Create fresh fixture since Wings can only be processed once
                 test_wing = geometry_fixtures.make_type_1_wing_fixture()
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.Airplane(wings=[test_wing], Cg_GP1_CgP1=invalid_position)
 
@@ -139,7 +134,6 @@ class TestAirplane(unittest.TestCase):
         test_wing = geometry_fixtures.make_type_1_wing_fixture()
         bad_weight: Any = "heavy"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airplane(wings=[test_wing], weight=bad_weight)
 
     def test_reference_dimensions_default_behavior(self) -> None:
@@ -175,7 +169,6 @@ class TestAirplane(unittest.TestCase):
         test_wing = geometry_fixtures.make_type_1_wing_fixture()
         bad_b_ref: Any = "large"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airplane(wings=[test_wing], b_ref=bad_b_ref)
 
     def test_s_ref_none_with_vertical_first_wing_raises(self) -> None:
@@ -1008,7 +1001,6 @@ class TestAirplaneDeepCopyWithCgGP1CgP1(unittest.TestCase):
 
         for invalid_position in invalid_positions:
             with self.subTest(invalid_position=invalid_position):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     original._deep_copy_with_Cg_GP1_CgP1(invalid_position)
 
@@ -1023,7 +1015,6 @@ class TestAirplaneDeepCopyWithCgGP1CgP1(unittest.TestCase):
         npt.assert_array_equal(copied.Cg_GP1_CgP1, new_position)
 
         for i, (orig_wing, copied_wing) in enumerate(zip(original.wings, copied.wings)):
-            # noinspection PyUnresolvedReferences
             with self.subTest(wing_index=i):
                 self.assertIsNot(orig_wing, copied_wing)
                 self.assertEqual(copied_wing.symmetry_type, orig_wing.symmetry_type)
@@ -1158,7 +1149,6 @@ class TestAirplaneDiagram(unittest.TestCase):
         """Test that diagram raises error for invalid save type."""
         bad_save: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             self.basic_airplane.diagram(save=bad_save)
 
 

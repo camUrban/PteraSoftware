@@ -1132,21 +1132,18 @@ class TestAirfoilEdgeCases(unittest.TestCase):
         """Test that invalid name type raises error."""
         bad_name: Any = 12345
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airfoil(name=bad_name)
 
     def test_invalid_resample_type(self) -> None:
         """Test that invalid resample type raises error."""
         bad_resample: Any = "yes"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airfoil(name="naca0012", resample=bad_resample)
 
     def test_invalid_n_points_per_side_type(self) -> None:
         """Test that invalid n_points_per_side type raises error."""
         bad_n_points_per_side: Any = 100.5
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.Airfoil(name="naca0012", n_points_per_side=bad_n_points_per_side)
 
     def test_outline_with_different_array_types(self) -> None:

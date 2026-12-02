@@ -245,7 +245,6 @@ class TestKeywordOnly(unittest.TestCase):
         """Decorating a callable should raise ValueError when positional_only names a
         parameter the callable does not have."""
 
-        # noinspection unused-parameter
         def target(path: str) -> None:
             pass
 
@@ -256,7 +255,6 @@ class TestKeywordOnly(unittest.TestCase):
         """Decorating a callable should raise ValueError when positional_only names a
         parameter that follows one that becomes keyword-only."""
 
-        # noinspection unused-parameter
         def target(path: str, show: bool = True) -> None:
             pass
 
@@ -266,7 +264,6 @@ class TestKeywordOnly(unittest.TestCase):
     def test_rejects_a_callable_with_a_variadic_parameter(self) -> None:
         """Decorating a callable with a variadic parameter should raise TypeError."""
 
-        # noinspection unused-parameter
         def target(path: str, *args: int) -> None:
             pass
 

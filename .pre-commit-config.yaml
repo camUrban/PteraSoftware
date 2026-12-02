@@ -83,12 +83,12 @@ repos:
         # ABL, gEs), so exclude the reports tree where these blobs live.
         exclude: ^docs/_static/benchmarks/.*\.html$
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: c92afdf2c6ca336aaa8f39e2bd8d48f62dbd8e1f  # frozen: v1.31.1
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
         name: checker  zizmor
   - repo: https://github.com/camUrban/octowrap
-    rev: 62a46fbcec15a7ca270231deaff5e4e51494fbb0  # frozen: v0.7.1
+    rev: 1a79099f1a55548818a8ddba0986217f7562b446  # frozen: v0.8.0
     hooks:
       # On failure, octowrap prints the fix commands, built from the interpreter in
       # pre-commit's cached hook environment so the interactive fix runs against this

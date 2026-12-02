@@ -29,3 +29,5 @@ updates:
       - dependencies
     assignees:
       - camUrban
+    cooldown:
+      default-days: 7

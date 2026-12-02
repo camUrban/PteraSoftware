@@ -24,6 +24,13 @@ black = true
 recursive = true
 force-wrap = true
 
+[tool.rumdl]
+# Only the table rules. Everything else in Markdown is left as written.
+enable = ["MD055", "MD056", "MD058", "MD060", "MD075"]
+
+[tool.rumdl.MD060]
+style = "aligned"
+
 [tool.octowrap]
 line-length = 88
 recursive = true

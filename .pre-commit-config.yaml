@@ -33,6 +33,13 @@ repos:
         additional_dependencies: [tomli]
         args: [--in-place, --config, ./pyproject.toml]
         files: ^(pterasoftware|examples|scripts|tests|validation|docs)/
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: 539ea2e1c5a0eb8adeb5fe0b1e2eb66fa5827042  # frozen: v0.3.5
+    hooks:
+      # Table rules only (see [tool.rumdl] in pyproject.toml).
+      - id: rumdl-check
+        name: fixer    rumdl
+        args: [--fix]
   # Validators: read-only, run against the final state.
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
@@ -122,6 +129,41 @@ repos:
       - id: mypy
         name: checker  mypy
         entry: mypy pterasoftware examples scripts tests validation docs/website
+        language: system
+        always_run: true
+        pass_filenames: false
+      # The upstream deptry hook is itself language: system, so a pinned repo entry
+      # would install nothing. Keep both deptry hooks local, like mypy. This one checks
+      # the code users run against requirements.txt alone, so that code cannot come to
+      # rely on a package that only requirements_dev.txt installs. deptry treats the
+      # contents of each scanned directory as first party, but not the directory itself,
+      # so pterasoftware is named explicitly.
+      - id: deptry-runtime
+        name: checker  deptry-runtime
+        entry: deptry pterasoftware examples tutorials
+        args: [--known-first-party, pterasoftware]
+        language: system
+        always_run: true
+        pass_filenames: false
+      # This one checks the development code against both requirements files. DEP002
+      # (unused dependency) is ignored because most development tools are never
+      # imported. Passing an exclude pattern replaces deptry's defaults, which skip
+      # tests, and the pattern itself skips the generated directories under
+      # docs/website.
+      - id: deptry-dev
+        name: checker  deptry-dev
+        entry: deptry tests scripts validation docs/website
+        args:
+          - --requirements-files
+          - requirements.txt,requirements_dev.txt
+          - --known-first-party
+          - pterasoftware
+          - --known-first-party
+          - tests
+          - --ignore
+          - DEP002
+          - --exclude
+          - docs/website/.+/
         language: system
         always_run: true
         pass_filenames: false

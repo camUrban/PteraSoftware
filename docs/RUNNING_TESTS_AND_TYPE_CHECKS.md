@@ -6,7 +6,7 @@ The guidance below assumes the project's virtual environment has already been cr
 
 ## Linters, Formatters, and Spell-Checkers
 
-Every tool configured as a hook in `.pre-commit-config.yaml` (currently `end-of-file-fixer`, `trailing-whitespace`, `mixed-line-ending`, `fix-byte-order-marker`, `requirements-txt-fixer`, `isort`, `black`, `docformatter`, `check-merge-conflict`, `check-case-conflict`, `check-illegal-windows-names`, `check-symlinks`, `destroyed-symlinks`, `check-yaml`, `check-toml`, `check-xml`, `check-json`, `detect-private-key`, `forbid-submodules`, `check-vcs-permalinks`, `check-executables-have-shebangs`, `check-shebang-scripts-are-executable`, `check-added-large-files`, `debug-statements`, `codespell`, `ascii-only`, `mypy`) must always be invoked through pre-commit, never directly:
+Every tool configured as a hook in `.pre-commit-config.yaml` (currently `end-of-file-fixer`, `trailing-whitespace`, `mixed-line-ending`, `fix-byte-order-marker`, `requirements-txt-fixer`, `isort`, `black`, `docformatter`, `rumdl-check`, `check-merge-conflict`, `check-case-conflict`, `check-illegal-windows-names`, `check-symlinks`, `destroyed-symlinks`, `check-yaml`, `check-toml`, `check-xml`, `check-json`, `detect-private-key`, `forbid-submodules`, `check-vcs-permalinks`, `check-executables-have-shebangs`, `check-shebang-scripts-are-executable`, `check-added-large-files`, `debug-statements`, `codespell`, `zizmor`, `octowrap-check`, `pinned-versions`, `ascii-only`, `private-access`, `mypy`, `deptry-runtime`, `deptry-dev`) must always be invoked through pre-commit, never directly:
 
 ```shell
 pre-commit run --all-files                                 # every hook, every tracked file

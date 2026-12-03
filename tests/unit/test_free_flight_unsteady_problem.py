@@ -350,7 +350,6 @@ class TestFreeFlightUnsteadyProblem(unittest.TestCase):
     def test_external_loads_fn_stored_when_callable(self) -> None:
         """Test that a callable external_loads_fn is stored and returned."""
 
-        # noinspection PyUnusedLocal
         def external_loads_fn(
             operating_point: ps.OperatingPoint,
             airplane: ps.Airplane,

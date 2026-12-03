@@ -9,7 +9,6 @@
 ![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-blue)
 ![types](https://img.shields.io/badge/types-typed-blue)
 ![code style](https://img.shields.io/badge/code_style-black-black)
-![source rank](https://img.shields.io/librariesio/sourcerank/pypi/PteraSoftware?color=blue&label=source%20rank)
 
 ***
 <!-- docs-include-start -->

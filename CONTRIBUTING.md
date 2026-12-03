@@ -95,11 +95,11 @@ Ptera Software uses GitHub Flow to manage code contributions. If this is new to 
     pre-commit install # Install git hooks for automatic code formatting checks
     deactivate
     ```
-    **Note:** If you use PyCharm, the repository includes a pre-configured `.idea` directory with code style settings and inspection profiles. If you use Claude Code, the repository also includes a pre-configured `CLAUDE.md` file and a `.claude` directory with permission and sandbox settings.
+    **Note:** If you use PyCharm, the repository includes a pre-configured `.idea` directory with code style settings and an inspection profile that turns PyCharm's inspections off, because the project relies on the pre-commit hooks, mypy, and the tests instead. If you use Claude Code, the repository also includes a pre-configured `CLAUDE.md` file and a `.claude` directory with permission and sandbox settings.
 
    #### PyCharm Setup
 
-   The repository tracks a small set of `.idea/` files for shared code style and inspection settings, and PyCharm rewrites them on your machine whenever you open the project. To keep these local rewrites out of your commits, run two commands once from the project root after cloning.
+   The repository tracks a small set of `.idea/` files for the shared code style settings and the profile that turns inspections off, and PyCharm rewrites them on your machine whenever you open the project. To keep these local rewrites out of your commits, run two commands once from the project root after cloning.
 
    First, add `.idea/` to your personal exclude file so any new `.idea/` files PyCharm creates do not appear in `git status`. This file lives only in your clone and is never committed:
 

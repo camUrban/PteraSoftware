@@ -51,7 +51,7 @@ pre-commit run --all-files mypy
 ## Internal Names and Access
 
 - A leading underscore marks a name as outside the public API. It does not mark a name as off limits to the rest of the package.
-- Any module in `pterasoftware/`, and any test, may import, read, call, and write any internal name, subject to the contracts in [Classes and Immutability](CLASSES_AND_IMMUTABILITY.md). Those contracts, not the underscore, decide who may write a value. Do not add `# noinspection PyProtectedMember` pragmas or registration patterns to reach an internal name.
+- Any module in `pterasoftware/`, and any test, may import, read, call, and write any internal name, subject to the contracts in [Classes and Immutability](CLASSES_AND_IMMUTABILITY.md). Those contracts, not the underscore, decide who may write a value. Do not add registration patterns to reach an internal name. Do not add `# noinspection` pragmas of any kind either. The project does not rely on PyCharm inspections, so the codebase carries none.
 - Code outside the package (`examples/`, the notebooks in `tutorials/`, `validation/`, `scripts/`, and the README) uses only Ptera Software's public names. The `private-access` pre-commit hook enforces this. Run it with:
 
 ```shell

@@ -335,7 +335,6 @@ class TestSteadyProblemDiagram(unittest.TestCase):
         """Test that diagram raises error for invalid save type."""
         bad_save: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             self.basic_steady_problem.diagram(save=bad_save)
 
 

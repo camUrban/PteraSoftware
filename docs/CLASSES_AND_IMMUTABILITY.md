@@ -29,7 +29,7 @@ The `Core*` classes live in `pterasoftware/_core.py` and own the shared slots an
 Most attributes fall into one of these categories:
 
 | Category                | Pattern                                                          |
-|-------------------------|------------------------------------------------------------------|
+| ----------------------- | ---------------------------------------------------------------- |
 | **Immutable**           | Read-only property (no setter), set once in `__init__`           |
 | **Derived (Immutable)** | Manual lazy caching (check `None`, compute, cache, return)       |
 | **Set Once**            | Property with setter that raises `AttributeError` if already set |
@@ -114,7 +114,7 @@ Store collections as tuples internally to prevent external mutation via `.append
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute              | Type                        | Defined On            | Notes                  |
-|------------------------|-----------------------------|-----------------------|------------------------|
+| ---------------------- | --------------------------- | --------------------- | ---------------------- |
 | `movement`             | `Movement`                  | `UnsteadyProblem`     | Movement definition    |
 | `only_final_results`   | `bool`                      | `CoreUnsteadyProblem` | Results flag           |
 | `num_steps`            | `int`                       | `CoreUnsteadyProblem` | Copied from `Movement` |
@@ -127,7 +127,7 @@ Store collections as tuples internally to prevent external mutation via `.append
 #### Mutable (populated by solver)
 
 | Attribute                            | Type               | Notes                                            |
-|--------------------------------------|--------------------|--------------------------------------------------|
+| ------------------------------------ | ------------------ | ------------------------------------------------ |
 | `finalForces_W`                      | `list[np.ndarray]` | Final forces                                     |
 | `finalForceCoefficients_W`           | `list[np.ndarray]` | Final force coefficients                         |
 | `finalMoments_W_CgP1`                | `list[np.ndarray]` | Final moments                                    |
@@ -166,7 +166,7 @@ Store collections as tuples internally to prevent external mutation via `.append
 These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md) for the wind axes lists. Each returns one signed component per `Airplane`, or an empty list while its source list is empty, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source lists.
 
 | Property                                   | Depends On                         | Notes                                    |
-|--------------------------------------------|------------------------------------|------------------------------------------|
+| ------------------------------------------ | ---------------------------------- | ---------------------------------------- |
 | `finalInducedDrags_W`                      | `finalForces_W`                    | Negatives of the x components            |
 | `finalCrosswindForces_W`                   | `finalForces_W`                    | Negatives of the y components            |
 | `finalLifts_W`                             | `finalForces_W`                    | Negatives of the z components            |
@@ -203,7 +203,7 @@ All `CoreUnsteadyProblem` attributes (documented in the section above) are inher
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute         | Type                        | Notes                                                                                                                                                |
-|-------------------|-----------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `movement`        | `CoreMovement`              | Source of `delta_time`, `num_steps`, `max_wake_rows`, and `_lcm_period`                                                                              |
 | `steady_problems` | `tuple[SteadyProblem, ...]` | Read-only view of the `_steady_problems` backing list. Returned tuple is frozen, but successive calls may return different-length tuples (see below) |
 
@@ -220,7 +220,7 @@ All `CoreUnsteadyProblem` attributes (documented in the section above) are inher
 Each is stored in a `_`-prefixed backing slot and exposed through a read-only property of the unprefixed name.
 
 | Attribute              | Type    | Notes                                           |
-|------------------------|---------|-------------------------------------------------|
+| ---------------------- | ------- | ----------------------------------------------- |
 | `wing_density`         | `float` | Mass per unit span area (kg/m^2)                |
 | `spring_constant_rad`  | `float` | Torsional spring stiffness (N*m/rad)            |
 | `damping_constant_rad` | `float` | Torsional damping coefficient (N\*m\*s/rad)     |
@@ -229,17 +229,17 @@ Each is stored in a `_`-prefixed backing slot and exposed through a read-only pr
 #### Derived from Immutable (read-only property, no backing slot)
 
 | Property   | Depends On  | Notes                                                                                                                    |
-|------------|-------------|--------------------------------------------------------------------------------------------------------------------------|
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `movement` | `_movement` | Overrides the inherited property, casting the inherited `_movement` slot to `AeroelasticMovement` (recomputed, uncached) |
 
 #### Mutable (populated by solver)
 
 These lists are allocated in `__init__` with one entry per wing in the initial airplane, then appended to by the solver during the run. They are plain slots rather than read-only properties because the solver must update them after construction, mirroring the mutable-result-list treatment on `CoreUnsteadyProblem`.
 
-| Attribute                                                | Type                     | Notes                                                                                 |
-|----------------------------------------------------------|--------------------------|---------------------------------------------------------------------------------------|
-| `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz`             | `list[list[np.ndarray]]` | Cumulative torsional angle time series (radians), indexed `[wing][entry]`, seeded     |
-| `_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz`  | `list[list[np.ndarray]]` | Torsional angle time derivative time series (rad/s), indexed `[wing][entry]`, seeded  |
+| Attribute                                               | Type                     | Notes                                                                                |
+| ------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
+| `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz`            | `list[list[np.ndarray]]` | Cumulative torsional angle time series (radians), indexed `[wing][entry]`, seeded    |
+| `_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz` | `list[list[np.ndarray]]` | Torsional angle time derivative time series (rad/s), indexed `[wing][entry]`, seeded |
 
 ## `FreeFlightUnsteadyProblem` Class (`_problems.py`)
 
@@ -252,7 +252,7 @@ These lists are allocated in `__init__` with one entry per wing in the initial a
 Each is stored in a `_`-prefixed backing slot and exposed through a read-only property of the unprefixed name.
 
 | Attribute           | Type               | Notes                                                                                                        |
-|---------------------|--------------------|--------------------------------------------------------------------------------------------------------------|
+| ------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------ |
 | `I_BP1_CgP1`        | `np.ndarray`       | Inertia matrix in the first `Airplane`'s body axes about its CG (kg*m^2). The array itself is set read-only  |
 | `mass`              | `float`            | Mass of the first `Airplane` (kg)                                                                            |
 | `k_max`             | `int`              | Maximum strongly coupled sub-iterations per free-flight time step (a capped step is accepted with a warning) |
@@ -263,7 +263,7 @@ The rigid body dynamics engine lives in the private `_mujoco_model` slot (a `MuJ
 #### Derived from Immutable (read-only property, no backing slot)
 
 | Property   | Depends On  | Notes                                                                                                                   |
-|------------|-------------|-------------------------------------------------------------------------------------------------------------------------|
+| ---------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `movement` | `_movement` | Overrides the inherited property, casting the inherited `_movement` slot to `FreeFlightMovement` (recomputed, uncached) |
 
 #### Mutable (populated by solver)
@@ -271,7 +271,7 @@ The rigid body dynamics engine lives in the private `_mujoco_model` slot (a `MuJ
 This is allocated in `__init__` (the validation guard as `False`) and updated by the problem's `_initialize_next_problem` on the `external_loads_fn`'s first invocation. It is a plain slot rather than a read-only property because it must change after construction.
 
 | Attribute                   | Type   | Notes                                                                                                      |
-|-----------------------------|--------|------------------------------------------------------------------------------------------------------------|
+| --------------------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
 | `_external_loads_validated` | `bool` | Once-only guard. Flips to `True` after the `external_loads_fn` return is validated on its first invocation |
 
 #### Construction-only parameters
@@ -287,7 +287,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute                  | Type                               | Defined On     | Notes                                 |
-|----------------------------|------------------------------------|----------------|---------------------------------------|
+| -------------------------- | ---------------------------------- | -------------- | ------------------------------------- |
 | `airplane_movements`       | `tuple[AirplaneMovement, ...]`     | `CoreMovement` | Tuple prevents mutation               |
 | `operating_point_movement` | `OperatingPointMovement`           | `CoreMovement` | Operating point changes               |
 | `delta_time`               | `float`                            | `CoreMovement` | Time step                             |
@@ -303,7 +303,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property      | Depends On                                       | Defined On     | Notes  |
-|---------------|--------------------------------------------------|----------------|--------|
+| ------------- | ------------------------------------------------ | -------------- | ------ |
 | `_lcm_period` | `airplane_movements`, `operating_point_movement` | `CoreMovement` | Cached |
 | `_max_period` | `airplane_movements`, `operating_point_movement` | `CoreMovement` | Cached |
 | `_min_period` | `airplane_movements`, `operating_point_movement` | `CoreMovement` | Cached |
@@ -316,7 +316,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 `FreeFlightMovement` and `AeroelasticMovement` extend `CoreMovement` directly, as feature-specific siblings of `Movement`. They inherit every attribute above unchanged and add the immutable state below. `prescribed_num_steps` and `free_num_steps` are each stored in a `_`-prefixed backing slot and exposed through a read-only property of the unprefixed name. The pre-generated tuples are stored in `_pregenerated_airplanes` and `_pregenerated_operating_points` slots and exposed through the internal read-only properties `_airplanes` and `_operating_points`. The pre-generation is asymmetric: `FreeFlightMovement` pre-generates only `Airplane`s (the solver produces `OperatingPoint`s from the rigid body dynamics), while `AeroelasticMovement` pre-generates only `OperatingPoint`s (deformed `Airplane` geometry depends on the solver's structural response).
 
 | Attribute              | Type                               | Defined On            | Notes                                                                             |
-|------------------------|------------------------------------|-----------------------|-----------------------------------------------------------------------------------|
+| ---------------------- | ---------------------------------- | --------------------- | --------------------------------------------------------------------------------- |
 | `prescribed_num_steps` | `int`                              | `FreeFlightMovement`  | Prescribed-flight time steps before the free-flight phase                         |
 | `free_num_steps`       | `int`                              | `FreeFlightMovement`  | Free-flight time steps after the prescribed phase                                 |
 | `_airplanes`           | `tuple[tuple[Airplane, ...], ...]` | `FreeFlightMovement`  | Pre-generated prescribed `Airplane` geometry, indexed `[airplane_movement][step]` |
@@ -331,7 +331,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute            | Type                       | Notes                   |
-|----------------------|----------------------------|-------------------------|
+| -------------------- | -------------------------- | ----------------------- |
 | `base_airplane`      | `Airplane`                 | Base geometry           |
 | `wing_movements`     | `tuple[WingMovement, ...]` | Tuple prevents mutation |
 | `ampCg_GP1_CgP1`     | `np.ndarray`               | CG position amplitudes  |
@@ -342,7 +342,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property       | Depends On                         | Notes                                     |
-|----------------|------------------------------------|-------------------------------------------|
+| -------------- | ---------------------------------- | ----------------------------------------- |
 | `_all_periods` | Own periods + child `_all_periods` | Tuple of unique non zero periods (cached) |
 | `_max_period`  | Own periods + child `_max_period`  | Scalar float, longest period (cached)     |
 
@@ -355,7 +355,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute                      | Type                                   | Notes                   |
-|--------------------------------|----------------------------------------|-------------------------|
+| ------------------------------ | -------------------------------------- | ----------------------- |
 | `base_wing`                    | `Wing`                                 | Base geometry           |
 | `wing_cross_section_movements` | `tuple[WingCrossSectionMovement, ...]` | Tuple prevents mutation |
 | `ampLer_Gs_Cgs`                | `np.ndarray`                           | Position amplitudes     |
@@ -371,7 +371,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property       | Depends On                         | Notes                                     |
-|----------------|------------------------------------|-------------------------------------------|
+| -------------- | ---------------------------------- | ----------------------------------------- |
 | `_all_periods` | Own periods + child `_all_periods` | Tuple of unique non zero periods (cached) |
 | `_max_period`  | Own periods + child `_max_period`  | Scalar float, longest period (cached)     |
 
@@ -380,7 +380,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 `AeroelasticWingMovement` extends `CoreWingMovement` directly, as a feature-specific sibling of `WingMovement`. It inherits every attribute above, narrows the `wing_cross_section_movements` type to require `AeroelasticWingCrossSectionMovement` children, and adds the one immutable slot below, stored in a `_`-prefixed backing slot and exposed through a read-only property of the unprefixed name.
 
 | Attribute                                     | Type                           | Notes                                                                                                                                                                                                             |
-|-----------------------------------------------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `spacingAnglesSecondDerivative_Gs_to_Wn_ixyz` | `tuple[Callable \| None, ...]` | Per-basis-direction (x, y, z) analytical second time derivative of the matching custom angular spacing. An entry is a callable when its `spacingAngles_Gs_to_Wn_ixyz` component is a custom callable, else `None` |
 
 ## `CoreWingCrossSectionMovement` / `WingCrossSectionMovement` Class (`_core.py`, `_movements/wing_cross_section_movement.py`)
@@ -392,7 +392,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute                        | Type               | Notes               |
-|----------------------------------|--------------------|---------------------|
+| -------------------------------- | ------------------ | ------------------- |
 | `base_wing_cross_section`        | `WingCrossSection` | Base geometry       |
 | `ampLp_Wcsp_Lpp`                 | `np.ndarray`       | Position amplitudes |
 | `periodLp_Wcsp_Lpp`              | `np.ndarray`       | Position periods    |
@@ -406,7 +406,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property       | Depends On    | Notes                                     |
-|----------------|---------------|-------------------------------------------|
+| -------------- | ------------- | ----------------------------------------- |
 | `_all_periods` | Period arrays | Tuple of unique non zero periods (cached) |
 | `_max_period`  | Period arrays | Scalar float, longest period (cached)     |
 
@@ -419,7 +419,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute              | Type              | Notes                     |
-|------------------------|-------------------|---------------------------|
+| ---------------------- | ----------------- | ------------------------- |
 | `base_operating_point` | `OperatingPoint`  | Base operating conditions |
 | `ampVCg__E`            | `float`           | Amplitude                 |
 | `periodVCg__E`         | `float`           | Period                    |
@@ -429,7 +429,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property      | Depends On     | Notes  |
-|---------------|----------------|--------|
+| ------------- | -------------- | ------ |
 | `_max_period` | `periodVCg__E` | Cached |
 
 #### `FreeFlightOperatingPointMovement` variant additions
@@ -437,7 +437,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 `FreeFlightOperatingPointMovement` extends `CoreOperatingPointMovement` directly, as a feature-specific sibling of `OperatingPointMovement`. It inherits every attribute above unchanged and adds the one mutable slot below, since its `OperatingPoint`s are produced by the solver's rigid body dynamics integration rather than prescribed.
 
 | Attribute          | Type                   | Notes                                                                                                                                                                                                                                                |
-|--------------------|------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `operating_points` | `list[OperatingPoint]` | Mutable `OperatingPoint` history: seeded with the base `OperatingPoint` at step 0, then the solver appends one per step. A plain mutable slot rather than a read-only property, mirroring the mutable-result-list treatment on `CoreUnsteadyProblem` |
 
 ## `SteadyProblem` Class (`_problems.py`)
@@ -447,14 +447,14 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute         | Type                   | Notes                            |
-|-------------------|------------------------|----------------------------------|
+| ----------------- | ---------------------- | -------------------------------- |
 | `airplanes`       | `tuple[Airplane, ...]` | Tuple prevents external mutation |
 | `operating_point` | `OperatingPoint`       | Operating conditions             |
 
 #### Derived from Immutable (use manual lazy caching)
 
 | Property           | Depends On                     | Notes                                    |
-|--------------------|--------------------------------|------------------------------------------|
+| ------------------ | ------------------------------ | ---------------------------------------- |
 | `reynolds_numbers` | `airplanes`, `operating_point` | Tuple of Re for each `Airplane` (cached) |
 
 ## `OperatingPoint` Class (`_operating_point.py`)
@@ -464,7 +464,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute              | Type                 | Notes                     |
-|------------------------|----------------------|---------------------------|
+| ---------------------- | -------------------- | ------------------------- |
 | `rho`                  | `float`              | Fluid density             |
 | `vCg__E`               | `float`              | CG speed                  |
 | `alpha`                | `float`              | Angle of attack           |
@@ -481,7 +481,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property                        | Depends On                                                   | Notes                             |
-|---------------------------------|--------------------------------------------------------------|-----------------------------------|
+| ------------------------------- | ------------------------------------------------------------ | --------------------------------- |
 | `qInf__E`                       | `rho`, `vCg__E`                                              | Dynamic pressure (cached)         |
 | `T_pas_GP1_CgP1_to_BP1_CgP1`    | (constant)                                                   | Geometry-to-body matrix (cached)  |
 | `T_pas_BP1_CgP1_to_GP1_CgP1`    | `T_pas_GP1_CgP1_to_BP1_CgP1`                                 | Inverse of above (cached)         |
@@ -514,7 +514,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute     | Type               | Notes                                                                                |
-|---------------|--------------------|--------------------------------------------------------------------------------------|
+| ------------- | ------------------ | ------------------------------------------------------------------------------------ |
 | `wings`       | `tuple[Wing, ...]` | Processed for symmetry during init (tuple prevents mutation)                         |
 | `name`        | `str`              | Airplane identifier                                                                  |
 | `Cg_GP1_CgP1` | `np.ndarray`       | CG position in formation coordinates                                                 |
@@ -528,14 +528,14 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 #### Derived from Immutable (use manual lazy caching)
 
 | Property                 | Depends On    | Notes                    |
-|--------------------------|---------------|--------------------------|
+| ------------------------ | ------------- | ------------------------ |
 | `num_panels`             | `wings`       | Sum of wing panel counts |
 | `T_pas_G_Cg_to_GP1_CgP1` | `Cg_GP1_CgP1` | Transformation matrix    |
 
 #### Mutable (set by solver)
 
 | Attribute                   | Type                 | Notes                                         |
-|-----------------------------|----------------------|-----------------------------------------------|
+| --------------------------- | -------------------- | --------------------------------------------- |
 | `forces_W`                  | `np.ndarray \| None` | Forces in wind axes                           |
 | `forceCoefficients_W`       | `np.ndarray \| None` | Force coefficients                            |
 | `moments_W_CgP1`            | `np.ndarray \| None` | Moments relative to the first `Airplane`'s CG |
@@ -552,7 +552,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md). Each returns one signed component of its source array, or `None` while the source is `None`, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source arrays.
 
 | Property                         | Depends On                | Notes                       |
-|----------------------------------|---------------------------|-----------------------------|
+| -------------------------------- | ------------------------- | --------------------------- |
 | `inducedDrag_W`                  | `forces_W`                | Negative of the x component |
 | `crosswindForce_W`               | `forces_W`                | Negative of the y component |
 | `lift_W`                         | `forces_W`                | Negative of the z component |
@@ -575,7 +575,7 @@ These read-only properties expose the named load components and coefficients def
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute                   | Type                           | Notes                                                                                                                            |
-|-----------------------------|--------------------------------|----------------------------------------------------------------------------------------------------------------------------------|
+| --------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `wing_cross_sections`       | `tuple[WingCrossSection, ...]` | Wing cross sections (tuple prevents mutation)                                                                                    |
 | `name`                      | `str`                          | Wing identifier                                                                                                                  |
 | `Ler_Gs_Cgs`                | `np.ndarray`                   | Leading edge root position                                                                                                       |
@@ -590,7 +590,7 @@ These read-only properties expose the named load components and coefficients def
 #### Derived from Immutable (use manual lazy caching)
 
 | Property                  | Depends On      | Notes                  |
-|---------------------------|-----------------|------------------------|
+| ------------------------- | --------------- | ---------------------- |
 | `T_pas_G_Cg_to_Wn_Ler`    | Immutable attrs | Transformation matrix  |
 | `T_pas_Wn_Ler_to_G_Cg`    | Above           | Inverse transformation |
 | `WnX_G`, `WnY_G`, `WnZ_G` | Above           | Basis vectors          |
@@ -599,7 +599,7 @@ These read-only properties expose the named load components and coefficients def
 #### Set Once (set by `_generate_mesh`, never modified after)
 
 | Attribute             | Type                 | Set By                                 | Notes                           |
-|-----------------------|----------------------|----------------------------------------|---------------------------------|
+| --------------------- | -------------------- | -------------------------------------- | ------------------------------- |
 | `symmetry_type`       | `int \| None`        | `_generate_mesh`                       | 1, 2, 3, or 4                   |
 | `num_spanwise_panels` | `int \| None`        | `_generate_mesh`                       | Total spanwise count            |
 | `num_panels`          | `int \| None`        | `_generate_mesh`                       | Total panel count               |
@@ -608,7 +608,7 @@ These read-only properties expose the named load components and coefficients def
 #### Derived from Set Once (use manual lazy caching)
 
 | Property                     | Depends On                           | Notes                        |
-|------------------------------|--------------------------------------|------------------------------|
+| ---------------------------- | ------------------------------------ | ---------------------------- |
 | `projected_area`             | `_panels`                            | Projected area               |
 | `wetted_area`                | `_panels`                            | Deprecated: total Panel area |
 | `average_panel_aspect_ratio` | `_panels`                            | Average aspect ratio         |
@@ -623,7 +623,7 @@ These read-only properties expose the named load components and coefficients def
 #### Mutable (modified by `_process_wing_symmetry` for type 5 symmetry)
 
 | Attribute            | Type                 | Notes                          |
-|----------------------|----------------------|--------------------------------|
+| -------------------- | -------------------- | ------------------------------ |
 | `symmetric`          | `bool`               | Modified to `False` for type 5 |
 | `mirror_only`        | `bool`               | Modified to `False` for type 5 |
 | `symmetryNormal_G`   | `np.ndarray \| None` | Modified to `None` for type 5  |
@@ -634,7 +634,7 @@ These read-only properties expose the named load components and coefficients def
 #### Mutable (modified during simulation for wake)
 
 | Attribute            | Type                 | Notes                        |
-|----------------------|----------------------|------------------------------|
+| -------------------- | -------------------- | ---------------------------- |
 | `wake_ring_vortices` | `np.ndarray \| None` | Wake vortex array, grows     |
 | `gridWrvp_GP1_CgP1`  | `np.ndarray \| None` | Wake vortex positions, grows |
 
@@ -651,7 +651,7 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute                     | Type          | Notes                      |
-|-------------------------------|---------------|----------------------------|
+| ----------------------------- | ------------- | -------------------------- |
 | `airfoil`                     | `Airfoil`     | Wing cross section airfoil |
 | `num_spanwise_panels`         | `int \| None` | Spanwise panel count       |
 | `chord`                       | `float`       | Chord length               |
@@ -664,21 +664,21 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Derived from Immutable (use manual lazy caching)
 
 | Property                   | Depends On                  | Notes                  |
-|----------------------------|-----------------------------|------------------------|
+| -------------------------- | --------------------------- | ---------------------- |
 | `T_pas_Wcsp_Lpp_to_Wcs_Lp` | `Lp_Wcsp_Lpp`, `angles_...` | Transformation matrix  |
 | `T_pas_Wcs_Lp_to_Wcsp_Lpp` | Above                       | Inverse transformation |
 
 #### Set Once (set by parent `Wing`)
 
 | Attribute       | Type          | Set By                                          | Notes                             |
-|-----------------|---------------|-------------------------------------------------|-----------------------------------|
+| --------------- | ------------- | ----------------------------------------------- | --------------------------------- |
 | `_validated`    | `bool`        | `Wing.__init__`, via `_mark_validated`          | Internal validation flag          |
 | `symmetry_type` | `int \| None` | `Wing._generate_mesh`, via `_set_symmetry_type` | Read-only inherited symmetry type |
 
 #### Mutable (modified by `_process_wing_symmetry`)
 
 | Attribute                       | Type          | Notes                             |
-|---------------------------------|---------------|-----------------------------------|
+| ------------------------------- | ------------- | --------------------------------- |
 | `control_surface_symmetry_type` | `str \| None` | Set to `None` for type 5 symmetry |
 
 **Note**: Modified when type 5 symmetry is split into two wings.
@@ -690,7 +690,7 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute           | Type         | Notes                          |
-|---------------------|--------------|--------------------------------|
+| ------------------- | ------------ | ------------------------------ |
 | `name`              | `str`        | Airfoil identifier             |
 | `outline_A_Lp`      | `np.ndarray` | Outline coordinates            |
 | `resample`          | `bool`       | Resampling flag                |
@@ -708,7 +708,7 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute          | Type         | Notes                              |
-|--------------------|--------------|------------------------------------|
+| ------------------ | ------------ | ---------------------------------- |
 | `Frpp_G_Cg`        | `np.ndarray` | Front right corner (geometry axes) |
 | `Flpp_G_Cg`        | `np.ndarray` | Front left corner (geometry axes)  |
 | `Blpp_G_Cg`        | `np.ndarray` | Back left corner (geometry axes)   |
@@ -719,7 +719,7 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Derived from Immutable (use manual lazy caching)
 
 | Property       | Depends On                | Notes                          |
-|----------------|---------------------------|--------------------------------|
+| -------------- | ------------------------- | ------------------------------ |
 | `rightLeg_G`   | `Frpp_G_Cg`, `Brpp_G_Cg`  | Right leg vector               |
 | `frontLeg_G`   | `Flpp_G_Cg`, `Frpp_G_Cg`  | Front leg vector               |
 | `leftLeg_G`    | `Blpp_G_Cg`, `Flpp_G_Cg`  | Left leg vector                |
@@ -734,7 +734,7 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Set Once (set after construction by meshing or Problem)
 
 | Attribute                  | Type                 | Set By  | Notes                        |
-|----------------------------|----------------------|---------|------------------------------|
+| -------------------------- | -------------------- | ------- | ---------------------------- |
 | `is_right_edge`            | `bool \| None`       | Meshing | Edge flag                    |
 | `is_left_edge`             | `bool \| None`       | Meshing | Edge flag                    |
 | `local_chordwise_position` | `int \| None`        | Meshing | Grid position                |
@@ -747,7 +747,7 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 #### Derived from Set Once (use manual lazy caching)
 
 | Property         | Depends On                       | Notes                         |
-|------------------|----------------------------------|-------------------------------|
+| ---------------- | -------------------------------- | ----------------------------- |
 | `rightLeg_GP1`   | `Frpp_GP1_CgP1`, `Brpp_GP1_CgP1` | Right leg (formation axes)    |
 | `frontLeg_GP1`   | `Flpp_GP1_CgP1`, `Frpp_GP1_CgP1` | Front leg (formation axes)    |
 | `leftLeg_GP1`    | `Blpp_GP1_CgP1`, `Flpp_GP1_CgP1` | Left leg (formation axes)     |
@@ -759,19 +759,19 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 
 #### Mutable (set by solver)
 
-| Attribute          | Type                      | Notes                |
-|--------------------|---------------------------|----------------------|
-| `forces_GP1`       | `np.ndarray \| None`      | Computed forces      |
-| `moments_GP1_CgP1` | `np.ndarray \| None`      | Computed moments     |
-| `forces_W`         | `np.ndarray \| None`      | Forces in wind axes  |
-| `moments_W_CgP1`   | `np.ndarray \| None`      | Moments in wind axes |
+| Attribute          | Type                 | Notes                |
+| ------------------ | -------------------- | -------------------- |
+| `forces_GP1`       | `np.ndarray \| None` | Computed forces      |
+| `moments_GP1_CgP1` | `np.ndarray \| None` | Computed moments     |
+| `forces_W`         | `np.ndarray \| None` | Forces in wind axes  |
+| `moments_W_CgP1`   | `np.ndarray \| None` | Moments in wind axes |
 
 #### Derived from Mutable (read-only property, no backing slot)
 
 These read-only properties expose the named force components defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md). Each returns one signed component of `forces_W`, or `None` while it is `None`, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates `forces_W`.
 
 | Property           | Depends On | Notes                       |
-|--------------------|------------|-----------------------------|
+| ------------------ | ---------- | --------------------------- |
 | `inducedDrag_W`    | `forces_W` | Negative of the x component |
 | `crosswindForce_W` | `forces_W` | Negative of the y component |
 | `lift_W`           | `forces_W` | Negative of the z component |
@@ -787,7 +787,7 @@ These read-only properties expose the named force components defined in [Axes, P
 #### Immutable (set in `__init__`, never modified)
 
 | Attribute              | Type                       | Notes                                                                                                          |
-|------------------------|----------------------------|----------------------------------------------------------------------------------------------------------------|
+| ---------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `xml_str`              | `str`                      | Generated MuJoCo XML                                                                                           |
 | `model`                | `mujoco.MjModel`           | Compiled MuJoCo model. Its backing slot is rebuilt by `rebuild_engine` on deserialization                      |
 | `body_id`              | `int`                      | MuJoCo body ID for the `Airplane`                                                                              |
@@ -799,7 +799,7 @@ These read-only properties expose the named force components defined in [Axes, P
 #### Mutable
 
 | Attribute | Type            | Notes                                                                                                      |
-|-----------|-----------------|------------------------------------------------------------------------------------------------------------|
+| --------- | --------------- | ---------------------------------------------------------------------------------------------------------- |
 | `data`    | `mujoco.MjData` | Plain slot. Mutated by `apply_loads`, `step`, `reset`, `restore_state`, `mj_forward`, and `rebuild_engine` |
 
 #### Construction-only parameters

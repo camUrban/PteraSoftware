@@ -80,7 +80,6 @@ class TestWingCrossSection(unittest.TestCase):
         # Test with invalid airfoil type.
         bad_airfoil: Any = "not_an_airfoil"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             ps.WingCrossSection(
                 airfoil=bad_airfoil,
                 num_spanwise_panels=8,
@@ -105,9 +104,7 @@ class TestWingCrossSection(unittest.TestCase):
         # Test with invalid values.
         invalid_values: list[Any] = [0, -5, 2.5, "eight"]
         for invalid_value in invalid_values:
-            # noinspection PyUnresolvedReferences
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -131,7 +128,6 @@ class TestWingCrossSection(unittest.TestCase):
         invalid_chords: list[Any] = [0.0, -1.0, -0.5, "one"]
         for invalid_chord in invalid_chords:
             with self.subTest(invalid_chord=invalid_chord):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -150,7 +146,6 @@ class TestWingCrossSection(unittest.TestCase):
             np.array([1, 2, 0]),  # This is a numpy array of ints.
         ]
         for vector in valid_vectors:
-            # noinspection PyUnresolvedReferences
             with self.subTest(vector=vector):
                 wing_cross_section = ps.WingCrossSection(
                     airfoil=self.test_airfoil,
@@ -177,7 +172,6 @@ class TestWingCrossSection(unittest.TestCase):
         ]
         for invalid_vector in invalid_vectors:
             with self.subTest(invalid_vector=invalid_vector):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -245,7 +239,6 @@ class TestWingCrossSection(unittest.TestCase):
         invalid_types: list[Any] = ["invalid", "flap", "", 123]
         for invalid_type in invalid_types:
             with self.subTest(invalid_type=invalid_type):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -272,7 +265,6 @@ class TestWingCrossSection(unittest.TestCase):
         invalid_hinge_points: list[Any] = [0.0, 1.0, -0.1, 1.1, "point"]
         for invalid_hinge_point in invalid_hinge_points:
             with self.subTest(invalid_hinge_point=invalid_hinge_point):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -299,7 +291,6 @@ class TestWingCrossSection(unittest.TestCase):
         invalid_deflections: list[Any] = [-90.0, 90.0, -100.0, 120.0, "deflection"]
         for invalid_deflection in invalid_deflections:
             with self.subTest(invalid_deflection=invalid_deflection):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -324,7 +315,6 @@ class TestWingCrossSection(unittest.TestCase):
         invalid_spacings: list[Any] = ["linear", "exponential", "", 123]
         for invalid_spacing in invalid_spacings:
             with self.subTest(invalid_spacing=invalid_spacing):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.WingCrossSection(
                         airfoil=self.test_airfoil,
@@ -905,7 +895,6 @@ class TestWingCrossSectionDiagram(unittest.TestCase):
         """Test that diagram raises error for invalid save type."""
         bad_save: Any = "invalid"
         with self.assertRaises(TypeError):
-            # noinspection PyTypeChecker
             self.meshed_tip_wing_cross_section.diagram(save=bad_save)
 
 

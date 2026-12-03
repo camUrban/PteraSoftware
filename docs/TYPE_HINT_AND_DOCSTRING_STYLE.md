@@ -52,7 +52,7 @@ import numpy as np
 #### Basic Types
 
 | Parameter Description           | Type Hint         |
-|---------------------------------|-------------------|
+| ------------------------------- | ----------------- |
 | String                          | `str`             |
 | Boolean                         | `bool`            |
 | Boolean (accepting numpy bools) | `bool \| np.bool` |
@@ -63,7 +63,7 @@ import numpy as np
 #### Array and Array-Like Types
 
 | Parameter Description                       | Type Hint                                        | Notes                                                      |
-|---------------------------------------------|--------------------------------------------------|------------------------------------------------------------|
+| ------------------------------------------- | ------------------------------------------------ | ---------------------------------------------------------- |
 | Array-like accepting numbers (int or float) | `np.ndarray \| Sequence[float \| int]`           | For user-facing parameters that accept tuples/lists/arrays |
 | Array-like accepting floats only            | `np.ndarray \| Sequence[float]`                  | When only floats are valid                                 |
 | Array of arrays (2D array-like)             | `np.ndarray \| Sequence[Sequence[float \| int]]` | For nested sequences like `[[1,2], [3,4]]`                 |
@@ -72,14 +72,14 @@ import numpy as np
 #### Class Types
 
 | Parameter Description      | Type Hint                | Notes                                                       |
-|----------------------------|--------------------------|-------------------------------------------------------------|
+| -------------------------- | ------------------------ | ----------------------------------------------------------- |
 | Class from same module     | `ClassName`              | Direct reference                                            |
 | Class from imported module | `module_alias.ClassName` | Import the module, not the class, to avoid circular imports |
 
 #### Optional and Union Types
 
 | Parameter Description   | Type Hint                 |
-|-------------------------|---------------------------|
+| ----------------------- | ------------------------- |
 | Optional parameter      | `Type \| None`            |
 | Union of multiple types | `Type1 \| Type2 \| Type3` |
 

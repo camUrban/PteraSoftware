@@ -404,7 +404,6 @@ class TestAeroelasticWingMovementSecondDerivativeValidation(unittest.TestCase):
         """Test that a valid list with a callable at index 0 is accepted, converted to a
         tuple, and stored correctly."""
 
-        # noinspection PyUnusedLocal
         def custom_spacing(t: float) -> float:
             return 0.0
 
@@ -438,7 +437,6 @@ class TestAeroelasticWingMovementSecondDerivativeValidation(unittest.TestCase):
         """Test that a custom callable spacingAngles_Gs_to_Wn_ixyz component with no
         matching second derivative raises ValueError."""
 
-        # noinspection PyUnusedLocal
         def custom_spacing(t: float) -> float:
             return 0.0
 
@@ -495,7 +493,6 @@ class TestAeroelasticWingMovementDeepCopy(unittest.TestCase):
             _make_base_wing_and_wing_cross_section_movements()
         )
 
-        # noinspection PyUnusedLocal
         def custom_spacing(t: float) -> float:
             return 0.0
 

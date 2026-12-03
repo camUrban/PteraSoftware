@@ -42,7 +42,7 @@ Identify the option that best describes the impact of your change, then delete t
 * [ ] If any major functionality was added or significantly changed, I have added or updated tests in the `tests` package.
 * [ ] Code locally passes all tests in the `tests` package.
 * [ ] This PR passes the ReadTheDocs build check (this runs automatically with the other workflows).
-* [ ] This PR passes the `ascii-only`, `pre-commit-hooks`, and `zizmor` GitHub actions.
+* [ ] This PR passes the `ascii-only`, `pre-commit-hooks`, `private-access`, and `zizmor` GitHub actions.
 * [ ] This PR passes the `lint` job of the `CI` GitHub action.
 * [ ] This PR passes the `test` jobs of the `CI` GitHub action.
 

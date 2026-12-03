@@ -1311,7 +1311,6 @@ class TestCoreUnsteadyProblemSlots(unittest.TestCase):
     def test_dynamic_attribute_raises(self) -> None:
         """Test that dynamic attribute assignment raises AttributeError."""
         with self.assertRaises(AttributeError):
-            # noinspection PyDunderSlots
             setattr(self.core_unsteady_problem, "nonexistent_attribute", 42)
 
     def test_property_access(self) -> None:

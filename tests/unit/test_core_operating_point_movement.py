@@ -130,7 +130,6 @@ class TestCoreOperatingPointMovement(unittest.TestCase):
 
         # Test invalid types raise error.
         bad_amp: Any = "invalid"
-        # noinspection PyTypeChecker
         with self.assertRaises((TypeError, ValueError)):
             _core.CoreOperatingPointMovement(
                 base_operating_point=base_op, ampVCg__E=bad_amp
@@ -340,11 +339,9 @@ class TestCoreOperatingPointMovement(unittest.TestCase):
         core_op_movement = self.basic_core_op_movement
 
         # Test invalid num_steps.
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_op_movement._generate_operating_points(num_steps=0, delta_time=0.01)
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_op_movement._generate_operating_points(num_steps=-1, delta_time=0.01)
 
@@ -355,11 +352,9 @@ class TestCoreOperatingPointMovement(unittest.TestCase):
             )
 
         # Test invalid delta_time.
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_op_movement._generate_operating_points(num_steps=10, delta_time=0.0)
 
-        # noinspection PyTypeChecker
         with self.assertRaises((ValueError, TypeError)):
             core_op_movement._generate_operating_points(num_steps=10, delta_time=-0.01)
 

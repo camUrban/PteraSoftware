@@ -216,13 +216,11 @@ class MuJoCoModel:
         # Create the internal MuJoCo model object from the XML str. If mujoco_assets is
         # provided, pass it so MuJoCo can resolve virtual filenames (e.g., STL meshes)
         # without writing them to disk.
-        # noinspection PyArgumentList
         if mujoco_assets is not None:
             self._model: mujoco.MjModel = mujoco.MjModel.from_xml_string(
                 self._xml_str, assets=mujoco_assets
             )
         else:
-            # noinspection PyArgumentList
             self._model = mujoco.MjModel.from_xml_string(self._xml_str)
 
         # Retain the assets dict so the serialization layer can save it alongside the
@@ -690,13 +688,11 @@ class MuJoCoModel:
 
         :return: None
         """
-        # noinspection PyArgumentList
         if self._mujoco_assets is not None:
             model = mujoco.MjModel.from_xml_string(
                 self._xml_str, assets=self._mujoco_assets
             )
         else:
-            # noinspection PyArgumentList
             model = mujoco.MjModel.from_xml_string(self._xml_str)
         data = mujoco.MjData(model)
         mujoco.mj_resetDataKeyframe(model, data, self._initial_key_frame_id)

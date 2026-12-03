@@ -98,7 +98,6 @@ class TestFreeFlightMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -5, 2.5, "three"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.FreeFlightMovement(
                         airplane_movements=airplane_movements,
@@ -120,7 +119,6 @@ class TestFreeFlightMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -5, 2.5, "three"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.FreeFlightMovement(
                         airplane_movements=airplane_movements,
@@ -142,7 +140,6 @@ class TestFreeFlightMovement(unittest.TestCase):
         invalid_values: list[Any] = [0.0, -0.01, "three"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.FreeFlightMovement(
                         airplane_movements=airplane_movements,
@@ -286,7 +283,6 @@ class TestFreeFlightMovement(unittest.TestCase):
         invalid_values: list[Any] = [0, -1, 2.5, "three"]
         for invalid_value in invalid_values:
             with self.subTest(invalid_value=invalid_value):
-                # noinspection PyTypeChecker
                 with self.assertRaises((ValueError, TypeError)):
                     ps.FreeFlightMovement(
                         airplane_movements=airplane_movements,

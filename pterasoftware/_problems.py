@@ -319,20 +319,21 @@ class SteadyProblem:
 class UnsteadyProblem(_core.CoreUnsteadyProblem):
     """A class used to contain unsteady aerodynamics problems.
 
-    The solver populates the load lists at the end of a simulation, with one entry per
-    Airplane: the final lists for static motion, and the final cycle averaged lists for
-    cyclic motion. The lists with names ending in Forces_W and ForceCoefficients_W hold
-    the total force (in wind axes) and its coefficients. The lists with names ending in
-    Forces_G, ForceCoefficients_G, Moments_G_Cg, MomentCoefficients_G_Cg, Moments_W_Cg,
-    and MomentCoefficients_W_Cg hold the total force (in geometry axes), the total
-    moment (in geometry axes, relative to the CG), the total moment (in wind axes,
-    relative to the CG), and their coefficients. In these per-Airplane lists, the G and
-    Cg IDs are used without an Airplane index to implicitly mean "in the entry's own
-    Airplane's geometry axes" and "relative to the entry's own Airplane's CG".
+    The solver populates the load tuples at the end of a simulation, with one entry per
+    Airplane: the final tuples for static motion, and the final cycle averaged tuples
+    for cyclic motion. The tuples with names ending in Forces_W and ForceCoefficients_W
+    hold the total force (in wind axes) and its coefficients. The tuples with names
+    ending in Forces_G, ForceCoefficients_G, Moments_G_Cg, MomentCoefficients_G_Cg,
+    Moments_W_Cg, and MomentCoefficients_W_Cg hold the total force (in geometry axes),
+    the total moment (in geometry axes, relative to the CG), the total moment (in wind
+    axes, relative to the CG), and their coefficients. In these per-Airplane tuples, the
+    G and Cg IDs are used without an Airplane index to implicitly mean "in the entry's
+    own Airplane's geometry axes" and "relative to the entry's own Airplane's CG".
 
     The named load properties derive the named load components and coefficients, as
-    defined in AXES_POINTS_AND_FRAMES.md, from the wind axes lists. Each returns one
-    float per Airplane, or an empty list until its source list has been populated.
+    defined in AXES_POINTS_AND_FRAMES.md, from the wind axes tuples. Each returns a
+    tuple of one float per Airplane, or an empty tuple until its source tuple has been
+    populated.
     """
 
     __slots__ = (
@@ -365,7 +366,7 @@ class UnsteadyProblem(_core.CoreUnsteadyProblem):
         self._movement: _movements.movement.Movement = movement
 
         # Delegate shared initialization (validation, first_averaging_step computation,
-        # load list initialization) to the core class.
+        # load tuple initialization) to the core class.
         super().__init__(
             only_final_results=only_final_results,
             delta_time=self._movement.delta_time,
@@ -440,7 +441,7 @@ class CoupledUnsteadyProblem(_core.CoreUnsteadyProblem):
         self._movement = movement
 
         # Delegate shared initialization (validation, first_averaging_step computation,
-        # load list initialization) to the core class. CoupledUnsteadyProblems require
+        # load tuple initialization) to the core class. CoupledUnsteadyProblems require
         # per step results to feed the coupling hook, so only_final_results is always
         # False.
         super().__init__(
@@ -1553,7 +1554,9 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
 
     # --- Populated during the solve: read only property ---
     @property
-    def listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz(self) -> list[list[np.ndarray]]:
+    def listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz(
+        self,
+    ) -> tuple[tuple[np.ndarray, ...], ...]:
         """The time series, for each Wing, of the y components of the cumulative
         deformation angle vectors that perturb its WingCrossSections'
         angles_Wcsp_to_Wcs_ixyz.
@@ -1564,17 +1567,17 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         up to and including step_discards, each new entry repeats the entry before it.
         The entries of a Wing that does not deform are all zero.
 
-        :return: A list, indexed first by Wing and then by entry, of
+        :return: A tuple of tuples, indexed first by Wing and then by entry, of
             (num_spanwise_panels + 1,) ndarrays of floats, each with one element per
             WingCrossSection in root-to-tip order. The units are in radians. The
             ndarrays are read only.
         """
-        return [
-            list(deformationAnglesYRad_Wcsp_to_Wcs_ixyz)
+        return tuple(
+            tuple(deformationAnglesYRad_Wcsp_to_Wcs_ixyz)
             for deformationAnglesYRad_Wcsp_to_Wcs_ixyz in (
                 self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz
             )
-        ]
+        )
 
     def _initialize_per_wing_state(self, airplane: _geometry.airplane.Airplane) -> None:
         """Allocate per-wing time series lists sized to the Airplane's geometry.

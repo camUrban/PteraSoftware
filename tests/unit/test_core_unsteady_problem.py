@@ -2,15 +2,16 @@
 
 import math
 import unittest
+from typing import Any
 
 import numpy as np
 import numpy.testing as npt
 
 from pterasoftware import _core
 
-# The names of CoreUnsteadyProblem's load list properties: the eight final lists, then
-# the eight final mean lists, each in the order _record_final_loads takes its stacks.
-LOAD_LIST_NAMES = (
+# The names of CoreUnsteadyProblem's load tuple properties: the eight final tuples, then
+# the eight final mean tuples, each in the order _record_final_loads takes its stacks.
+LOAD_TUPLE_NAMES = (
     "finalForces_W",
     "finalForceCoefficients_W",
     "finalForces_G",
@@ -135,8 +136,8 @@ class TestCoreUnsteadyProblem(unittest.TestCase):
         self.assertTrue(core_unsteady_problem.only_final_results)
         self.assertIsInstance(core_unsteady_problem.only_final_results, bool)
 
-    def test_initialization_of_load_lists(self) -> None:
-        """Test that load lists are initialized as empty."""
+    def test_initialization_of_load_tuples(self) -> None:
+        """Test that load tuples are initialized as empty."""
         core_unsteady_problem = _core.CoreUnsteadyProblem(
             only_final_results=False,
             delta_time=0.01,
@@ -145,12 +146,12 @@ class TestCoreUnsteadyProblem(unittest.TestCase):
             lcm_period=0.0,
         )
 
-        # All 16 load lists should be initialized as empty lists.
-        for name in LOAD_LIST_NAMES:
+        # All 16 load tuples should be initialized as empty tuples.
+        for name in LOAD_TUPLE_NAMES:
             with self.subTest(name=name):
-                load_list = getattr(core_unsteady_problem, name)
-                self.assertIsInstance(load_list, list)
-                self.assertEqual(len(load_list), 0)
+                load_tuple = getattr(core_unsteady_problem, name)
+                self.assertIsInstance(load_tuple, tuple)
+                self.assertEqual(len(load_tuple), 0)
 
     def test_max_wake_rows_none(self) -> None:
         """Test that max_wake_rows is None when not set."""
@@ -218,14 +219,14 @@ class TestCoreUnsteadyProblemImmutability(unittest.TestCase):
         with self.assertRaises(AttributeError):
             setattr(self.core_unsteady_problem, "max_wake_rows", 10)
 
-    def test_immutable_load_list_properties(self) -> None:
-        """Test that the load list properties are read only."""
-        for name in LOAD_LIST_NAMES:
+    def test_immutable_load_tuple_properties(self) -> None:
+        """Test that the load tuple properties are read only."""
+        for name in LOAD_TUPLE_NAMES:
             with self.subTest(name=name):
                 with self.assertRaises(AttributeError):
-                    setattr(self.core_unsteady_problem, name, [])
+                    setattr(self.core_unsteady_problem, name, ())
 
-    def test_load_lists_cannot_be_mutated(self) -> None:
+    def test_load_tuples_cannot_be_mutated(self) -> None:
         """Test that recorded loads cannot be changed through the properties."""
         stackLoads = np.arange(48, dtype=float).reshape(8, 2, 3)
         self.core_unsteady_problem._record_final_loads(
@@ -240,9 +241,10 @@ class TestCoreUnsteadyProblemImmutability(unittest.TestCase):
             stackMomentCoefficients_W_Cg=stackLoads[7],
         )
 
-        # Each read returns a new list, so appending to one changes nothing.
-        self.core_unsteady_problem.finalForces_W.append(np.zeros(3, dtype=float))
-        self.assertEqual(len(self.core_unsteady_problem.finalForces_W), 2)
+        # Tuples don't have append, so attempting to call it raises AttributeError.
+        finalForces_W: Any = self.core_unsteady_problem.finalForces_W
+        with self.assertRaises(AttributeError):
+            finalForces_W.append(np.zeros(3, dtype=float))
 
         # The recorded ndarrays are read only.
         with self.assertRaises(ValueError):
@@ -288,33 +290,33 @@ class TestCoreUnsteadyProblemRecordFinalLoads(unittest.TestCase):
         )
 
     def test_records_final_lists(self) -> None:
-        """Test that cycle_averaged=False records only to the final lists."""
+        """Test that cycle_averaged=False records only to the final tuples."""
         self.record(cycle_averaged=False)
 
-        for stack_id, name in enumerate(LOAD_LIST_NAMES[:8]):
+        for stack_id, name in enumerate(LOAD_TUPLE_NAMES[:8]):
             with self.subTest(name=name):
-                load_list = getattr(self.core_unsteady_problem, name)
-                self.assertEqual(len(load_list), 2)
-                npt.assert_array_equal(np.array(load_list), self.stackLoads[stack_id])
-        for name in LOAD_LIST_NAMES[8:]:
+                load_tuple = getattr(self.core_unsteady_problem, name)
+                self.assertEqual(len(load_tuple), 2)
+                npt.assert_array_equal(np.array(load_tuple), self.stackLoads[stack_id])
+        for name in LOAD_TUPLE_NAMES[8:]:
             with self.subTest(name=name):
-                self.assertEqual(getattr(self.core_unsteady_problem, name), [])
+                self.assertEqual(getattr(self.core_unsteady_problem, name), ())
 
     def test_records_final_mean_lists(self) -> None:
-        """Test that cycle_averaged=True records only to the final mean lists."""
+        """Test that cycle_averaged=True records only to the final mean tuples."""
         self.record(cycle_averaged=True)
 
-        for stack_id, name in enumerate(LOAD_LIST_NAMES[8:]):
+        for stack_id, name in enumerate(LOAD_TUPLE_NAMES[8:]):
             with self.subTest(name=name):
-                load_list = getattr(self.core_unsteady_problem, name)
-                self.assertEqual(len(load_list), 2)
-                npt.assert_array_equal(np.array(load_list), self.stackLoads[stack_id])
-        for name in LOAD_LIST_NAMES[:8]:
+                load_tuple = getattr(self.core_unsteady_problem, name)
+                self.assertEqual(len(load_tuple), 2)
+                npt.assert_array_equal(np.array(load_tuple), self.stackLoads[stack_id])
+        for name in LOAD_TUPLE_NAMES[:8]:
             with self.subTest(name=name):
-                self.assertEqual(getattr(self.core_unsteady_problem, name), [])
+                self.assertEqual(getattr(self.core_unsteady_problem, name), ())
 
     def test_recording_again_replaces(self) -> None:
-        """Test that a second call replaces the lists instead of extending them."""
+        """Test that a second call replaces the tuples instead of extending them."""
         self.record(cycle_averaged=False)
         self.record(cycle_averaged=False)
 

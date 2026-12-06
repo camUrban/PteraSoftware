@@ -126,30 +126,30 @@ Store collections as tuples internally to prevent external mutation via `.append
 
 #### Solver Populated (read-only property, backing slot written by `_record_final_loads`)
 
-| Attribute                            | Type               | Notes                                            |
-| ------------------------------------ | ------------------ | ------------------------------------------------ |
-| `finalForces_W`                      | `list[np.ndarray]` | Final forces                                     |
-| `finalForceCoefficients_W`           | `list[np.ndarray]` | Final force coefficients                         |
-| `finalForces_G`                      | `list[np.ndarray]` | Final geometry-axes forces                       |
-| `finalForceCoefficients_G`           | `list[np.ndarray]` | Final geometry-axes force coefficients           |
-| `finalMoments_G_Cg`                  | `list[np.ndarray]` | Final own-CG moments (geometry axes)             |
-| `finalMomentCoefficients_G_Cg`       | `list[np.ndarray]` | Final own-CG moment coefficients (geometry axes) |
-| `finalMoments_W_Cg`                  | `list[np.ndarray]` | Final own-CG moments (wind axes)                 |
-| `finalMomentCoefficients_W_Cg`       | `list[np.ndarray]` | Final own-CG moment coefficients (wind axes)     |
-| `finalMeanForces_W`                  | `list[np.ndarray]` | Cycle averaged counterparts of the above         |
-| `finalMeanForceCoefficients_W`       | `list[np.ndarray]` |                                                  |
-| `finalMeanForces_G`                  | `list[np.ndarray]` |                                                  |
-| `finalMeanForceCoefficients_G`       | `list[np.ndarray]` |                                                  |
-| `finalMeanMoments_G_Cg`              | `list[np.ndarray]` |                                                  |
-| `finalMeanMomentCoefficients_G_Cg`   | `list[np.ndarray]` |                                                  |
-| `finalMeanMoments_W_Cg`              | `list[np.ndarray]` |                                                  |
-| `finalMeanMomentCoefficients_W_Cg`   | `list[np.ndarray]` |                                                  |
+| Attribute                          | Type                     | Notes                                            |
+| ---------------------------------- | ------------------------ | ------------------------------------------------ |
+| `finalForces_W`                    | `tuple[np.ndarray, ...]` | Final forces                                     |
+| `finalForceCoefficients_W`         | `tuple[np.ndarray, ...]` | Final force coefficients                         |
+| `finalForces_G`                    | `tuple[np.ndarray, ...]` | Final geometry-axes forces                       |
+| `finalForceCoefficients_G`         | `tuple[np.ndarray, ...]` | Final geometry-axes force coefficients           |
+| `finalMoments_G_Cg`                | `tuple[np.ndarray, ...]` | Final own-CG moments (geometry axes)             |
+| `finalMomentCoefficients_G_Cg`     | `tuple[np.ndarray, ...]` | Final own-CG moment coefficients (geometry axes) |
+| `finalMoments_W_Cg`                | `tuple[np.ndarray, ...]` | Final own-CG moments (wind axes)                 |
+| `finalMomentCoefficients_W_Cg`     | `tuple[np.ndarray, ...]` | Final own-CG moment coefficients (wind axes)     |
+| `finalMeanForces_W`                | `tuple[np.ndarray, ...]` | Cycle averaged counterparts of the above         |
+| `finalMeanForceCoefficients_W`     | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanForces_G`                | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanForceCoefficients_G`     | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMoments_G_Cg`            | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMomentCoefficients_G_Cg` | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMoments_W_Cg`            | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMomentCoefficients_W_Cg` | `tuple[np.ndarray, ...]` |                                                  |
 
-**Note**: Each of these read-only properties is defined on `CoreUnsteadyProblem` and reads a `_`-prefixed backing slot of the same name (for example, `finalForces_W` reads `_finalForces_W`). The backing slots are initialized as empty lists. The solver cannot populate them until after a run, so it does so by calling `CoreUnsteadyProblem._record_final_loads`, which keeps every write to the backing slots inside the owning class. That method copies each (N, 3) stack of loads it is given, sets the copy read-only, and stores the copy's rows as a new list in place of the old one. It records to the final lists for static motion and to the cycle averaged lists for cyclic motion. Each property returns a new list on every read, so changing a returned list does not change the problem, and the ndarrays in it are read-only. In these per-`Airplane` lists, the G and Cg IDs are used without an `Airplane` index to implicitly mean "in the entry's own `Airplane`'s geometry axes" and "relative to the entry's own `Airplane`'s CG".
+**Note**: Each of these read-only properties is defined on `CoreUnsteadyProblem` and reads a `_`-prefixed backing slot of the same name (for example, `finalForces_W` reads `_finalForces_W`). The backing slots are initialized as empty tuples. The solver cannot populate them until after a run, so it does so by calling `CoreUnsteadyProblem._record_final_loads`, which keeps every write to the backing slots inside the owning class. That method copies each (N, 3) stack of loads it is given, sets the copy read-only, and stores the copy's rows as a new tuple in place of the old one. It records to the final tuples for static motion and to the cycle averaged tuples for cyclic motion. Each property returns its backing tuple, which cannot be changed, and the ndarrays in it are read-only. In these per-`Airplane` tuples, the G and Cg IDs are used without an `Airplane` index to implicitly mean "in the entry's own `Airplane`'s geometry axes" and "relative to the entry's own `Airplane`'s CG".
 
 #### Derived from Solver Populated (read-only property, no backing slot)
 
-These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md) for the wind axes lists. Each returns one signed component per `Airplane`, or an empty list while its source list is empty, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source lists.
+These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md) for the wind axes tuples. Each returns a tuple of one signed component per `Airplane`, or an empty tuple while its source tuple is empty, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source tuples.
 
 | Property                                   | Depends On                         | Notes                                    |
 | ------------------------------------------ | ---------------------------------- | ---------------------------------------- |
@@ -220,12 +220,12 @@ Each is stored in a `_`-prefixed backing slot and exposed through a read-only pr
 
 #### Populated During the Solve
 
-These lists are allocated in `__init__` with one entry per wing in the initial airplane, then appended to by `AeroelasticUnsteadyProblem` itself as it generates each time step during the run. Both live in `_`-prefixed slots, and every write to them happens inside the class. `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz` is a read-only property over its backing slot: it returns new lists on every read, and each ndarray is set read-only when it is stored, so changing what the property returns does not change the problem. The derivative time series is internal and has no property.
+These lists are allocated in `__init__` with one entry per wing in the initial airplane, then appended to by `AeroelasticUnsteadyProblem` itself as it generates each time step during the run. Both live in `_`-prefixed slots, and every write to them happens inside the class. `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz` is a read-only property over its backing slot: it returns a new tuple of tuples on every read, and each ndarray is set read-only when it is stored, so what the property returns cannot be changed. The derivative time series is internal and has no property.
 
-| Attribute                                               | Type                     | Notes                                                                                                 |
-| ------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz`            | `list[list[np.ndarray]]` | Cumulative torsional angle time series (radians), indexed `[wing][entry]`, seeded, read-only property |
-| `_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz` | `list[list[np.ndarray]]` | Torsional angle time derivative time series (rad/s), indexed `[wing][entry]`, seeded, internal slot   |
+| Attribute                                               | Type                                 | Notes                                                                                                 |
+| ------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz`            | `tuple[tuple[np.ndarray, ...], ...]` | Cumulative torsional angle time series (radians), indexed `[wing][entry]`, seeded, read-only property |
+| `_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz` | `list[list[np.ndarray]]`             | Torsional angle time derivative time series (rad/s), indexed `[wing][entry]`, seeded, internal slot   |
 
 ## `FreeFlightUnsteadyProblem` Class (`_problems.py`)
 

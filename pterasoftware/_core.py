@@ -2247,9 +2247,9 @@ class CoreUnsteadyProblem:
     See UnsteadyProblem for full documentation of the shared interface.
 
     CoreUnsteadyProblem holds the time stepping parameters, wake truncation setting,
-    result storage mode, and the load result lists that the solver populates through
-    _record_final_loads, along with read only properties that expose those lists and
-    that derive the named load quantities from the wind axes lists. Unlike
+    result storage mode, and the load result tuples that the solver populates through
+    _record_final_loads, along with read only properties that expose those tuples and
+    that derive the named load quantities from the wind axes tuples. Unlike
     UnsteadyProblem, it does not take a Movement or pre create SteadyProblems. Feature
     variants (FreeFlightUnsteadyProblem, AeroelasticUnsteadyProblem) extend this class
     and provide SteadyProblems dynamically at each time step.
@@ -2354,35 +2354,35 @@ class CoreUnsteadyProblem:
         else:
             self._first_results_step = 0
 
-        # Initialize empty lists to hold the final loads and load coefficients each
+        # Initialize empty tuples to hold the final loads and load coefficients each
         # Airplane experiences. These will only be populated if this
         # CoreUnsteadyProblem's motion is static. The solver populates them through
-        # _record_final_loads. In these per-Airplane lists, the G and Cg IDs are used
+        # _record_final_loads. In these per-Airplane tuples, the G and Cg IDs are used
         # without an Airplane index to implicitly mean "in the entry's own Airplane's
         # geometry axes" and "relative to the entry's own Airplane's CG".
-        self._finalForces_W: list[np.ndarray] = []
-        self._finalForceCoefficients_W: list[np.ndarray] = []
-        self._finalForces_G: list[np.ndarray] = []
-        self._finalForceCoefficients_G: list[np.ndarray] = []
-        self._finalMoments_G_Cg: list[np.ndarray] = []
-        self._finalMomentCoefficients_G_Cg: list[np.ndarray] = []
-        self._finalMoments_W_Cg: list[np.ndarray] = []
-        self._finalMomentCoefficients_W_Cg: list[np.ndarray] = []
+        self._finalForces_W: tuple[np.ndarray, ...] = ()
+        self._finalForceCoefficients_W: tuple[np.ndarray, ...] = ()
+        self._finalForces_G: tuple[np.ndarray, ...] = ()
+        self._finalForceCoefficients_G: tuple[np.ndarray, ...] = ()
+        self._finalMoments_G_Cg: tuple[np.ndarray, ...] = ()
+        self._finalMomentCoefficients_G_Cg: tuple[np.ndarray, ...] = ()
+        self._finalMoments_W_Cg: tuple[np.ndarray, ...] = ()
+        self._finalMomentCoefficients_W_Cg: tuple[np.ndarray, ...] = ()
 
-        # Initialize empty lists to hold the final cycle averaged loads and load
+        # Initialize empty tuples to hold the final cycle averaged loads and load
         # coefficients each Airplane experiences. These will only be populated if this
         # CoreUnsteadyProblem's motion is cyclic. The solver populates them through
-        # _record_final_loads. In these per-Airplane lists, the G and Cg IDs are used
+        # _record_final_loads. In these per-Airplane tuples, the G and Cg IDs are used
         # without an Airplane index to implicitly mean "in the entry's own Airplane's
         # geometry axes" and "relative to the entry's own Airplane's CG".
-        self._finalMeanForces_W: list[np.ndarray] = []
-        self._finalMeanForceCoefficients_W: list[np.ndarray] = []
-        self._finalMeanForces_G: list[np.ndarray] = []
-        self._finalMeanForceCoefficients_G: list[np.ndarray] = []
-        self._finalMeanMoments_G_Cg: list[np.ndarray] = []
-        self._finalMeanMomentCoefficients_G_Cg: list[np.ndarray] = []
-        self._finalMeanMoments_W_Cg: list[np.ndarray] = []
-        self._finalMeanMomentCoefficients_W_Cg: list[np.ndarray] = []
+        self._finalMeanForces_W: tuple[np.ndarray, ...] = ()
+        self._finalMeanForceCoefficients_W: tuple[np.ndarray, ...] = ()
+        self._finalMeanForces_G: tuple[np.ndarray, ...] = ()
+        self._finalMeanForceCoefficients_G: tuple[np.ndarray, ...] = ()
+        self._finalMeanMoments_G_Cg: tuple[np.ndarray, ...] = ()
+        self._finalMeanMomentCoefficients_G_Cg: tuple[np.ndarray, ...] = ()
+        self._finalMeanMoments_W_Cg: tuple[np.ndarray, ...] = ()
+        self._finalMeanMomentCoefficients_W_Cg: tuple[np.ndarray, ...] = ()
 
     # --- Immutable: read only properties ---
     @property
@@ -2430,176 +2430,176 @@ class CoreUnsteadyProblem:
 
     # --- Solver populated: read only properties ---
     @property
-    def finalForces_W(self) -> list[np.ndarray]:
+    def finalForces_W(self) -> tuple[np.ndarray, ...]:
         """The final force experienced by each Airplane (in wind axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for static motion.
         """
-        return list(self._finalForces_W)
+        return self._finalForces_W
 
     @property
-    def finalForceCoefficients_W(self) -> list[np.ndarray]:
+    def finalForceCoefficients_W(self) -> tuple[np.ndarray, ...]:
         """The final force coefficients experienced by each Airplane (in wind axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             static motion.
         """
-        return list(self._finalForceCoefficients_W)
+        return self._finalForceCoefficients_W
 
     @property
-    def finalForces_G(self) -> list[np.ndarray]:
+    def finalForces_G(self) -> tuple[np.ndarray, ...]:
         """The final force experienced by each Airplane (in its own geometry axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for static motion.
         """
-        return list(self._finalForces_G)
+        return self._finalForces_G
 
     @property
-    def finalForceCoefficients_G(self) -> list[np.ndarray]:
+    def finalForceCoefficients_G(self) -> tuple[np.ndarray, ...]:
         """The final force coefficients experienced by each Airplane (in its own
         geometry axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             static motion.
         """
-        return list(self._finalForceCoefficients_G)
+        return self._finalForceCoefficients_G
 
     @property
-    def finalMoments_G_Cg(self) -> list[np.ndarray]:
+    def finalMoments_G_Cg(self) -> tuple[np.ndarray, ...]:
         """The final moment experienced by each Airplane (in its own geometry axes,
         relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newton-meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for static motion.
         """
-        return list(self._finalMoments_G_Cg)
+        return self._finalMoments_G_Cg
 
     @property
-    def finalMomentCoefficients_G_Cg(self) -> list[np.ndarray]:
+    def finalMomentCoefficients_G_Cg(self) -> tuple[np.ndarray, ...]:
         """The final moment coefficients experienced by each Airplane (in its own
         geometry axes, relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             static motion.
         """
-        return list(self._finalMomentCoefficients_G_Cg)
+        return self._finalMomentCoefficients_G_Cg
 
     @property
-    def finalMoments_W_Cg(self) -> list[np.ndarray]:
+    def finalMoments_W_Cg(self) -> tuple[np.ndarray, ...]:
         """The final moment experienced by each Airplane (in wind axes, relative to its
         own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newton-meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for static motion.
         """
-        return list(self._finalMoments_W_Cg)
+        return self._finalMoments_W_Cg
 
     @property
-    def finalMomentCoefficients_W_Cg(self) -> list[np.ndarray]:
+    def finalMomentCoefficients_W_Cg(self) -> tuple[np.ndarray, ...]:
         """The final moment coefficients experienced by each Airplane (in wind axes,
         relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             static motion.
         """
-        return list(self._finalMomentCoefficients_W_Cg)
+        return self._finalMomentCoefficients_W_Cg
 
     @property
-    def finalMeanForces_W(self) -> list[np.ndarray]:
+    def finalMeanForces_W(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged force experienced by each Airplane (in wind axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for cyclic motion.
         """
-        return list(self._finalMeanForces_W)
+        return self._finalMeanForces_W
 
     @property
-    def finalMeanForceCoefficients_W(self) -> list[np.ndarray]:
+    def finalMeanForceCoefficients_W(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged force coefficients experienced by each Airplane (in
         wind axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             cyclic motion.
         """
-        return list(self._finalMeanForceCoefficients_W)
+        return self._finalMeanForceCoefficients_W
 
     @property
-    def finalMeanForces_G(self) -> list[np.ndarray]:
+    def finalMeanForces_G(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged force experienced by each Airplane (in its own
         geometry axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for cyclic motion.
         """
-        return list(self._finalMeanForces_G)
+        return self._finalMeanForces_G
 
     @property
-    def finalMeanForceCoefficients_G(self) -> list[np.ndarray]:
+    def finalMeanForceCoefficients_G(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged force coefficients experienced by each Airplane (in
         its own geometry axes).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             cyclic motion.
         """
-        return list(self._finalMeanForceCoefficients_G)
+        return self._finalMeanForceCoefficients_G
 
     @property
-    def finalMeanMoments_G_Cg(self) -> list[np.ndarray]:
+    def finalMeanMoments_G_Cg(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged moment experienced by each Airplane (in its own
         geometry axes, relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newton-meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for cyclic motion.
         """
-        return list(self._finalMeanMoments_G_Cg)
+        return self._finalMeanMoments_G_Cg
 
     @property
-    def finalMeanMomentCoefficients_G_Cg(self) -> list[np.ndarray]:
+    def finalMeanMomentCoefficients_G_Cg(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged moment coefficients experienced by each Airplane (in
         its own geometry axes, relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             cyclic motion.
         """
-        return list(self._finalMeanMomentCoefficients_G_Cg)
+        return self._finalMeanMomentCoefficients_G_Cg
 
     @property
-    def finalMeanMoments_W_Cg(self) -> list[np.ndarray]:
+    def finalMeanMoments_W_Cg(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged moment experienced by each Airplane (in wind axes,
         relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The units are in
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
             Newton-meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for cyclic motion.
         """
-        return list(self._finalMeanMoments_W_Cg)
+        return self._finalMeanMoments_W_Cg
 
     @property
-    def finalMeanMomentCoefficients_W_Cg(self) -> list[np.ndarray]:
+    def finalMeanMomentCoefficients_W_Cg(self) -> tuple[np.ndarray, ...]:
         """The final cycle averaged moment coefficients experienced by each Airplane (in
         wind axes, relative to its own CG).
 
-        :return: A list of (3,) ndarrays of floats, one per Airplane. The ndarrays are
+        :return: A tuple of (3,) ndarrays of floats, one per Airplane. The ndarrays are
             read only. Empty until the solver populates it, which it does only for
             cyclic motion.
         """
-        return list(self._finalMeanMomentCoefficients_W_Cg)
+        return self._finalMeanMomentCoefficients_W_Cg
 
     def _record_final_loads(
         self,
@@ -2614,19 +2614,19 @@ class CoreUnsteadyProblem:
         stackMoments_W_Cg: np.ndarray,
         stackMomentCoefficients_W_Cg: np.ndarray,
     ) -> None:
-        """Records each Airplane's final loads and load coefficients as lists of read
+        """Records each Airplane's final loads and load coefficients as tuples of read
         only ndarrays.
 
-        It is called by the solver at the end of a run. It replaces whatever the lists
+        It is called by the solver at the end of a run. It replaces whatever the tuples
         it records to held before.
 
         In the parameters below, N is the number of Airplanes, and the G and Cg IDs are
         used without an Airplane index to implicitly mean "in the row's own Airplane's
         geometry axes" and "relative to the row's own Airplane's CG".
 
-        :param cycle_averaged: True to record to the final cycle averaged lists, which
+        :param cycle_averaged: True to record to the final cycle averaged tuples, which
             is what the solver does for cyclic motion. False to record to the final
-            lists, which is what the solver does for static motion.
+            tuples, which is what the solver does for static motion.
         :param stackForces_W: A (N,3) ndarray of floats holding each Airplane's force
             (in wind axes). The units are in Newtons.
         :param stackForceCoefficients_W: A (N,3) ndarray of floats holding each
@@ -2649,7 +2649,7 @@ class CoreUnsteadyProblem:
         # Copy each stack so the recorded loads share no memory with the caller's
         # ndarrays, make the copy read only, and split it into one row per Airplane. The
         # rows are views of the read only copy, so they are read only too.
-        load_lists: list[list[np.ndarray]] = []
+        load_tuples: list[tuple[np.ndarray, ...]] = []
         for stack in (
             stackForces_W,
             stackForceCoefficients_W,
@@ -2662,7 +2662,7 @@ class CoreUnsteadyProblem:
         ):
             stack_copy = stack.copy()
             stack_copy.flags.writeable = False
-            load_lists.append(list(stack_copy))
+            load_tuples.append(tuple(stack_copy))
 
         if cycle_averaged:
             (
@@ -2674,7 +2674,7 @@ class CoreUnsteadyProblem:
                 self._finalMeanMomentCoefficients_G_Cg,
                 self._finalMeanMoments_W_Cg,
                 self._finalMeanMomentCoefficients_W_Cg,
-            ) = load_lists
+            ) = load_tuples
         else:
             (
                 self._finalForces_W,
@@ -2685,11 +2685,11 @@ class CoreUnsteadyProblem:
                 self._finalMomentCoefficients_G_Cg,
                 self._finalMoments_W_Cg,
                 self._finalMomentCoefficients_W_Cg,
-            ) = load_lists
+            ) = load_tuples
 
     # --- Solver populated derived: read only properties, no backing slots ---
     @property
-    def finalInducedDrags_W(self) -> list[float]:
+    def finalInducedDrags_W(self) -> tuple[float, ...]:
         """The final induced drag force experienced by each Airplane (in wind axes).
 
         Induced drag points along the wind axes' -x basis direction, so each entry is
@@ -2698,10 +2698,10 @@ class CoreUnsteadyProblem:
         :return: The final induced drag forces in Newtons, one entry per Airplane. Empty
             if finalForces_W has not been populated.
         """
-        return [float(-entry[0]) for entry in self._finalForces_W]
+        return tuple(float(-entry[0]) for entry in self._finalForces_W)
 
     @property
-    def finalCrosswindForces_W(self) -> list[float]:
+    def finalCrosswindForces_W(self) -> tuple[float, ...]:
         """The final crosswind force experienced by each Airplane (in wind axes).
 
         Crosswind force points along the wind axes' -y basis direction, so each entry is
@@ -2710,10 +2710,10 @@ class CoreUnsteadyProblem:
         :return: The final crosswind forces in Newtons, one entry per Airplane. Empty if
             finalForces_W has not been populated.
         """
-        return [float(-entry[1]) for entry in self._finalForces_W]
+        return tuple(float(-entry[1]) for entry in self._finalForces_W)
 
     @property
-    def finalLifts_W(self) -> list[float]:
+    def finalLifts_W(self) -> tuple[float, ...]:
         """The final lift force experienced by each Airplane (in wind axes).
 
         Lift points along the wind axes' -z basis direction, so each entry is the
@@ -2722,10 +2722,10 @@ class CoreUnsteadyProblem:
         :return: The final lift forces in Newtons, one entry per Airplane. Empty if
             finalForces_W has not been populated.
         """
-        return [float(-entry[2]) for entry in self._finalForces_W]
+        return tuple(float(-entry[2]) for entry in self._finalForces_W)
 
     @property
-    def finalInducedDragCoefficients_W(self) -> list[float]:
+    def finalInducedDragCoefficients_W(self) -> tuple[float, ...]:
         """The final induced drag force coefficient experienced by each Airplane (in
         wind axes).
 
@@ -2736,10 +2736,10 @@ class CoreUnsteadyProblem:
         :return: The final induced drag coefficients, one entry per Airplane. Empty if
             finalForceCoefficients_W has not been populated.
         """
-        return [float(-entry[0]) for entry in self._finalForceCoefficients_W]
+        return tuple(float(-entry[0]) for entry in self._finalForceCoefficients_W)
 
     @property
-    def finalCrosswindForceCoefficients_W(self) -> list[float]:
+    def finalCrosswindForceCoefficients_W(self) -> tuple[float, ...]:
         """The final crosswind force coefficient experienced by each Airplane (in wind
         axes).
 
@@ -2750,10 +2750,10 @@ class CoreUnsteadyProblem:
         :return: The final crosswind force coefficients, one entry per Airplane. Empty
             if finalForceCoefficients_W has not been populated.
         """
-        return [float(-entry[1]) for entry in self._finalForceCoefficients_W]
+        return tuple(float(-entry[1]) for entry in self._finalForceCoefficients_W)
 
     @property
-    def finalLiftCoefficients_W(self) -> list[float]:
+    def finalLiftCoefficients_W(self) -> tuple[float, ...]:
         """The final lift force coefficient experienced by each Airplane (in wind axes).
 
         Lift coefficient corresponds to the wind axes' -z basis direction, so each entry
@@ -2763,10 +2763,10 @@ class CoreUnsteadyProblem:
         :return: The final lift coefficients, one entry per Airplane. Empty if
             finalForceCoefficients_W has not been populated.
         """
-        return [float(-entry[2]) for entry in self._finalForceCoefficients_W]
+        return tuple(float(-entry[2]) for entry in self._finalForceCoefficients_W)
 
     @property
-    def finalRollingMoments_W_Cg(self) -> list[float]:
+    def finalRollingMoments_W_Cg(self) -> tuple[float, ...]:
         """The final rolling moment experienced by each Airplane (in wind axes, relative
         to its own CG).
 
@@ -2776,10 +2776,10 @@ class CoreUnsteadyProblem:
         :return: The final rolling moments in Newton-meters, one entry per Airplane.
             Empty if finalMoments_W_Cg has not been populated.
         """
-        return [float(entry[0]) for entry in self._finalMoments_W_Cg]
+        return tuple(float(entry[0]) for entry in self._finalMoments_W_Cg)
 
     @property
-    def finalPitchingMoments_W_Cg(self) -> list[float]:
+    def finalPitchingMoments_W_Cg(self) -> tuple[float, ...]:
         """The final pitching moment experienced by each Airplane (in wind axes,
         relative to its own CG).
 
@@ -2789,10 +2789,10 @@ class CoreUnsteadyProblem:
         :return: The final pitching moments in Newton-meters, one entry per Airplane.
             Empty if finalMoments_W_Cg has not been populated.
         """
-        return [float(entry[1]) for entry in self._finalMoments_W_Cg]
+        return tuple(float(entry[1]) for entry in self._finalMoments_W_Cg)
 
     @property
-    def finalYawingMoments_W_Cg(self) -> list[float]:
+    def finalYawingMoments_W_Cg(self) -> tuple[float, ...]:
         """The final yawing moment experienced by each Airplane (in wind axes, relative
         to its own CG).
 
@@ -2802,10 +2802,10 @@ class CoreUnsteadyProblem:
         :return: The final yawing moments in Newton-meters, one entry per Airplane.
             Empty if finalMoments_W_Cg has not been populated.
         """
-        return [float(entry[2]) for entry in self._finalMoments_W_Cg]
+        return tuple(float(entry[2]) for entry in self._finalMoments_W_Cg)
 
     @property
-    def finalRollingMomentCoefficients_W_Cg(self) -> list[float]:
+    def finalRollingMomentCoefficients_W_Cg(self) -> tuple[float, ...]:
         """The final rolling moment coefficient experienced by each Airplane (in wind
         axes, relative to its own CG).
 
@@ -2816,10 +2816,10 @@ class CoreUnsteadyProblem:
         :return: The final rolling moment coefficients, one entry per Airplane. Empty if
             finalMomentCoefficients_W_Cg has not been populated.
         """
-        return [float(entry[0]) for entry in self._finalMomentCoefficients_W_Cg]
+        return tuple(float(entry[0]) for entry in self._finalMomentCoefficients_W_Cg)
 
     @property
-    def finalPitchingMomentCoefficients_W_Cg(self) -> list[float]:
+    def finalPitchingMomentCoefficients_W_Cg(self) -> tuple[float, ...]:
         """The final pitching moment coefficient experienced by each Airplane (in wind
         axes, relative to its own CG).
 
@@ -2830,10 +2830,10 @@ class CoreUnsteadyProblem:
         :return: The final pitching moment coefficients, one entry per Airplane. Empty
             if finalMomentCoefficients_W_Cg has not been populated.
         """
-        return [float(entry[1]) for entry in self._finalMomentCoefficients_W_Cg]
+        return tuple(float(entry[1]) for entry in self._finalMomentCoefficients_W_Cg)
 
     @property
-    def finalYawingMomentCoefficients_W_Cg(self) -> list[float]:
+    def finalYawingMomentCoefficients_W_Cg(self) -> tuple[float, ...]:
         """The final yawing moment coefficient experienced by each Airplane (in wind
         axes, relative to its own CG).
 
@@ -2844,10 +2844,10 @@ class CoreUnsteadyProblem:
         :return: The final yawing moment coefficients, one entry per Airplane. Empty if
             finalMomentCoefficients_W_Cg has not been populated.
         """
-        return [float(entry[2]) for entry in self._finalMomentCoefficients_W_Cg]
+        return tuple(float(entry[2]) for entry in self._finalMomentCoefficients_W_Cg)
 
     @property
-    def finalMeanInducedDrags_W(self) -> list[float]:
+    def finalMeanInducedDrags_W(self) -> tuple[float, ...]:
         """The final cycle averaged induced drag force experienced by each Airplane (in
         wind axes).
 
@@ -2857,10 +2857,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged induced drag forces in Newtons, one entry per
             Airplane. Empty if finalMeanForces_W has not been populated.
         """
-        return [float(-entry[0]) for entry in self._finalMeanForces_W]
+        return tuple(float(-entry[0]) for entry in self._finalMeanForces_W)
 
     @property
-    def finalMeanCrosswindForces_W(self) -> list[float]:
+    def finalMeanCrosswindForces_W(self) -> tuple[float, ...]:
         """The final cycle averaged crosswind force experienced by each Airplane (in
         wind axes).
 
@@ -2870,10 +2870,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged crosswind forces in Newtons, one entry per
             Airplane. Empty if finalMeanForces_W has not been populated.
         """
-        return [float(-entry[1]) for entry in self._finalMeanForces_W]
+        return tuple(float(-entry[1]) for entry in self._finalMeanForces_W)
 
     @property
-    def finalMeanLifts_W(self) -> list[float]:
+    def finalMeanLifts_W(self) -> tuple[float, ...]:
         """The final cycle averaged lift force experienced by each Airplane (in wind
         axes).
 
@@ -2883,10 +2883,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged lift forces in Newtons, one entry per
             Airplane. Empty if finalMeanForces_W has not been populated.
         """
-        return [float(-entry[2]) for entry in self._finalMeanForces_W]
+        return tuple(float(-entry[2]) for entry in self._finalMeanForces_W)
 
     @property
-    def finalMeanInducedDragCoefficients_W(self) -> list[float]:
+    def finalMeanInducedDragCoefficients_W(self) -> tuple[float, ...]:
         """The final cycle averaged induced drag force coefficient experienced by each
         Airplane (in wind axes).
 
@@ -2897,10 +2897,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged induced drag coefficients, one entry per
             Airplane. Empty if finalMeanForceCoefficients_W has not been populated.
         """
-        return [float(-entry[0]) for entry in self._finalMeanForceCoefficients_W]
+        return tuple(float(-entry[0]) for entry in self._finalMeanForceCoefficients_W)
 
     @property
-    def finalMeanCrosswindForceCoefficients_W(self) -> list[float]:
+    def finalMeanCrosswindForceCoefficients_W(self) -> tuple[float, ...]:
         """The final cycle averaged crosswind force coefficient experienced by each
         Airplane (in wind axes).
 
@@ -2911,10 +2911,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged crosswind force coefficients, one entry per
             Airplane. Empty if finalMeanForceCoefficients_W has not been populated.
         """
-        return [float(-entry[1]) for entry in self._finalMeanForceCoefficients_W]
+        return tuple(float(-entry[1]) for entry in self._finalMeanForceCoefficients_W)
 
     @property
-    def finalMeanLiftCoefficients_W(self) -> list[float]:
+    def finalMeanLiftCoefficients_W(self) -> tuple[float, ...]:
         """The final cycle averaged lift force coefficient experienced by each Airplane
         (in wind axes).
 
@@ -2925,10 +2925,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged lift coefficients, one entry per Airplane.
             Empty if finalMeanForceCoefficients_W has not been populated.
         """
-        return [float(-entry[2]) for entry in self._finalMeanForceCoefficients_W]
+        return tuple(float(-entry[2]) for entry in self._finalMeanForceCoefficients_W)
 
     @property
-    def finalMeanRollingMoments_W_Cg(self) -> list[float]:
+    def finalMeanRollingMoments_W_Cg(self) -> tuple[float, ...]:
         """The final cycle averaged rolling moment experienced by each Airplane (in wind
         axes, relative to its own CG).
 
@@ -2938,10 +2938,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged rolling moments in Newton-meters, one entry
             per Airplane. Empty if finalMeanMoments_W_Cg has not been populated.
         """
-        return [float(entry[0]) for entry in self._finalMeanMoments_W_Cg]
+        return tuple(float(entry[0]) for entry in self._finalMeanMoments_W_Cg)
 
     @property
-    def finalMeanPitchingMoments_W_Cg(self) -> list[float]:
+    def finalMeanPitchingMoments_W_Cg(self) -> tuple[float, ...]:
         """The final cycle averaged pitching moment experienced by each Airplane (in
         wind axes, relative to its own CG).
 
@@ -2951,10 +2951,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged pitching moments in Newton-meters, one entry
             per Airplane. Empty if finalMeanMoments_W_Cg has not been populated.
         """
-        return [float(entry[1]) for entry in self._finalMeanMoments_W_Cg]
+        return tuple(float(entry[1]) for entry in self._finalMeanMoments_W_Cg)
 
     @property
-    def finalMeanYawingMoments_W_Cg(self) -> list[float]:
+    def finalMeanYawingMoments_W_Cg(self) -> tuple[float, ...]:
         """The final cycle averaged yawing moment experienced by each Airplane (in wind
         axes, relative to its own CG).
 
@@ -2964,10 +2964,10 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged yawing moments in Newton-meters, one entry per
             Airplane. Empty if finalMeanMoments_W_Cg has not been populated.
         """
-        return [float(entry[2]) for entry in self._finalMeanMoments_W_Cg]
+        return tuple(float(entry[2]) for entry in self._finalMeanMoments_W_Cg)
 
     @property
-    def finalMeanRollingMomentCoefficients_W_Cg(self) -> list[float]:
+    def finalMeanRollingMomentCoefficients_W_Cg(self) -> tuple[float, ...]:
         """The final cycle averaged rolling moment coefficient experienced by each
         Airplane (in wind axes, relative to its own CG).
 
@@ -2978,10 +2978,12 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged rolling moment coefficients, one entry per
             Airplane. Empty if finalMeanMomentCoefficients_W_Cg has not been populated.
         """
-        return [float(entry[0]) for entry in self._finalMeanMomentCoefficients_W_Cg]
+        return tuple(
+            float(entry[0]) for entry in self._finalMeanMomentCoefficients_W_Cg
+        )
 
     @property
-    def finalMeanPitchingMomentCoefficients_W_Cg(self) -> list[float]:
+    def finalMeanPitchingMomentCoefficients_W_Cg(self) -> tuple[float, ...]:
         """The final cycle averaged pitching moment coefficient experienced by each
         Airplane (in wind axes, relative to its own CG).
 
@@ -2992,10 +2994,12 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged pitching moment coefficients, one entry per
             Airplane. Empty if finalMeanMomentCoefficients_W_Cg has not been populated.
         """
-        return [float(entry[1]) for entry in self._finalMeanMomentCoefficients_W_Cg]
+        return tuple(
+            float(entry[1]) for entry in self._finalMeanMomentCoefficients_W_Cg
+        )
 
     @property
-    def finalMeanYawingMomentCoefficients_W_Cg(self) -> list[float]:
+    def finalMeanYawingMomentCoefficients_W_Cg(self) -> tuple[float, ...]:
         """The final cycle averaged yawing moment coefficient experienced by each
         Airplane (in wind axes, relative to its own CG).
 
@@ -3006,7 +3010,9 @@ class CoreUnsteadyProblem:
         :return: The final cycle averaged yawing moment coefficients, one entry per
             Airplane. Empty if finalMeanMomentCoefficients_W_Cg has not been populated.
         """
-        return [float(entry[2]) for entry in self._finalMeanMomentCoefficients_W_Cg]
+        return tuple(
+            float(entry[2]) for entry in self._finalMeanMomentCoefficients_W_Cg
+        )
 
     # --- Other methods ---
     def diagram(

@@ -528,10 +528,10 @@ class TestWingSlots(unittest.TestCase):
         self.assertEqual(WnX_G.shape, (3,))
         self.assertEqual(WnY_G.shape, (3,))
         self.assertEqual(WnZ_G.shape, (3,))
-        self.assertIsInstance(self.wing.children_T_pas_Wn_Ler_to_Wcs_Lp, list)
-        self.assertIsInstance(self.wing.children_T_pas_Wcs_Lp_to_Wn_Ler, list)
-        self.assertIsInstance(self.wing.children_T_pas_G_Cg_to_Wcs_Lp, list)
-        self.assertIsInstance(self.wing.children_T_pas_Wcs_Lp_to_G_Cg, list)
+        self.assertIsInstance(self.wing.children_T_pas_Wn_Ler_to_Wcs_Lp, tuple)
+        self.assertIsInstance(self.wing.children_T_pas_Wcs_Lp_to_Wn_Ler, tuple)
+        self.assertIsInstance(self.wing.children_T_pas_G_Cg_to_Wcs_Lp, tuple)
+        self.assertIsInstance(self.wing.children_T_pas_Wcs_Lp_to_G_Cg, tuple)
 
     def test_deepcopy_method(self) -> None:
         """Test that __deepcopy__ produces a correct independent copy."""
@@ -758,8 +758,8 @@ class TestUnsteadyProblemSlots(unittest.TestCase):
     """This class contains tests to verify __slots__ enforcement on UnsteadyProblem.
 
     Core-owned properties (only_final_results, num_steps, delta_time,
-    first_averaging_step, first_results_step, and the mutable load lists) are tested at
-    the CoreUnsteadyProblem level. This class tests UnsteadyProblem-specific slots and
+    first_averaging_step, first_results_step, and the load tuples) are tested at the
+    CoreUnsteadyProblem level. This class tests UnsteadyProblem-specific slots and
     deepcopy.
     """
 
@@ -815,8 +815,8 @@ class TestFreeFlightUnsteadyProblemSlots(unittest.TestCase):
     FreeFlightUnsteadyProblem.
 
     Core-owned properties (only_final_results, num_steps, delta_time,
-    first_averaging_step, first_results_step, and the mutable load lists) are tested at
-    the CoreUnsteadyProblem level. Coupled-owned properties (movement, steady_problems,
+    first_averaging_step, first_results_step, and the load tuples) are tested at the
+    CoreUnsteadyProblem level. Coupled-owned properties (movement, steady_problems,
     _get_steady_problem) are tested at the CoupledUnsteadyProblem level. This class
     tests FreeFlightUnsteadyProblem-specific slots.
     """
@@ -1322,34 +1322,38 @@ class TestCoreUnsteadyProblemSlots(unittest.TestCase):
         self.assertIsInstance(self.core_unsteady_problem.first_averaging_step, int)
         self.assertIsInstance(self.core_unsteady_problem.first_results_step, int)
 
-        # These are read only properties that return lists, which start out empty.
-        self.assertIsInstance(self.core_unsteady_problem.finalForces_W, list)
-        self.assertIsInstance(self.core_unsteady_problem.finalForceCoefficients_W, list)
-        self.assertIsInstance(self.core_unsteady_problem.finalMeanForces_W, list)
+        # These are read only properties that return tuples, which start out empty.
+        self.assertIsInstance(self.core_unsteady_problem.finalForces_W, tuple)
         self.assertIsInstance(
-            self.core_unsteady_problem.finalMeanForceCoefficients_W, list
+            self.core_unsteady_problem.finalForceCoefficients_W, tuple
         )
-        self.assertIsInstance(self.core_unsteady_problem.finalForces_G, list)
-        self.assertIsInstance(self.core_unsteady_problem.finalForceCoefficients_G, list)
-        self.assertIsInstance(self.core_unsteady_problem.finalMoments_G_Cg, list)
+        self.assertIsInstance(self.core_unsteady_problem.finalMeanForces_W, tuple)
         self.assertIsInstance(
-            self.core_unsteady_problem.finalMomentCoefficients_G_Cg, list
+            self.core_unsteady_problem.finalMeanForceCoefficients_W, tuple
         )
-        self.assertIsInstance(self.core_unsteady_problem.finalMoments_W_Cg, list)
+        self.assertIsInstance(self.core_unsteady_problem.finalForces_G, tuple)
         self.assertIsInstance(
-            self.core_unsteady_problem.finalMomentCoefficients_W_Cg, list
+            self.core_unsteady_problem.finalForceCoefficients_G, tuple
         )
-        self.assertIsInstance(self.core_unsteady_problem.finalMeanForces_G, list)
+        self.assertIsInstance(self.core_unsteady_problem.finalMoments_G_Cg, tuple)
         self.assertIsInstance(
-            self.core_unsteady_problem.finalMeanForceCoefficients_G, list
+            self.core_unsteady_problem.finalMomentCoefficients_G_Cg, tuple
         )
-        self.assertIsInstance(self.core_unsteady_problem.finalMeanMoments_G_Cg, list)
+        self.assertIsInstance(self.core_unsteady_problem.finalMoments_W_Cg, tuple)
         self.assertIsInstance(
-            self.core_unsteady_problem.finalMeanMomentCoefficients_G_Cg, list
+            self.core_unsteady_problem.finalMomentCoefficients_W_Cg, tuple
         )
-        self.assertIsInstance(self.core_unsteady_problem.finalMeanMoments_W_Cg, list)
+        self.assertIsInstance(self.core_unsteady_problem.finalMeanForces_G, tuple)
         self.assertIsInstance(
-            self.core_unsteady_problem.finalMeanMomentCoefficients_W_Cg, list
+            self.core_unsteady_problem.finalMeanForceCoefficients_G, tuple
+        )
+        self.assertIsInstance(self.core_unsteady_problem.finalMeanMoments_G_Cg, tuple)
+        self.assertIsInstance(
+            self.core_unsteady_problem.finalMeanMomentCoefficients_G_Cg, tuple
+        )
+        self.assertIsInstance(self.core_unsteady_problem.finalMeanMoments_W_Cg, tuple)
+        self.assertIsInstance(
+            self.core_unsteady_problem.finalMeanMomentCoefficients_W_Cg, tuple
         )
 
 
@@ -2047,9 +2051,9 @@ class TestAeroelasticUnsteadyProblemSlots(unittest.TestCase):
         self.assertIsInstance(self.problem.steady_problems, tuple)
 
     def test_mutable_state_access(self) -> None:
-        """Test that the mutable per-wing solver time series lists are accessible."""
+        """Test that the per-wing solver time series are accessible."""
         self.assertIsInstance(
-            self.problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz, list
+            self.problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz, tuple
         )
         self.assertIsInstance(
             self.problem._listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz, list

@@ -37,7 +37,7 @@ def run_aeroelastic(
     spring_constant_rad: float = DEFAULT_K_RAD,
     damping_constant_rad: float = DEFAULT_B_RAD,
     wing_density: float = DEFAULT_DENSITY,
-) -> tuple[list[np.ndarray], ps.AeroelasticUnsteadyProblem]:
+) -> tuple[tuple[np.ndarray, ...], ps.AeroelasticUnsteadyProblem]:
     """Run the aeroelastic solver and return the first Wing's deformation angle time
     series.
 

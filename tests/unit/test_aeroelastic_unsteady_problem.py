@@ -313,20 +313,19 @@ class TestAeroelasticUnsteadyProblem(unittest.TestCase):
 
         # The property cannot be reassigned.
         with self.assertRaises(AttributeError):
-            setattr(problem, "listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz", [])
+            setattr(problem, "listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz", ())
 
-        # Each read returns new lists, so appending to them changes nothing.
-        num_wings = len(problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz)
-        problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.append([])
-        problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx].append(
-            np.zeros(num_wing_cross_sections, dtype=float)
+        # Tuples don't have append, so attempting to call it raises AttributeError, for
+        # both the outer tuple and each Wing's tuple.
+        listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz: Any = (
+            problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz
         )
-        self.assertEqual(
-            len(problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz), num_wings
-        )
-        self.assertEqual(
-            len(problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx]), 2
-        )
+        with self.assertRaises(AttributeError):
+            listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.append(())
+        with self.assertRaises(AttributeError):
+            listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx].append(
+                np.zeros(num_wing_cross_sections, dtype=float)
+            )
 
         # Every entry is read only: the seeded one and the recorded one.
         for entry in problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx]:

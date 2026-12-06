@@ -366,10 +366,10 @@ class Wing:
         self._WnX_G: np.ndarray | None = None
         self._WnY_G: np.ndarray | None = None
         self._WnZ_G: np.ndarray | None = None
-        self._children_T_pas_Wn_Ler_to_Wcs_Lp: list[np.ndarray] | None = None
-        self._children_T_pas_Wcs_Lp_to_Wn_Ler: list[np.ndarray] | None = None
-        self._children_T_pas_G_Cg_to_Wcs_Lp: list[np.ndarray] | None = None
-        self._children_T_pas_Wcs_Lp_to_G_Cg: list[np.ndarray] | None = None
+        self._children_T_pas_Wn_Ler_to_Wcs_Lp: tuple[np.ndarray, ...] | None = None
+        self._children_T_pas_Wcs_Lp_to_Wn_Ler: tuple[np.ndarray, ...] | None = None
+        self._children_T_pas_G_Cg_to_Wcs_Lp: tuple[np.ndarray, ...] | None = None
+        self._children_T_pas_Wcs_Lp_to_G_Cg: tuple[np.ndarray, ...] | None = None
 
         # Caches for properties derived from set once attributes. These are populated on
         # first access and reset to None in deepcopy.
@@ -731,40 +731,52 @@ class Wing:
         else:
             new_wing._WnZ_G = None
 
-        # Copy list caches (lists of numpy arrays).
+        # Copy tuple caches (tuples of numpy arrays).
         if self._children_T_pas_Wn_Ler_to_Wcs_Lp is not None:
-            new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp = []
+            children_T_pas_Wn_Ler_to_Wcs_Lp = []
             for T in self._children_T_pas_Wn_Ler_to_Wcs_Lp:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp.append(T_copy)
+                children_T_pas_Wn_Ler_to_Wcs_Lp.append(T_copy)
+            new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp = tuple(
+                children_T_pas_Wn_Ler_to_Wcs_Lp
+            )
         else:
             new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp = None
 
         if self._children_T_pas_Wcs_Lp_to_Wn_Ler is not None:
-            new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler = []
+            children_T_pas_Wcs_Lp_to_Wn_Ler = []
             for T in self._children_T_pas_Wcs_Lp_to_Wn_Ler:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler.append(T_copy)
+                children_T_pas_Wcs_Lp_to_Wn_Ler.append(T_copy)
+            new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler = tuple(
+                children_T_pas_Wcs_Lp_to_Wn_Ler
+            )
         else:
             new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler = None
 
         if self._children_T_pas_G_Cg_to_Wcs_Lp is not None:
-            new_wing._children_T_pas_G_Cg_to_Wcs_Lp = []
+            children_T_pas_G_Cg_to_Wcs_Lp = []
             for T in self._children_T_pas_G_Cg_to_Wcs_Lp:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_G_Cg_to_Wcs_Lp.append(T_copy)
+                children_T_pas_G_Cg_to_Wcs_Lp.append(T_copy)
+            new_wing._children_T_pas_G_Cg_to_Wcs_Lp = tuple(
+                children_T_pas_G_Cg_to_Wcs_Lp
+            )
         else:
             new_wing._children_T_pas_G_Cg_to_Wcs_Lp = None
 
         if self._children_T_pas_Wcs_Lp_to_G_Cg is not None:
-            new_wing._children_T_pas_Wcs_Lp_to_G_Cg = []
+            children_T_pas_Wcs_Lp_to_G_Cg = []
             for T in self._children_T_pas_Wcs_Lp_to_G_Cg:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_Wcs_Lp_to_G_Cg.append(T_copy)
+                children_T_pas_Wcs_Lp_to_G_Cg.append(T_copy)
+            new_wing._children_T_pas_Wcs_Lp_to_G_Cg = tuple(
+                children_T_pas_Wcs_Lp_to_G_Cg
+            )
         else:
             new_wing._children_T_pas_Wcs_Lp_to_G_Cg = None
 
@@ -1039,13 +1051,13 @@ class Wing:
         return self._WnZ_G
 
     @property
-    def children_T_pas_Wn_Ler_to_Wcs_Lp(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_Wn_Ler_to_Wcs_Lp(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from wing axes, relative to the leading edge root point, to each of
         this Wing's WingCrossSection's axes, relative to their respective leading
         points.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1063,17 +1075,17 @@ class Wing:
             )
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_Wn_Ler_to_Wcs_Lp = result
+        self._children_T_pas_Wn_Ler_to_Wcs_Lp = tuple(result)
         return self._children_T_pas_Wn_Ler_to_Wcs_Lp
 
     @property
-    def children_T_pas_Wcs_Lp_to_Wn_Ler(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_Wcs_Lp_to_Wn_Ler(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from each of this Wing's WingCrossSection's axes, relative to their
         respective leading points, to wing axes, relative to the leading edge root
         point.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1086,16 +1098,16 @@ class Wing:
             T = _transformations.invert_T_pas(self.children_T_pas_Wn_Ler_to_Wcs_Lp[i])
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_Wcs_Lp_to_Wn_Ler = result
+        self._children_T_pas_Wcs_Lp_to_Wn_Ler = tuple(result)
         return self._children_T_pas_Wcs_Lp_to_Wn_Ler
 
     @property
-    def children_T_pas_G_Cg_to_Wcs_Lp(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_G_Cg_to_Wcs_Lp(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from geometry axes, relative to the CG, to each of this Wing's
         WingCrossSection's axes, relative to their respective leading points.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1113,16 +1125,16 @@ class Wing:
             )
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_G_Cg_to_Wcs_Lp = result
+        self._children_T_pas_G_Cg_to_Wcs_Lp = tuple(result)
         return self._children_T_pas_G_Cg_to_Wcs_Lp
 
     @property
-    def children_T_pas_Wcs_Lp_to_G_Cg(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_Wcs_Lp_to_G_Cg(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from each of this Wing's WingCrossSection's axes, relative to their
         respective leading points, to geometry axes, relative to the CG.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1135,7 +1147,7 @@ class Wing:
             T = _transformations.invert_T_pas(self.children_T_pas_G_Cg_to_Wcs_Lp[i])
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_Wcs_Lp_to_G_Cg = result
+        self._children_T_pas_Wcs_Lp_to_G_Cg = tuple(result)
         return self._children_T_pas_Wcs_Lp_to_G_Cg
 
     # --- Set once: properties with single assignment enforcement ---

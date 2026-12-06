@@ -1672,10 +1672,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
-        list2 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
+        tuple1 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
+        tuple2 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_children_T_pas_Wcs_Lp_to_Wn_Ler_returns_same_object_on_repeated_access(
         self,
@@ -1684,10 +1684,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
-        list2 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
+        tuple1 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
+        tuple2 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_children_T_pas_G_Cg_to_Wcs_Lp_returns_same_object_on_repeated_access(
         self,
@@ -1696,10 +1696,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_G_Cg_to_Wcs_Lp
-        list2 = wing.children_T_pas_G_Cg_to_Wcs_Lp
+        tuple1 = wing.children_T_pas_G_Cg_to_Wcs_Lp
+        tuple2 = wing.children_T_pas_G_Cg_to_Wcs_Lp
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_children_T_pas_Wcs_Lp_to_G_Cg_returns_same_object_on_repeated_access(
         self,
@@ -1708,10 +1708,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_Wcs_Lp_to_G_Cg
-        list2 = wing.children_T_pas_Wcs_Lp_to_G_Cg
+        tuple1 = wing.children_T_pas_Wcs_Lp_to_G_Cg
+        tuple2 = wing.children_T_pas_Wcs_Lp_to_G_Cg
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_transformation_matrices_are_read_only(self) -> None:
         """Test that transformation matrices are read only."""

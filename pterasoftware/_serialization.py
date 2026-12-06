@@ -173,7 +173,7 @@ MUJOCO_MODEL_SKIP_SLOTS: frozenset[str] = frozenset({"_model", "data"})
 # Airplanes and their Panels live. UnsteadyProblem and CoupledUnsteadyProblem are
 # siblings that each declare their own _steady_problems slot, so both need an entry.
 # Everything else stays inline in the root member on purpose: an UnsteadyProblem's per
-# Airplane final load lists and the aeroelastic deformation lists are small, and the
+# Airplane final load tuples and the aeroelastic deformation lists are small, and the
 # coupled movements' per step Airplane and OperatingPoint lists serialize as refs into
 # the step members because the root member is written last.
 CHUNKED_SLOTS: tuple[tuple[type, tuple[str, ...]], ...] = (

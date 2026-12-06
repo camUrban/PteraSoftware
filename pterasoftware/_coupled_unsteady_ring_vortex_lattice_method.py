@@ -57,7 +57,7 @@ class CoupledUnsteadyRingVortexLatticeMethodSolver(
 
     def _update_next_step_hook(self, step: int) -> None:
         self._coupled_unsteady_problem._initialize_next_problem(self, step)
-        if step < self.num_steps - 1:
+        if step < self._num_steps - 1:
             self._initialize_panel_vortices_at(step + 1)
 
     def _get_steady_problem_at(self, step: int) -> _problems.SteadyProblem:

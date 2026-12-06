@@ -127,7 +127,7 @@ class TestSteadyConvergence(unittest.TestCase):
             ps.SteadyHorseshoeVortexLatticeMethodSolver,
         )
         assert converged_solver is not None
-        self.assertIsNotNone(converged_solver.airplanes[0].forceCoefficients_W)
+        self.assertIsNotNone(converged_solver._airplanes[0].forceCoefficients_W)
 
     def test_steady_ring_convergence_resolves_solver(self) -> None:
         """This method tests that the function returns the converged, run solver for a
@@ -159,7 +159,7 @@ class TestSteadyConvergence(unittest.TestCase):
             ps.SteadyRingVortexLatticeMethodSolver,
         )
         assert converged_solver is not None
-        self.assertIsNotNone(converged_solver.airplanes[0].forceCoefficients_W)
+        self.assertIsNotNone(converged_solver._airplanes[0].forceCoefficients_W)
 
     def test_edge_defined_steady_convergence(self) -> None:
         """This method tests that the function finds pre-known convergence parameters

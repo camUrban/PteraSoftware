@@ -31,7 +31,6 @@ from . import (
     _transformations,
     _unsteady_ring_vortex_lattice_method,
 )
-from ._movements import free_flight_movement as free_flight_movement_mod
 
 logger = _logging.get_logger("output")
 
@@ -738,7 +737,7 @@ def draw(
         raise RuntimeError(
             "solver must have run before drawing with show_streamlines set to True."
         )
-    if show_streamlines and len(solver.gridStreamlinePoints_GP1_CgP1) == 0:
+    if show_streamlines and len(solver._gridStreamlinePoints_GP1_CgP1) == 0:
         raise RuntimeError(
             "solver must have streamline points calculated before drawing with "
             "show_streamlines set to True."
@@ -835,7 +834,7 @@ def draw(
         solver,
         _unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver,
     ):
-        draw_step = solver.num_steps - 1
+        draw_step = solver._num_steps - 1
 
         airplanes = solver.steady_problems[draw_step].airplanes
         draw_operating_point = solver.steady_problems[draw_step].operating_point
@@ -855,8 +854,8 @@ def draw(
                     wake_ring_vortex_surfaces, T_pas_GP1_CgP1_to_E_Eo
                 )
     else:
-        airplanes = solver.airplanes
-        draw_operating_point = solver.operating_point
+        airplanes = solver._airplanes
+        draw_operating_point = solver._operating_point
         qInf__E = draw_operating_point.qInf__E
 
     # Get the Panel surfaces, mapping them into Earth axes for free flight.
@@ -926,7 +925,7 @@ def draw(
     streamline_surfaces: pv.PolyData | None = None
     if show_streamlines:
         streamline_surfaces = _output_rendering.get_streamline_surfaces(
-            solver.gridStreamlinePoints_GP1_CgP1
+            solver._gridStreamlinePoints_GP1_CgP1
         )
         if T_pas_GP1_CgP1_to_E_Eo is not None:
             streamline_surfaces = _output_rendering.transform_mesh(
@@ -1401,7 +1400,7 @@ def animate(
         )
     )
 
-    first_results_step = unsteady_solver.first_results_step
+    first_results_step = unsteady_solver._first_results_step
 
     # Get the solver's SteadyProblems' Airplanes. This will become a list of lists, with
     # the first index being the time step and the second index identifying each Airplane
@@ -2269,13 +2268,13 @@ def plot_results_versus_time(
                     f"name, since it contains a path separator."
                 )
 
-    first_results_step = unsteady_solver.first_results_step
+    first_results_step = unsteady_solver._first_results_step
 
     # Get the time step characteristics. Note that the first time step (time step 0),
     # occurs at 0 seconds.
-    num_steps = unsteady_solver.num_steps
-    delta_time = unsteady_solver.delta_time
-    num_airplanes = unsteady_solver.num_airplanes
+    num_steps = unsteady_solver._num_steps
+    delta_time = unsteady_solver._delta_time
+    num_airplanes = unsteady_solver._num_airplanes
     first_results_time_step_time = delta_time * first_results_step
     final_time_step_time = delta_time * (num_steps - 1)
     num_steps_to_average = num_steps - first_results_step
@@ -2490,11 +2489,7 @@ def plot_results_versus_time(
         unsteady_solver,
         _free_flight_unsteady_ring_vortex_lattice_method.FreeFlightUnsteadyRingVortexLatticeMethodSolver,
     ):
-        # Narrow the movement to a FreeFlightMovement so its operating point history is
-        # typed. The solver type guarantees this, so the assert documents the invariant.
-        movement = unsteady_solver.unsteady_problem.movement
-        assert isinstance(movement, free_flight_movement_mod.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        operating_points = unsteady_solver.unsteady_problem.operating_points
 
         # The state history covers every time step, starting at time step 0, so it uses
         # its own time array rather than the results-averaging window above.
@@ -2714,13 +2709,13 @@ def log_results(
             _steady_ring_vortex_lattice_method.SteadyRingVortexLatticeMethodSolver,
         ),
     ):
-        these_airplanes = solver.airplanes
+        these_airplanes = solver._airplanes
         solver_type = "steady"
     elif isinstance(
         solver,
         _unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver,
     ):
-        these_airplanes = solver.current_airplanes
+        these_airplanes = solver._current_airplanes
         if solver.unsteady_problem.movement._static:
             solver_type = "static geometry unsteady"
         else:
@@ -3041,7 +3036,7 @@ def log_results(
                     _steady_ring_vortex_lattice_method.SteadyRingVortexLatticeMethodSolver,
                 ),
             )
-            re = solver.reynolds_numbers[airplane_num]
+            re = solver._reynolds_numbers[airplane_num]
             logger.info(_logging.indent(1) + f"Reynolds Number: {re:#.3G}")
 
         for i in range(len(col1)):
@@ -3066,13 +3061,9 @@ def log_results(
         solver,
         _free_flight_unsteady_ring_vortex_lattice_method.FreeFlightUnsteadyRingVortexLatticeMethodSolver,
     ):
-        # Narrow the movement to a FreeFlightMovement so its operating point history is
-        # typed. The solver type guarantees this, so the assert documents the invariant.
-        movement = solver.unsteady_problem.movement
-        assert isinstance(movement, free_flight_movement_mod.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        operating_points = solver.unsteady_problem.operating_points
 
-        final_time = solver.delta_time * (len(operating_points) - 1)
+        final_time = solver._delta_time * (len(operating_points) - 1)
 
         logger.info(
             _logging.indent() + "The First Airplane's Free Flight State History:"

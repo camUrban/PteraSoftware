@@ -382,6 +382,16 @@ class TestFreeFlightUnsteadyProblem(unittest.TestCase):
             ps.SteadyProblem,
         )
 
+    def test_operating_points_initialization(self) -> None:
+        """Test that operating_points is initialized with the movement's base
+        OperatingPoint."""
+        self.assertIsInstance(self.problem.operating_points, tuple)
+        self.assertEqual(len(self.problem.operating_points), 1)
+        self.assertIs(
+            self.problem.operating_points[0],
+            self.problem.movement.operating_point_movement.base_operating_point,
+        )
+
     def test_I_BP1_CgP1_attribute(self) -> None:
         """Test that I_BP1_CgP1 is stored correctly."""
         self.assertIsInstance(self.problem.I_BP1_CgP1, np.ndarray)
@@ -475,21 +485,26 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
 
         # The solver populates the current Airplane's load attributes via
         # _calculate_loads before invoking _initialize_next_problem, so emulate that
-        # here.
+        # here. The FreeFlightUnsteadyProblem reads only the wind axes loads relative to
+        # the first Airplane's CG, so the geometry axes loads are placeholders.
         self.current_airplane = self.problem.steady_problems[0].airplanes[0]
-        self.current_airplane.forces_W = np.array([1.0, 2.0, 3.0], dtype=float)
-        self.current_airplane.forceCoefficients_W = np.array(
-            [0.1, 0.2, 0.3], dtype=float
-        )
-        self.current_airplane.moments_W_CgP1 = np.array([4.0, 5.0, 6.0], dtype=float)
-        self.current_airplane.momentCoefficients_W_CgP1 = np.array(
-            [0.4, 0.5, 0.6], dtype=float
+        self.current_airplane._record_loads(
+            forces_W=np.array([1.0, 2.0, 3.0], dtype=float),
+            forceCoefficients_W=np.array([0.1, 0.2, 0.3], dtype=float),
+            moments_W_CgP1=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_CgP1=np.array([0.4, 0.5, 0.6], dtype=float),
+            forces_G=np.zeros(3, dtype=float),
+            forceCoefficients_G=np.zeros(3, dtype=float),
+            moments_G_Cg=np.zeros(3, dtype=float),
+            momentCoefficients_G_Cg=np.zeros(3, dtype=float),
+            moments_W_Cg=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_Cg=np.array([0.4, 0.5, 0.6], dtype=float),
         )
         self.current_operating_point = self.problem.steady_problems[0].operating_point
 
         self.solver = MagicMock()
-        self.solver.current_airplanes = [self.current_airplane]
-        self.solver.current_operating_point = self.current_operating_point
+        self.solver._current_airplanes = [self.current_airplane]
+        self.solver._current_operating_point = self.current_operating_point
 
     def _mock_mujoco_model(self) -> MagicMock:
         """Replace the problem's MuJoCoModel with a MagicMock returning a fixed state.
@@ -531,14 +546,22 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
             external_loads_fn=external_loads_fn
         )
         airplane = problem.steady_problems[0].airplanes[0]
-        airplane.forces_W = np.array([1.0, 2.0, 3.0], dtype=float)
-        airplane.forceCoefficients_W = np.array([0.1, 0.2, 0.3], dtype=float)
-        airplane.moments_W_CgP1 = np.array([4.0, 5.0, 6.0], dtype=float)
-        airplane.momentCoefficients_W_CgP1 = np.array([0.4, 0.5, 0.6], dtype=float)
+        airplane._record_loads(
+            forces_W=np.array([1.0, 2.0, 3.0], dtype=float),
+            forceCoefficients_W=np.array([0.1, 0.2, 0.3], dtype=float),
+            moments_W_CgP1=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_CgP1=np.array([0.4, 0.5, 0.6], dtype=float),
+            forces_G=np.zeros(3, dtype=float),
+            forceCoefficients_G=np.zeros(3, dtype=float),
+            moments_G_Cg=np.zeros(3, dtype=float),
+            momentCoefficients_G_Cg=np.zeros(3, dtype=float),
+            moments_W_Cg=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_Cg=np.array([0.4, 0.5, 0.6], dtype=float),
+        )
 
         solver = MagicMock()
-        solver.current_airplanes = [airplane]
-        solver.current_operating_point = problem.steady_problems[0].operating_point
+        solver._current_airplanes = [airplane]
+        solver._current_operating_point = problem.steady_problems[0].operating_point
 
         mock_model = MagicMock()
         mock_model.get_state.return_value = {
@@ -562,17 +585,18 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
         self.assertIsInstance(self.problem.steady_problems[-1], ps.SteadyProblem)
 
     def test_appends_next_operating_point_on_non_final_step(self) -> None:
-        """Test that a new OperatingPoint is appended to the movement on a non final
+        """Test that a new OperatingPoint is added to operating_points on a non final
         step."""
         self._mock_mujoco_model()
-        operating_points = (
-            self.problem.movement.operating_point_movement.operating_points
-        )
-        before = len(operating_points)
+        before = len(self.problem.operating_points)
 
         self.problem._initialize_next_problem(self.solver, step=0)
 
-        self.assertEqual(len(operating_points), before + 1)
+        self.assertEqual(len(self.problem.operating_points), before + 1)
+        self.assertIs(
+            self.problem.operating_points[-1],
+            self.problem.steady_problems[-1].operating_point,
+        )
 
     def test_steps_dynamics_but_withholds_loads_on_prescribed_step(self) -> None:
         """Test that on a prescribed phase step the MuJoCo model is stepped but no loads
@@ -610,8 +634,8 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
             return_value=(np.zeros(3, dtype=float), np.zeros(3, dtype=float))
         )
         problem, solver = self._primed_problem_and_solver(external_loads_fn)
-        airplane = solver.current_airplanes[0]
-        operating_point = solver.current_operating_point
+        airplane = solver._current_airplanes[0]
+        operating_point = solver._current_operating_point
 
         problem._initialize_next_problem(solver, step=0)
 
@@ -692,6 +716,11 @@ class TestFreeFlightUnsteadyProblemImmutability(unittest.TestCase):
         """Test that the movement property is read only."""
         with self.assertRaises(AttributeError):
             setattr(self.problem, "movement", None)
+
+    def test_immutable_operating_points_property(self) -> None:
+        """Test that the operating_points property is read only."""
+        with self.assertRaises(AttributeError):
+            setattr(self.problem, "operating_points", ())
 
     def test_immutable_I_BP1_CgP1_property(self) -> None:
         """Test that the I_BP1_CgP1 property is read only."""

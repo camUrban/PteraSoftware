@@ -73,7 +73,7 @@ CALLABLE_FUNC_TO_NAME = {func: name for name, func in CALLABLE_NAME_TO_FUNC.item
 # class registry changed, encoding strategy changed), and also when the meaning of a
 # serialized value changes, so that a file saved under the old meaning fails to load
 # loudly instead of being read under the new one.
-FORMAT_VERSION = 33
+FORMAT_VERSION = 34
 
 # This is the default maximum decompressed size in bytes when reading archives. The cap
 # is cumulative across every member read during one load(). Prevents zip bombs from
@@ -173,7 +173,7 @@ MUJOCO_MODEL_SKIP_SLOTS: frozenset[str] = frozenset({"_model", "data"})
 # Airplanes and their Panels live. UnsteadyProblem and CoupledUnsteadyProblem are
 # siblings that each declare their own _steady_problems slot, so both need an entry.
 # Everything else stays inline in the root member on purpose: an UnsteadyProblem's per
-# Airplane final load lists and the aeroelastic deformation lists are small, and the
+# Airplane final load tuples and the aeroelastic deformation lists are small, and the
 # coupled movements' per step Airplane and OperatingPoint lists serialize as refs into
 # the step members because the root member is written last.
 CHUNKED_SLOTS: tuple[tuple[type, tuple[str, ...]], ...] = (
@@ -184,13 +184,13 @@ CHUNKED_SLOTS: tuple[tuple[type, tuple[str, ...]], ...] = (
             "_listStackFrbrvp_GP1_CgP1",
             "_listStackFlbrvp_GP1_CgP1",
             "_listStackBlbrvp_GP1_CgP1",
-            "list_num_wake_vortices",
+            "_list_num_wake_vortices",
             "_list_wake_vortex_strengths",
             "_list_wake_r_c0s",
-            "listStackBrwrvp_GP1_CgP1",
-            "listStackFrwrvp_GP1_CgP1",
-            "listStackFlwrvp_GP1_CgP1",
-            "listStackBlwrvp_GP1_CgP1",
+            "_listStackBrwrvp_GP1_CgP1",
+            "_listStackFrwrvp_GP1_CgP1",
+            "_listStackFlwrvp_GP1_CgP1",
+            "_listStackBlwrvp_GP1_CgP1",
         ),
     ),
     (UnsteadyProblem, ("_steady_problems",)),
@@ -661,7 +661,7 @@ def collect_chunked_sequences(obj: object) -> list[tuple[str, object, str]]:
     """
     owners: list[tuple[str, object]] = [("", obj)]
     if isinstance(obj, UnsteadyRingVortexLatticeMethodSolver):
-        owners.append(("unsteady_problem", obj.unsteady_problem))
+        owners.append(("_unsteady_problem", obj._unsteady_problem))
 
     sequences: list[tuple[str, object, str]] = []
     for owner_path, owner in owners:

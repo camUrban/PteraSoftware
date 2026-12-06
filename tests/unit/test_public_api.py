@@ -12,7 +12,6 @@ import ast
 import builtins
 import inspect
 import sys
-import textwrap
 import types
 import unittest
 from collections.abc import Callable
@@ -110,10 +109,8 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "finalMeanLifts_W",
         "finalMeanMomentCoefficients_G_Cg",
         "finalMeanMomentCoefficients_W_Cg",
-        "finalMeanMomentCoefficients_W_CgP1",
         "finalMeanMoments_G_Cg",
         "finalMeanMoments_W_Cg",
-        "finalMeanMoments_W_CgP1",
         "finalMeanPitchingMomentCoefficients_W_Cg",
         "finalMeanPitchingMoments_W_Cg",
         "finalMeanRollingMomentCoefficients_W_Cg",
@@ -122,22 +119,10 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "finalMeanYawingMoments_W_Cg",
         "finalMomentCoefficients_G_Cg",
         "finalMomentCoefficients_W_Cg",
-        "finalMomentCoefficients_W_CgP1",
         "finalMoments_G_Cg",
         "finalMoments_W_Cg",
-        "finalMoments_W_CgP1",
         "finalPitchingMomentCoefficients_W_Cg",
         "finalPitchingMoments_W_Cg",
-        "finalRmsForceCoefficients_G",
-        "finalRmsForceCoefficients_W",
-        "finalRmsForces_G",
-        "finalRmsForces_W",
-        "finalRmsMomentCoefficients_G_Cg",
-        "finalRmsMomentCoefficients_W_Cg",
-        "finalRmsMomentCoefficients_W_CgP1",
-        "finalRmsMoments_G_Cg",
-        "finalRmsMoments_W_Cg",
-        "finalRmsMoments_W_CgP1",
         "finalRollingMomentCoefficients_W_Cg",
         "finalRollingMoments_W_Cg",
         "finalYawingMomentCoefficients_W_Cg",
@@ -155,45 +140,11 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "wing_density",
     ),
     "AeroelasticUnsteadyRingVortexLatticeMethodSolver": (
-        "current_airplanes",
-        "current_operating_point",
-        "delta_time",
         "diagram",
-        "first_results_step",
         "force_method",
-        "gridStreamlinePoints_GP1_CgP1",
-        "listStackBlwrvp_GP1_CgP1",
-        "listStackBrwrvp_GP1_CgP1",
-        "listStackFlwrvp_GP1_CgP1",
-        "listStackFrwrvp_GP1_CgP1",
-        "list_num_wake_vortices",
-        "moments_GP1_Slep",
-        "num_airplanes",
-        "num_panels",
-        "num_steps",
-        "panel_areas",
-        "panel_is_leading_edge",
-        "panel_is_left_edge",
-        "panel_is_right_edge",
-        "panel_is_trailing_edge",
         "prescribed_wake",
         "ran",
         "run",
-        "stackBbrv_GP1",
-        "stackBlbrvp_GP1_CgP1",
-        "stackBrbrvp_GP1_CgP1",
-        "stackCblvpb_GP1_CgP1",
-        "stackCblvpf_GP1_CgP1",
-        "stackCblvpl_GP1_CgP1",
-        "stackCblvpr_GP1_CgP1",
-        "stackCpp_GP1_CgP1",
-        "stackFbrv_GP1",
-        "stackFlbrvp_GP1_CgP1",
-        "stackFrbrvp_GP1_CgP1",
-        "stackLbrv_GP1",
-        "stackRbrv_GP1",
-        "stackSeedPoints_GP1_CgP1",
-        "stackUnitNormals_GP1",
         "steady_problems",
         "unsteady_problem",
     ),
@@ -284,7 +235,6 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
     "FreeFlightOperatingPointMovement": (
         "ampVCg__E",
         "base_operating_point",
-        "operating_points",
         "periodVCg__E",
         "phaseVCg__E",
         "spacingVCg__E",
@@ -316,10 +266,8 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "finalMeanLifts_W",
         "finalMeanMomentCoefficients_G_Cg",
         "finalMeanMomentCoefficients_W_Cg",
-        "finalMeanMomentCoefficients_W_CgP1",
         "finalMeanMoments_G_Cg",
         "finalMeanMoments_W_Cg",
-        "finalMeanMoments_W_CgP1",
         "finalMeanPitchingMomentCoefficients_W_Cg",
         "finalMeanPitchingMoments_W_Cg",
         "finalMeanRollingMomentCoefficients_W_Cg",
@@ -328,22 +276,10 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "finalMeanYawingMoments_W_Cg",
         "finalMomentCoefficients_G_Cg",
         "finalMomentCoefficients_W_Cg",
-        "finalMomentCoefficients_W_CgP1",
         "finalMoments_G_Cg",
         "finalMoments_W_Cg",
-        "finalMoments_W_CgP1",
         "finalPitchingMomentCoefficients_W_Cg",
         "finalPitchingMoments_W_Cg",
-        "finalRmsForceCoefficients_G",
-        "finalRmsForceCoefficients_W",
-        "finalRmsForces_G",
-        "finalRmsForces_W",
-        "finalRmsMomentCoefficients_G_Cg",
-        "finalRmsMomentCoefficients_W_Cg",
-        "finalRmsMomentCoefficients_W_CgP1",
-        "finalRmsMoments_G_Cg",
-        "finalRmsMoments_W_Cg",
-        "finalRmsMoments_W_CgP1",
         "finalRollingMomentCoefficients_W_Cg",
         "finalRollingMoments_W_Cg",
         "finalYawingMomentCoefficients_W_Cg",
@@ -356,47 +292,15 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "movement",
         "num_steps",
         "only_final_results",
+        "operating_points",
         "steady_problems",
     ),
     "FreeFlightUnsteadyRingVortexLatticeMethodSolver": (
-        "current_airplanes",
-        "current_operating_point",
-        "delta_time",
         "diagram",
-        "first_results_step",
         "force_method",
-        "gridStreamlinePoints_GP1_CgP1",
-        "listStackBlwrvp_GP1_CgP1",
-        "listStackBrwrvp_GP1_CgP1",
-        "listStackFlwrvp_GP1_CgP1",
-        "listStackFrwrvp_GP1_CgP1",
-        "list_num_wake_vortices",
-        "num_airplanes",
-        "num_panels",
-        "num_steps",
-        "panel_areas",
-        "panel_is_leading_edge",
-        "panel_is_left_edge",
-        "panel_is_right_edge",
-        "panel_is_trailing_edge",
         "prescribed_wake",
         "ran",
         "run",
-        "stackBbrv_GP1",
-        "stackBlbrvp_GP1_CgP1",
-        "stackBrbrvp_GP1_CgP1",
-        "stackCblvpb_GP1_CgP1",
-        "stackCblvpf_GP1_CgP1",
-        "stackCblvpl_GP1_CgP1",
-        "stackCblvpr_GP1_CgP1",
-        "stackCpp_GP1_CgP1",
-        "stackFbrv_GP1",
-        "stackFlbrvp_GP1_CgP1",
-        "stackFrbrvp_GP1_CgP1",
-        "stackLbrv_GP1",
-        "stackRbrv_GP1",
-        "stackSeedPoints_GP1_CgP1",
-        "stackUnitNormals_GP1",
         "steady_problems",
         "unsteady_problem",
     ),
@@ -451,19 +355,10 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "spacingVCg__E",
     ),
     "SteadyHorseshoeVortexLatticeMethodSolver": (
-        "airplanes",
         "diagram",
-        "gridStreamlinePoints_GP1_CgP1",
-        "num_airplanes",
-        "num_panels",
-        "operating_point",
         "ran",
-        "reynolds_numbers",
         "run",
-        "stackFreestreamWingInfluences__E",
-        "stackSeedPoints_GP1_CgP1",
-        "stackUnitNormals_GP1",
-        "vInf_GP1__E",
+        "steady_problem",
     ),
     "SteadyProblem": (
         "airplanes",
@@ -472,38 +367,10 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "reynolds_numbers",
     ),
     "SteadyRingVortexLatticeMethodSolver": (
-        "airplanes",
         "diagram",
-        "gridStreamlinePoints_GP1_CgP1",
-        "num_airplanes",
-        "num_panels",
-        "num_trailing_edge_panels",
-        "operating_point",
-        "panel_areas",
-        "panel_is_leading_edge",
-        "panel_is_left_edge",
-        "panel_is_right_edge",
-        "panel_is_trailing_edge",
         "ran",
-        "reynolds_numbers",
         "run",
-        "stackBbrv_GP1",
-        "stackBlbrvp_GP1_CgP1",
-        "stackBrbrvp_GP1_CgP1",
-        "stackCblvpb_GP1_CgP1",
-        "stackCblvpf_GP1_CgP1",
-        "stackCblvpl_GP1_CgP1",
-        "stackCblvpr_GP1_CgP1",
-        "stackCpp_GP1_CgP1",
-        "stackFbrv_GP1",
-        "stackFlbrvp_GP1_CgP1",
-        "stackFrbrvp_GP1_CgP1",
-        "stackFreestreamWingInfluences__E",
-        "stackLbrv_GP1",
-        "stackRbrv_GP1",
-        "stackSeedPoints_GP1_CgP1",
-        "stackUnitNormals_GP1",
-        "vInf_GP1__E",
+        "steady_problem",
     ),
     "UnsteadyProblem": (
         "delta_time",
@@ -530,10 +397,8 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "finalMeanLifts_W",
         "finalMeanMomentCoefficients_G_Cg",
         "finalMeanMomentCoefficients_W_Cg",
-        "finalMeanMomentCoefficients_W_CgP1",
         "finalMeanMoments_G_Cg",
         "finalMeanMoments_W_Cg",
-        "finalMeanMoments_W_CgP1",
         "finalMeanPitchingMomentCoefficients_W_Cg",
         "finalMeanPitchingMoments_W_Cg",
         "finalMeanRollingMomentCoefficients_W_Cg",
@@ -542,22 +407,10 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "finalMeanYawingMoments_W_Cg",
         "finalMomentCoefficients_G_Cg",
         "finalMomentCoefficients_W_Cg",
-        "finalMomentCoefficients_W_CgP1",
         "finalMoments_G_Cg",
         "finalMoments_W_Cg",
-        "finalMoments_W_CgP1",
         "finalPitchingMomentCoefficients_W_Cg",
         "finalPitchingMoments_W_Cg",
-        "finalRmsForceCoefficients_G",
-        "finalRmsForceCoefficients_W",
-        "finalRmsForces_G",
-        "finalRmsForces_W",
-        "finalRmsMomentCoefficients_G_Cg",
-        "finalRmsMomentCoefficients_W_Cg",
-        "finalRmsMomentCoefficients_W_CgP1",
-        "finalRmsMoments_G_Cg",
-        "finalRmsMoments_W_Cg",
-        "finalRmsMoments_W_CgP1",
         "finalRollingMomentCoefficients_W_Cg",
         "finalRollingMoments_W_Cg",
         "finalYawingMomentCoefficients_W_Cg",
@@ -571,44 +424,11 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "steady_problems",
     ),
     "UnsteadyRingVortexLatticeMethodSolver": (
-        "current_airplanes",
-        "current_operating_point",
-        "delta_time",
         "diagram",
-        "first_results_step",
         "force_method",
-        "gridStreamlinePoints_GP1_CgP1",
-        "listStackBlwrvp_GP1_CgP1",
-        "listStackBrwrvp_GP1_CgP1",
-        "listStackFlwrvp_GP1_CgP1",
-        "listStackFrwrvp_GP1_CgP1",
-        "list_num_wake_vortices",
-        "num_airplanes",
-        "num_panels",
-        "num_steps",
-        "panel_areas",
-        "panel_is_leading_edge",
-        "panel_is_left_edge",
-        "panel_is_right_edge",
-        "panel_is_trailing_edge",
         "prescribed_wake",
         "ran",
         "run",
-        "stackBbrv_GP1",
-        "stackBlbrvp_GP1_CgP1",
-        "stackBrbrvp_GP1_CgP1",
-        "stackCblvpb_GP1_CgP1",
-        "stackCblvpf_GP1_CgP1",
-        "stackCblvpl_GP1_CgP1",
-        "stackCblvpr_GP1_CgP1",
-        "stackCpp_GP1_CgP1",
-        "stackFbrv_GP1",
-        "stackFlbrvp_GP1_CgP1",
-        "stackFrbrvp_GP1_CgP1",
-        "stackLbrv_GP1",
-        "stackRbrv_GP1",
-        "stackSeedPoints_GP1_CgP1",
-        "stackUnitNormals_GP1",
         "steady_problems",
         "unsteady_problem",
     ),
@@ -1232,12 +1052,14 @@ PUBLIC_PARAMETERS: dict[str, tuple[str, ...]] = {
 
 # These are the public surfaces allowed to name an internal type. A callable's or
 # property's surface is keyed by its label, as in PUBLIC_PARAMETERS, and the parameter
-# or "return" whose annotation names the type. A slot attribute's surface is keyed by
-# its class's name and the attribute's name. The base unsteady solver's constructor
+# or "return" whose annotation names the type. The base unsteady solver's constructor
 # accepts the shared parent problem type so the derived solvers can pass their own
-# problem types through it, until the core solver split removes the need.
+# problem types through it, and its unsteady_problem property returns that type so the
+# derived solvers can narrow it to their own problem types, until the core solver split
+# removes the need.
 INTERNAL_TYPE_ALLOWLIST = {
     ("UnsteadyRingVortexLatticeMethodSolver.__init__", "unsteady_problem"),
+    ("UnsteadyRingVortexLatticeMethodSolver.unsteady_problem", "return"),
 }
 
 
@@ -1423,40 +1245,15 @@ def find_internal_types(annotation: str, namespace: dict[str, Any]) -> list[str]
     return offending
 
 
-def get_attribute_annotations(klass: type) -> dict[str, list[str]]:
-    """Returns the annotations that a class's source gives its instance attributes.
-
-    These are the annotated assignments to self attributes anywhere in the class's body,
-    such as an annotated assignment in its constructor.
-
-    :param klass: The class.
-    :return: A dict mapping each annotated attribute's name to the source text of each
-        of its annotations.
-    """
-    annotations: dict[str, list[str]] = {}
-    for node in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(klass)))):
-        if (
-            isinstance(node, ast.AnnAssign)
-            and isinstance(node.target, ast.Attribute)
-            and isinstance(node.target.value, ast.Name)
-            and node.target.value.id == "self"
-        ):
-            annotations.setdefault(node.target.attr, []).append(
-                ast.unparse(node.annotation)
-            )
-    return annotations
-
-
 def find_internal_type_uses() -> dict[tuple[str, str], list[str]]:
     """Returns every public surface that names an internal type, ignoring the allowlist.
 
-    The surfaces are the parameter and return annotations of every public callable, the
-    getter and setter annotations of every public property, and the annotations of every
-    public slot attribute, read from the self assignments in the source of the classes
-    that define them. Deprecated parameters are skipped.
+    The surfaces are the parameter and return annotations of every public callable and
+    the getter and setter annotations of every public property. Deprecated parameters
+    are skipped.
 
-    :return: A dict mapping each offending surface's label and its parameter, attribute,
-        or "return" to the offending dotted names.
+    :return: A dict mapping each offending surface's label and its parameter or "return"
+        to the offending dotted names.
     """
     uses: dict[tuple[str, str], list[str]] = {}
 
@@ -1489,28 +1286,12 @@ def find_internal_type_uses() -> dict[tuple[str, str], list[str]]:
             DEPRECATED_PARAMETERS.get(qualified_name, []),
         )
 
-    attribute_annotations: dict[type, dict[str, list[str]]] = {}
     for class_name, public_class in get_public_classes().items():
         for name, (_, value) in get_public_members(public_class).items():
             if isinstance(value, property):
                 for accessor in (value.fget, value.fset):
                     if accessor is not None:
                         check_annotations(f"{class_name}.{name}", accessor, [])
-            elif isinstance(value, types.MemberDescriptorType):
-                offending = []
-                for klass in public_class.__mro__:
-                    if not klass.__module__.startswith("pterasoftware."):
-                        continue
-                    if klass not in attribute_annotations:
-                        attribute_annotations[klass] = get_attribute_annotations(klass)
-                    for annotation in attribute_annotations[klass].get(name, []):
-                        offending.extend(
-                            find_internal_types(
-                                annotation, vars(sys.modules[klass.__module__])
-                            )
-                        )
-                if offending:
-                    uses[(class_name, name)] = offending
     return uses
 
 
@@ -1557,6 +1338,29 @@ class TestPublicMembers(unittest.TestCase):
                         f"The public members of {name} no longer match "
                         "PUBLIC_MEMBERS. If the public API change is intended, update "
                         "the pins in this module."
+                    ),
+                )
+
+    def test_no_public_member_is_a_plain_slot(self) -> None:
+        """Test that no public class has a public member that is a plain slot, since a
+        plain slot can be rebound by users and has no docstring for the API reference.
+
+        :return: None
+        """
+        for name, public_class in get_public_classes().items():
+            with self.subTest(name=name):
+                plain_slots = sorted(
+                    member
+                    for member, (_, value) in get_public_members(public_class).items()
+                    if isinstance(value, types.MemberDescriptorType)
+                )
+                self.assertEqual(
+                    plain_slots,
+                    [],
+                    msg=(
+                        f"{name} has public members that are plain slots. Give each "
+                        "one a leading underscore, and expose it through a property "
+                        "if it belongs in the public API."
                     ),
                 )
 

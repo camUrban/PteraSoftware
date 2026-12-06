@@ -45,32 +45,32 @@ class SteadyRingVortexLatticeMethodSolver:
 
     __slots__ = (
         "_steady_problem",
-        "airplanes",
-        "operating_point",
-        "reynolds_numbers",
-        "num_airplanes",
-        "num_panels",
-        "num_trailing_edge_panels",
-        "vInf_GP1__E",
-        "stackFreestreamWingInfluences__E",
+        "_airplanes",
+        "_operating_point",
+        "_reynolds_numbers",
+        "_num_airplanes",
+        "_num_panels",
+        "_num_trailing_edge_panels",
+        "_vInf_GP1__E",
+        "_stackFreestreamWingInfluences__E",
         "_gridWingWingInfluences__E",
         "_vortex_strengths",
         "_panels",
-        "stackUnitNormals_GP1",
-        "panel_areas",
-        "stackCpp_GP1_CgP1",
-        "stackBrbrvp_GP1_CgP1",
-        "stackFrbrvp_GP1_CgP1",
-        "stackFlbrvp_GP1_CgP1",
-        "stackBlbrvp_GP1_CgP1",
-        "stackCblvpr_GP1_CgP1",
-        "stackCblvpf_GP1_CgP1",
-        "stackCblvpl_GP1_CgP1",
-        "stackCblvpb_GP1_CgP1",
-        "stackRbrv_GP1",
-        "stackFbrv_GP1",
-        "stackLbrv_GP1",
-        "stackBbrv_GP1",
+        "_stackUnitNormals_GP1",
+        "_panel_areas",
+        "_stackCpp_GP1_CgP1",
+        "_stackBrbrvp_GP1_CgP1",
+        "_stackFrbrvp_GP1_CgP1",
+        "_stackFlbrvp_GP1_CgP1",
+        "_stackBlbrvp_GP1_CgP1",
+        "_stackCblvpr_GP1_CgP1",
+        "_stackCblvpf_GP1_CgP1",
+        "_stackCblvpl_GP1_CgP1",
+        "_stackCblvpb_GP1_CgP1",
+        "_stackRbrv_GP1",
+        "_stackFbrv_GP1",
+        "_stackLbrv_GP1",
+        "_stackBbrv_GP1",
         "_stackBrhvp_GP1_CgP1",
         "_stackFrhvp_GP1_CgP1",
         "_stackFlhvp_GP1_CgP1",
@@ -78,12 +78,12 @@ class SteadyRingVortexLatticeMethodSolver:
         "_horseshoe_vortex_strengths",
         "_r_c0s",
         "_te_r_c0s",
-        "panel_is_trailing_edge",
-        "panel_is_leading_edge",
-        "panel_is_left_edge",
-        "panel_is_right_edge",
-        "stackSeedPoints_GP1_CgP1",
-        "gridStreamlinePoints_GP1_CgP1",
+        "_panel_is_trailing_edge",
+        "_panel_is_leading_edge",
+        "_panel_is_left_edge",
+        "_panel_is_right_edge",
+        "_stackSeedPoints_GP1_CgP1",
+        "_gridStreamlinePoints_GP1_CgP1",
         "_ran",
     )
 
@@ -98,101 +98,109 @@ class SteadyRingVortexLatticeMethodSolver:
             raise TypeError("steady_problem must be a SteadyProblem.")
         self._steady_problem: _problems.SteadyProblem = steady_problem
 
-        self.airplanes = self._steady_problem.airplanes
-        self.operating_point: _operating_point.OperatingPoint = (
+        self._airplanes = self._steady_problem.airplanes
+        self._operating_point: _operating_point.OperatingPoint = (
             self._steady_problem.operating_point
         )
-        if np.any(self.operating_point.omegas_BP1__E != 0.0):
+        if np.any(self._operating_point.omegas_BP1__E != 0.0):
             raise ValueError(
                 "operating_point.omegas_BP1__E must be all zeros for the steady ring "
                 "vortex lattice method solver."
             )
-        self.reynolds_numbers = self._steady_problem.reynolds_numbers
-        self.num_airplanes = len(self.airplanes)
-        self.num_panels = 0
-        self.num_trailing_edge_panels = 0
+        self._reynolds_numbers = self._steady_problem.reynolds_numbers
+        self._num_airplanes = len(self._airplanes)
+        self._num_panels = 0
+        self._num_trailing_edge_panels = 0
         airplane: _geometry.airplane.Airplane
-        for airplane in self.airplanes:
-            self.num_panels += airplane.num_panels
+        for airplane in self._airplanes:
+            self._num_panels += airplane.num_panels
             for wing in airplane.wings:
                 assert wing.num_spanwise_panels is not None
-                self.num_trailing_edge_panels += wing.num_spanwise_panels
+                self._num_trailing_edge_panels += wing.num_spanwise_panels
 
         # Initialize attributes to hold aerodynamic data that pertains to this
         # simulation.
-        self.vInf_GP1__E = self.operating_point.vInf_GP1__E
-        self.stackFreestreamWingInfluences__E = np.zeros(self.num_panels, dtype=float)
+        self._vInf_GP1__E = self._operating_point.vInf_GP1__E
+        self._stackFreestreamWingInfluences__E = np.zeros(self._num_panels, dtype=float)
         self._gridWingWingInfluences__E = np.zeros(
-            (self.num_panels, self.num_panels), dtype=float
+            (self._num_panels, self._num_panels), dtype=float
         )
-        self._vortex_strengths = np.ones(self.num_panels, dtype=float)
+        self._vortex_strengths = np.ones(self._num_panels, dtype=float)
 
-        self._panels = np.empty(self.num_panels, dtype=object)
-        self.stackUnitNormals_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.panel_areas = np.zeros(self.num_panels, dtype=float)
+        self._panels = np.empty(self._num_panels, dtype=object)
+        self._stackUnitNormals_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._panel_areas = np.zeros(self._num_panels, dtype=float)
 
         # Collocation panel points (in the first Airplane's geometry axes, relative to
         # the first Airplane's CG)
-        self.stackCpp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackCpp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Back-right, front right, front left, and back left bound ring vortex points
         # (in the first Airplane's geometry axes, relative to the first Airplane's CG).
-        self.stackBrbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackFrbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackFlbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackBlbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackBrbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFrbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFlbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackBlbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Center bound line vortex points for the right, front, left, and back legs (in
         # the first Airplane's geometry axes, relative to the first Airplane's CG).
-        self.stackCblvpr_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackCblvpf_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackCblvpl_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackCblvpb_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackCblvpr_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackCblvpf_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackCblvpl_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackCblvpb_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Right, front, left, and back bound ring vortex vectors (in the first
         # Airplane's geometry axes).
-        self.stackRbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackFbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackLbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackBbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackRbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackLbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackBbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Initialize variables that will hold data which characterizes the trailing edge
         # Panels' horseshoe vortices. These arrays are sized by the number of trailing
         # edge Panels, in trailing edge order, since non trailing edge Panels do not
         # carry a horseshoe vortex.
         self._stackBrhvp_GP1_CgP1 = np.zeros(
-            (self.num_trailing_edge_panels, 3), dtype=float
+            (self._num_trailing_edge_panels, 3), dtype=float
         )
         self._stackFrhvp_GP1_CgP1 = np.zeros(
-            (self.num_trailing_edge_panels, 3), dtype=float
+            (self._num_trailing_edge_panels, 3), dtype=float
         )
         self._stackFlhvp_GP1_CgP1 = np.zeros(
-            (self.num_trailing_edge_panels, 3), dtype=float
+            (self._num_trailing_edge_panels, 3), dtype=float
         )
         self._stackBlhvp_GP1_CgP1 = np.zeros(
-            (self.num_trailing_edge_panels, 3), dtype=float
+            (self._num_trailing_edge_panels, 3), dtype=float
         )
         self._horseshoe_vortex_strengths = np.zeros(
-            self.num_trailing_edge_panels, dtype=float
+            self._num_trailing_edge_panels, dtype=float
         )
 
         # Initial core radii of each bound ring vortex's four legs and, in trailing edge
         # order, of each horseshoe vortex's three legs. Zeros take the kernels'
         # numerical floor. The legs along and behind the trailing edge take the wake's
         # value instead.
-        self._r_c0s = np.zeros((self.num_panels, 4), dtype=float)
-        self._te_r_c0s = np.zeros((self.num_trailing_edge_panels, 3), dtype=float)
+        self._r_c0s = np.zeros((self._num_panels, 4), dtype=float)
+        self._te_r_c0s = np.zeros((self._num_trailing_edge_panels, 3), dtype=float)
 
         # Initialize variables to hold details about each Panels' location on its Wing.
-        self.panel_is_trailing_edge = np.zeros(self.num_panels, dtype=bool)
-        self.panel_is_leading_edge = np.zeros(self.num_panels, dtype=bool)
-        self.panel_is_left_edge = np.zeros(self.num_panels, dtype=bool)
-        self.panel_is_right_edge = np.zeros(self.num_panels, dtype=bool)
+        self._panel_is_trailing_edge = np.zeros(self._num_panels, dtype=bool)
+        self._panel_is_leading_edge = np.zeros(self._num_panels, dtype=bool)
+        self._panel_is_left_edge = np.zeros(self._num_panels, dtype=bool)
+        self._panel_is_right_edge = np.zeros(self._num_panels, dtype=bool)
 
-        self.stackSeedPoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
-        self.gridStreamlinePoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
+        self._stackSeedPoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
+        self._gridStreamlinePoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
 
         self._ran: bool = False
+
+    @property
+    def steady_problem(self) -> _problems.SteadyProblem:
+        """The SteadyProblem this solver solves.
+
+        :return: The SteadyProblem passed to this solver's constructor.
+        """
+        return self._steady_problem
 
     @property
     def ran(self) -> bool:
@@ -223,7 +231,7 @@ class SteadyRingVortexLatticeMethodSolver:
         _aerodynamics_functions.report_thread_settings()
 
         # Run the solve with the BLAS threading appropriate for this run's size.
-        with _functions.solve_loop_thread_limits(self.num_panels):
+        with _functions.solve_loop_thread_limits(self._num_panels):
             # Compute the bound ring vortex and trailing edge horseshoe vortex
             # geometries and collapse them, along with each Panel's per panel scalars,
             # into 1D ndarrays of attributes.
@@ -424,11 +432,11 @@ class SteadyRingVortexLatticeMethodSolver:
         noVortexPoints_D_Do = np.empty((0, 3), dtype=float)
         _output_rendering.add_vortices(
             plotter,
-            stackFrrvp_D_Do=self.stackFrbrvp_GP1_CgP1,
-            stackFlrvp_D_Do=self.stackFlbrvp_GP1_CgP1,
-            stackBlrvp_D_Do=self.stackBlbrvp_GP1_CgP1,
-            stackBrrvp_D_Do=self.stackBrbrvp_GP1_CgP1,
-            stackRingUnitNormals_D=self.stackUnitNormals_GP1,
+            stackFrrvp_D_Do=self._stackFrbrvp_GP1_CgP1,
+            stackFlrvp_D_Do=self._stackFlbrvp_GP1_CgP1,
+            stackBlrvp_D_Do=self._stackBlbrvp_GP1_CgP1,
+            stackBrrvp_D_Do=self._stackBrbrvp_GP1_CgP1,
+            stackRingUnitNormals_D=self._stackUnitNormals_GP1,
             stackFrwrvp_D_Do=noVortexPoints_D_Do,
             stackFlwrvp_D_Do=noVortexPoints_D_Do,
             stackBlwrvp_D_Do=noVortexPoints_D_Do,
@@ -438,13 +446,13 @@ class SteadyRingVortexLatticeMethodSolver:
             stackFlhvp_D_Do=self._stackFlhvp_GP1_CgP1,
             stackBlhvp_D_Do=self._stackBlhvp_GP1_CgP1,
             stackBrhvp_D_Do=self._stackBrhvp_GP1_CgP1,
-            stackHorseshoeUnitNormals_D=self.stackUnitNormals_GP1[
-                self.panel_is_trailing_edge
+            stackHorseshoeUnitNormals_D=self._stackUnitNormals_GP1[
+                self._panel_is_trailing_edge
             ],
             horseshoe_vortices_are_wake=True,
             largest_chord=max(
                 wing_cross_section.chord
-                for airplane in self.airplanes
+                for airplane in self._airplanes
                 for wing in airplane.wings
                 for wing_cross_section in wing.wing_cross_sections
             ),
@@ -475,7 +483,7 @@ class SteadyRingVortexLatticeMethodSolver:
         """
         # Find the freestream direction (in the first Airplane's geometry axes, observed
         # from the Earth frame).
-        vInfHat_GP1__E = self.operating_point.vInfHat_GP1__E
+        vInfHat_GP1__E = self._operating_point.vInfHat_GP1__E
 
         # Initialize a variable to hold the global position of the Panel as we iterate
         # through them.
@@ -488,7 +496,7 @@ class SteadyRingVortexLatticeMethodSolver:
 
         # Iterate through each Airplane's Wings.
         airplane: _geometry.airplane.Airplane
-        for airplane in self.airplanes:
+        for airplane in self._airplanes:
             wing: _geometry.wing.Wing
             for wing in airplane.wings:
                 _span = wing.span
@@ -611,16 +619,16 @@ class SteadyRingVortexLatticeMethodSolver:
         singularity_counts = np.zeros(3, dtype=np.int64)
         gridRingNormVIndCpp_GP1__E = (
             _aerodynamics_functions.expanded_velocities_from_ring_vortices(
-                stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
-                stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
+                stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                 strengths=self._vortex_strengths,
                 r_c0s=self._r_c0s,
                 singularity_counts=singularity_counts,
                 ages=None,
-                nu=self.operating_point.nu,
+                nu=self._operating_point.nu,
             )
         )
 
@@ -634,7 +642,7 @@ class SteadyRingVortexLatticeMethodSolver:
         # edge columns.
         gridHorseshoeNormVIndCpp_GP1__E = (
             _aerodynamics_functions.expanded_velocities_from_horseshoe_vortices(
-                stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
                 stackBrhvp_GP1_CgP1=self._stackBrhvp_GP1_CgP1,
                 stackFrhvp_GP1_CgP1=self._stackFrhvp_GP1_CgP1,
                 stackFlhvp_GP1_CgP1=self._stackFlhvp_GP1_CgP1,
@@ -642,32 +650,32 @@ class SteadyRingVortexLatticeMethodSolver:
                 strengths=self._horseshoe_vortex_strengths,
                 r_c0s=self._te_r_c0s,
                 singularity_counts=singularity_counts,
-                nu=self.operating_point.nu,
+                nu=self._operating_point.nu,
             )
         )
 
         # Add the image contributions if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedCpp_GP1_CgP1 = _transformations.apply_T_to_vectors(
                 surfaceReflect_T_act_GP1_CgP1,
-                self.stackCpp_GP1_CgP1,
+                self._stackCpp_GP1_CgP1,
                 is_position=True,
             )
             gridImageRingVIndCpp_GP1__E = (
                 _aerodynamics_functions.expanded_velocities_from_ring_vortices(
                     stackP_GP1_CgP1=stackReflectedCpp_GP1_CgP1,
-                    stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                    stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                    stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                    stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                    stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                    stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                    stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                    stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                     strengths=self._vortex_strengths,
                     r_c0s=self._r_c0s,
                     singularity_counts=singularity_counts,
                     ages=None,
-                    nu=self.operating_point.nu,
+                    nu=self._operating_point.nu,
                 )
             )
             gridRingNormVIndCpp_GP1__E += _transformations.apply_T_to_vectors(
@@ -685,7 +693,7 @@ class SteadyRingVortexLatticeMethodSolver:
                     strengths=self._horseshoe_vortex_strengths,
                     r_c0s=self._te_r_c0s,
                     singularity_counts=singularity_counts,
-                    nu=self.operating_point.nu,
+                    nu=self._operating_point.nu,
                 )
             )
             gridHorseshoeNormVIndCpp_GP1__E += _transformations.apply_T_to_vectors(
@@ -706,7 +714,7 @@ class SteadyRingVortexLatticeMethodSolver:
         # trailing edge columns. For non trailing edge columns the ring grid is
         # untouched.
         gridRingNormVIndCpp_GP1__E[
-            :, self.panel_is_trailing_edge, :
+            :, self._panel_is_trailing_edge, :
         ] += gridHorseshoeNormVIndCpp_GP1__E
 
         # Take the batch dot product of the normalized induced velocities (in the first
@@ -717,7 +725,7 @@ class SteadyRingVortexLatticeMethodSolver:
         self._gridWingWingInfluences__E = np.einsum(
             "...k,...k->...",
             gridRingNormVIndCpp_GP1__E,
-            np.expand_dims(self.stackUnitNormals_GP1, axis=1),
+            np.expand_dims(self._stackUnitNormals_GP1, axis=1),
         )
 
     def _calculate_vortex_strengths(self) -> None:
@@ -727,13 +735,13 @@ class SteadyRingVortexLatticeMethodSolver:
         :return: None
         """
         self._vortex_strengths = np.linalg.solve(
-            self._gridWingWingInfluences__E, -self.stackFreestreamWingInfluences__E
+            self._gridWingWingInfluences__E, -self._stackFreestreamWingInfluences__E
         )
 
         # Mirror the trailing edge entries of the solved strengths into the trailing
         # edge sized horseshoe vortex strength array.
         self._horseshoe_vortex_strengths = self._vortex_strengths[
-            self.panel_is_trailing_edge
+            self._panel_is_trailing_edge
         ]
 
     def _calculate_solution_velocity(
@@ -779,15 +787,15 @@ class SteadyRingVortexLatticeMethodSolver:
         stackRingVInd_GP1__E = (
             _aerodynamics_functions.collapsed_velocities_from_ring_vortices(
                 stackP_GP1_CgP1=stackP_GP1_CgP1,
-                stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                 strengths=self._vortex_strengths,
                 r_c0s=self._r_c0s,
                 singularity_counts=bound_singularity_counts,
                 ages=None,
-                nu=self.operating_point.nu,
+                nu=self._operating_point.nu,
             )
         )
         stackHorseshoeVInd_GP1__E = (
@@ -800,13 +808,13 @@ class SteadyRingVortexLatticeMethodSolver:
                 strengths=self._horseshoe_vortex_strengths,
                 r_c0s=self._te_r_c0s,
                 singularity_counts=bound_singularity_counts,
-                nu=self.operating_point.nu,
+                nu=self._operating_point.nu,
             )
         )
 
         # Add the image contributions if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedP_GP1_CgP1 = _transformations.apply_T_to_vectors(
@@ -817,15 +825,15 @@ class SteadyRingVortexLatticeMethodSolver:
             stackImageRingVInd_GP1__E = (
                 _aerodynamics_functions.collapsed_velocities_from_ring_vortices(
                     stackP_GP1_CgP1=stackReflectedP_GP1_CgP1,
-                    stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                    stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                    stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                    stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                    stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                    stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                    stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                    stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                     strengths=self._vortex_strengths,
                     r_c0s=self._r_c0s,
                     singularity_counts=bound_singularity_counts,
                     ages=None,
-                    nu=self.operating_point.nu,
+                    nu=self._operating_point.nu,
                 )
             )
             stackRingVInd_GP1__E += _transformations.apply_T_to_vectors(
@@ -843,7 +851,7 @@ class SteadyRingVortexLatticeMethodSolver:
                     strengths=self._horseshoe_vortex_strengths,
                     r_c0s=self._te_r_c0s,
                     singularity_counts=bound_singularity_counts,
-                    nu=self.operating_point.nu,
+                    nu=self._operating_point.nu,
                 )
             )
             stackHorseshoeVInd_GP1__E += _transformations.apply_T_to_vectors(
@@ -854,7 +862,7 @@ class SteadyRingVortexLatticeMethodSolver:
 
         return cast(
             np.ndarray,
-            stackRingVInd_GP1__E + stackHorseshoeVInd_GP1__E + self.vInf_GP1__E,
+            stackRingVInd_GP1__E + stackHorseshoeVInd_GP1__E + self._vInf_GP1__E,
         )
 
     def _calculate_loads(self) -> None:
@@ -886,16 +894,16 @@ class SteadyRingVortexLatticeMethodSolver:
 
         # Initialize three 1D ndarrays to hold the effective strength of the Panels'
         # ring vortices' line vortices.
-        effective_right_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
-        effective_front_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
-        effective_left_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
-        effective_back_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
+        effective_right_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
+        effective_front_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
+        effective_left_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
+        effective_back_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
 
         # Iterate through the Airplanes' Wings. Within a Wing, Panels are laid out in
         # row major (chordwise outer, spanwise inner) order, so neighbouring Panel
         # strengths can be found at fixed offsets from the current global Panel
         # position: +1 right, -1 left, +num_spanwise back, -num_spanwise front.
-        for airplane in self.airplanes:
+        for airplane in self._airplanes:
             for wing in airplane.wings:
                 _panels = wing._panels
                 assert _panels is not None
@@ -984,19 +992,19 @@ class SteadyRingVortexLatticeMethodSolver:
         # vortex, front line vortex, left line vortex, and back line vortex.
         bound_singularity_counts = np.zeros(3, dtype=np.int64)
         stackVelocityRightLineVortexCenters_GP1__E = self._calculate_solution_velocity(
-            stackP_GP1_CgP1=self.stackCblvpr_GP1_CgP1,
+            stackP_GP1_CgP1=self._stackCblvpr_GP1_CgP1,
             bound_singularity_counts=bound_singularity_counts,
         )
         stackVelocityFrontLineVortexCenters_GP1__E = self._calculate_solution_velocity(
-            stackP_GP1_CgP1=self.stackCblvpf_GP1_CgP1,
+            stackP_GP1_CgP1=self._stackCblvpf_GP1_CgP1,
             bound_singularity_counts=bound_singularity_counts,
         )
         stackVelocityLeftLineVortexCenters_GP1__E = self._calculate_solution_velocity(
-            stackP_GP1_CgP1=self.stackCblvpl_GP1_CgP1,
+            stackP_GP1_CgP1=self._stackCblvpl_GP1_CgP1,
             bound_singularity_counts=bound_singularity_counts,
         )
         stackVelocityBackLineVortexCenters_GP1__E = self._calculate_solution_velocity(
-            stackP_GP1_CgP1=self.stackCblvpb_GP1_CgP1,
+            stackP_GP1_CgP1=self._stackCblvpb_GP1_CgP1,
             bound_singularity_counts=bound_singularity_counts,
         )
 
@@ -1012,38 +1020,38 @@ class SteadyRingVortexLatticeMethodSolver:
         # vortex's right line vortex, front line vortex, left line vortex, and back line
         # vortex using the effective vortex strengths.
         rightLegForces_GP1 = (
-            self.operating_point.rho
+            self._operating_point.rho
             * np.expand_dims(effective_right_line_vortex_strengths, axis=1)
             * np.cross(
                 stackVelocityRightLineVortexCenters_GP1__E,
-                self.stackRbrv_GP1,
+                self._stackRbrv_GP1,
                 axis=-1,
             )
         )
         frontLegForces_GP1 = (
-            self.operating_point.rho
+            self._operating_point.rho
             * np.expand_dims(effective_front_line_vortex_strengths, axis=1)
             * np.cross(
                 stackVelocityFrontLineVortexCenters_GP1__E,
-                self.stackFbrv_GP1,
+                self._stackFbrv_GP1,
                 axis=-1,
             )
         )
         leftLegForces_GP1 = (
-            self.operating_point.rho
+            self._operating_point.rho
             * np.expand_dims(effective_left_line_vortex_strengths, axis=1)
             * np.cross(
                 stackVelocityLeftLineVortexCenters_GP1__E,
-                self.stackLbrv_GP1,
+                self._stackLbrv_GP1,
                 axis=-1,
             )
         )
         backLegForces_GP1 = (
-            self.operating_point.rho
+            self._operating_point.rho
             * np.expand_dims(effective_back_line_vortex_strengths, axis=1)
             * np.cross(
                 stackVelocityBackLineVortexCenters_GP1__E,
-                self.stackBbrv_GP1,
+                self._stackBbrv_GP1,
                 axis=-1,
             )
         )
@@ -1061,22 +1069,22 @@ class SteadyRingVortexLatticeMethodSolver:
         # Airplane's CG) on the Panels' ring vortex's right line vortex, front line
         # vortex, left line vortex, and back line vortex.
         rightLegMoments_GP1_CgP1 = np.cross(
-            self.stackCblvpr_GP1_CgP1,
+            self._stackCblvpr_GP1_CgP1,
             rightLegForces_GP1,
             axis=-1,
         )
         frontLegMoments_GP1_CgP1 = np.cross(
-            self.stackCblvpf_GP1_CgP1,
+            self._stackCblvpf_GP1_CgP1,
             frontLegForces_GP1,
             axis=-1,
         )
         leftLegMoments_GP1_CgP1 = np.cross(
-            self.stackCblvpl_GP1_CgP1,
+            self._stackCblvpl_GP1_CgP1,
             leftLegForces_GP1,
             axis=-1,
         )
         backLegMoments_GP1_CgP1 = np.cross(
-            self.stackCblvpb_GP1_CgP1,
+            self._stackCblvpb_GP1_CgP1,
             backLegForces_GP1,
             axis=-1,
         )

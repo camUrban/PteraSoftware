@@ -778,9 +778,9 @@ class TestFreeFlightOutput(unittest.TestCase):
 
         :return: None
         """
-        movement = self.free_flight_solver.unsteady_problem.movement
-        assert isinstance(movement, ps.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        problem = self.free_flight_solver.unsteady_problem
+        assert isinstance(problem, ps.FreeFlightUnsteadyProblem)
+        operating_points = problem.operating_points
 
         with tempfile.TemporaryDirectory() as temporary_directory_name:
             temporary_path = Path(temporary_directory_name)
@@ -814,8 +814,8 @@ class TestFreeFlightOutput(unittest.TestCase):
         # time step 0, which is why the two quantities are split across two files.
         self.assertEqual(
             len(loads_rows) - 1,
-            self.free_flight_solver.num_steps
-            - self.free_flight_solver.first_results_step,
+            self.free_flight_solver._num_steps
+            - self.free_flight_solver._first_results_step,
         )
         self.assertEqual(len(state_rows) - 1, len(operating_points))
 
@@ -1087,7 +1087,9 @@ class TestOutputFileWriting(unittest.TestCase):
         """
         # Ask for a speed 1.9 times what the maximum frame rate can carry, which
         # resolves to saving every second frame.
-        speed = 1.9 * _output_rendering.MAX_FRAME_RATE * self.unsteady_solver.delta_time
+        speed = (
+            1.9 * _output_rendering.MAX_FRAME_RATE * self.unsteady_solver._delta_time
+        )
 
         with self.assertNoLogs("pterasoftware.output", level=logging.WARNING):
             with contextlib.chdir(self.temporary_path):
@@ -1357,9 +1359,9 @@ class TestOutputFileWriting(unittest.TestCase):
         )
 
         # The rows span the results-carrying time steps.
-        first_results_step = self.unsteady_solver.first_results_step
-        num_steps = self.unsteady_solver.num_steps
-        delta_time = self.unsteady_solver.delta_time
+        first_results_step = self.unsteady_solver._first_results_step
+        num_steps = self.unsteady_solver._num_steps
+        delta_time = self.unsteady_solver._delta_time
         self.assertEqual(len(data_rows), num_steps - first_results_step)
 
         # Gather the expected values from the solver's own loads, with the wind axes x
@@ -1445,7 +1447,7 @@ class TestAnimatePlayback(unittest.TestCase):
                 show_wake_vortices=False,
                 save=True,
                 path=self.temporary_path / "animate.webp",
-                speed=0.5 * self.variable_solver.delta_time,
+                speed=0.5 * self.variable_solver._delta_time,
                 testing=True,
             )
 
@@ -1460,9 +1462,9 @@ class TestAnimatePlayback(unittest.TestCase):
         """
         speed = (
             1.5
-            * (self.variable_solver.num_steps - 1)
+            * (self.variable_solver._num_steps - 1)
             * _output_rendering.MAX_FRAME_RATE
-            * self.variable_solver.delta_time
+            * self.variable_solver._delta_time
         )
 
         with self.assertRaises(ValueError) as context:
@@ -1487,8 +1489,8 @@ class TestAnimatePlayback(unittest.TestCase):
 
         :return: None
         """
-        delta_time = self.variable_solver.delta_time
-        num_steps = self.variable_solver.num_steps
+        delta_time = self.variable_solver._delta_time
+        num_steps = self.variable_solver._num_steps
         movement = self.variable_solver.unsteady_problem.movement
 
         # Find the smallest stride that undersamples the fastest motion, then a speed

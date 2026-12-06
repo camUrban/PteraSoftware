@@ -27,6 +27,12 @@ class TestSteadyHorseshoeVortexLatticeMethodSolver(unittest.TestCase):
         with self.assertRaises(ValueError):
             ps.SteadyHorseshoeVortexLatticeMethodSolver(steady_problem=rotating_problem)
 
+    def test_steady_problem_is_read_only(self) -> None:
+        """Test that the steady_problem property cannot be reassigned."""
+        solver = solver_fixtures.make_steady_horseshoe_solver_fixture()
+        with self.assertRaises(AttributeError):
+            setattr(solver, "steady_problem", solver.steady_problem)
+
     def test_ran_is_false_before_run(self) -> None:
         """Test that ran is False before run has been called."""
         solver = solver_fixtures.make_steady_horseshoe_solver_fixture()

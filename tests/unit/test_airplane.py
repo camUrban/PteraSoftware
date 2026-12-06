@@ -15,6 +15,20 @@ import pterasoftware as ps
 from pterasoftware import _geometry
 from tests.unit.fixtures import geometry_fixtures
 
+# The names of Airplane's ten load properties, in the order _record_loads takes them.
+LOAD_NAMES = (
+    "forces_W",
+    "forceCoefficients_W",
+    "moments_W_CgP1",
+    "momentCoefficients_W_CgP1",
+    "forces_G",
+    "forceCoefficients_G",
+    "moments_G_Cg",
+    "momentCoefficients_G_Cg",
+    "moments_W_Cg",
+    "momentCoefficients_W_Cg",
+)
+
 
 class TestAirplane(unittest.TestCase):
     """This is a class with functions to test Airplanes."""
@@ -563,9 +577,10 @@ class TestAirplane(unittest.TestCase):
         The guard must reject the root case without over-restricting this one.
         """
         root_wing_cross_section = (
-            geometry_fixtures.make_root_wing_cross_section_fixture()
+            geometry_fixtures.make_root_wing_cross_section_fixture(
+                control_surface_symmetry_type="symmetric"
+            )
         )
-        root_wing_cross_section.control_surface_symmetry_type = "symmetric"
         tip_wing_cross_section = (
             geometry_fixtures.make_asymmetric_control_surface_wing_cross_section_fixture()
         )
@@ -664,16 +679,9 @@ class TestAirplaneDeepCopy(unittest.TestCase):
     def test_deepcopy_resets_forces_and_moments(self) -> None:
         """Test that deepcopy resets forces and moments to None."""
         original = self.basic_airplane
-        original.forces_W = np.array([1.0, 2.0, 3.0])
-        original.moments_W_CgP1 = np.array([0.1, 0.2, 0.3])
-        original.forceCoefficients_W = np.array([0.01, 0.02, 0.03])
-        original.momentCoefficients_W_CgP1 = np.array([0.001, 0.002, 0.003])
-        original.forces_G = np.array([1.0, 2.0, 3.0])
-        original.forceCoefficients_G = np.array([0.01, 0.02, 0.03])
-        original.moments_G_Cg = np.array([0.1, 0.2, 0.3])
-        original.momentCoefficients_G_Cg = np.array([0.001, 0.002, 0.003])
-        original.moments_W_Cg = np.array([0.1, 0.2, 0.3])
-        original.momentCoefficients_W_Cg = np.array([0.001, 0.002, 0.003])
+        original._record_loads(
+            **{name: np.array([1.0, 2.0, 3.0]) for name in LOAD_NAMES}
+        )
 
         copied = copy.deepcopy(original)
 
@@ -799,74 +807,77 @@ class TestAirplaneImmutability(unittest.TestCase):
         with self.assertRaises(AttributeError):
             setattr(self.basic_airplane, "b_ref", 20.0)
 
-    def test_mutable_forces_W(self) -> None:
-        """Test that forces_W attribute remains mutable."""
-        self.basic_airplane.forces_W = np.array([1.0, 2.0, 3.0])
-        npt.assert_array_equal(self.basic_airplane.forces_W, np.array([1.0, 2.0, 3.0]))
+    def test_immutable_load_properties(self) -> None:
+        """Test that the load properties are read only."""
+        for name in LOAD_NAMES:
+            with self.subTest(name=name):
+                with self.assertRaises(AttributeError):
+                    setattr(self.basic_airplane, name, np.zeros(3, dtype=float))
 
-    def test_mutable_forceCoefficients_W(self) -> None:
-        """Test that forceCoefficients_W attribute remains mutable."""
-        self.basic_airplane.forceCoefficients_W = np.array([0.01, 0.02, 0.03])
-        npt.assert_array_equal(
-            self.basic_airplane.forceCoefficients_W, np.array([0.01, 0.02, 0.03])
+    def test_loads_cannot_be_mutated(self) -> None:
+        """Test that recorded loads cannot be changed through the properties."""
+        stackLoads = np.arange(30, dtype=float).reshape(10, 3)
+        self.basic_airplane._record_loads(
+            **{name: stackLoads[load_id] for load_id, name in enumerate(LOAD_NAMES)}
         )
 
-    def test_mutable_moments_W_CgP1(self) -> None:
-        """Test that moments_W_CgP1 attribute remains mutable."""
-        self.basic_airplane.moments_W_CgP1 = np.array([0.1, 0.2, 0.3])
-        npt.assert_array_equal(
-            self.basic_airplane.moments_W_CgP1, np.array([0.1, 0.2, 0.3])
+        # The recorded ndarrays are read only.
+        forces_W = self.basic_airplane.forces_W
+        assert forces_W is not None
+        with self.assertRaises(ValueError):
+            forces_W[0] = 999.0
+
+        # The recorded ndarrays share no memory with the ndarrays passed in.
+        stackLoads[0, 0] = 999.0
+        self.assertEqual(forces_W[0], 0.0)
+
+
+class TestAirplaneRecordLoads(unittest.TestCase):
+    """Tests for Airplane's _record_loads method."""
+
+    def setUp(self) -> None:
+        """Set up test fixtures for the _record_loads tests."""
+        self.basic_airplane = geometry_fixtures.make_basic_airplane_fixture()
+
+        # Make one distinct (3,) ndarray per load quantity.
+        self.stackLoads = np.arange(30, dtype=float).reshape(10, 3)
+
+    def test_records_loads(self) -> None:
+        """Test that each load property returns the ndarray recorded for it."""
+        self.basic_airplane._record_loads(
+            **{
+                name: self.stackLoads[load_id]
+                for load_id, name in enumerate(LOAD_NAMES)
+            }
         )
 
-    def test_mutable_momentCoefficients_W_CgP1(self) -> None:
-        """Test that momentCoefficients_W_CgP1 attribute remains mutable."""
-        self.basic_airplane.momentCoefficients_W_CgP1 = np.array([0.001, 0.002, 0.003])
-        npt.assert_array_equal(
-            self.basic_airplane.momentCoefficients_W_CgP1,
-            np.array([0.001, 0.002, 0.003]),
+        for load_id, name in enumerate(LOAD_NAMES):
+            with self.subTest(name=name):
+                npt.assert_array_equal(
+                    getattr(self.basic_airplane, name), self.stackLoads[load_id]
+                )
+
+    def test_recording_again_replaces(self) -> None:
+        """Test that a second call replaces the loads the first call recorded."""
+        self.basic_airplane._record_loads(
+            **{
+                name: self.stackLoads[load_id]
+                for load_id, name in enumerate(LOAD_NAMES)
+            }
+        )
+        self.basic_airplane._record_loads(
+            **{
+                name: self.stackLoads[load_id] + 100.0
+                for load_id, name in enumerate(LOAD_NAMES)
+            }
         )
 
-    def test_mutable_forces_G(self) -> None:
-        """Test that forces_G attribute remains mutable."""
-        self.basic_airplane.forces_G = np.array([1.0, 2.0, 3.0])
-        npt.assert_array_equal(self.basic_airplane.forces_G, np.array([1.0, 2.0, 3.0]))
-
-    def test_mutable_forceCoefficients_G(self) -> None:
-        """Test that forceCoefficients_G attribute remains mutable."""
-        self.basic_airplane.forceCoefficients_G = np.array([0.01, 0.02, 0.03])
-        npt.assert_array_equal(
-            self.basic_airplane.forceCoefficients_G, np.array([0.01, 0.02, 0.03])
-        )
-
-    def test_mutable_moments_G_Cg(self) -> None:
-        """Test that moments_G_Cg attribute remains mutable."""
-        self.basic_airplane.moments_G_Cg = np.array([0.1, 0.2, 0.3])
-        npt.assert_array_equal(
-            self.basic_airplane.moments_G_Cg, np.array([0.1, 0.2, 0.3])
-        )
-
-    def test_mutable_momentCoefficients_G_Cg(self) -> None:
-        """Test that momentCoefficients_G_Cg attribute remains mutable."""
-        self.basic_airplane.momentCoefficients_G_Cg = np.array([0.001, 0.002, 0.003])
-        npt.assert_array_equal(
-            self.basic_airplane.momentCoefficients_G_Cg,
-            np.array([0.001, 0.002, 0.003]),
-        )
-
-    def test_mutable_moments_W_Cg(self) -> None:
-        """Test that moments_W_Cg attribute remains mutable."""
-        self.basic_airplane.moments_W_Cg = np.array([0.1, 0.2, 0.3])
-        npt.assert_array_equal(
-            self.basic_airplane.moments_W_Cg, np.array([0.1, 0.2, 0.3])
-        )
-
-    def test_mutable_momentCoefficients_W_Cg(self) -> None:
-        """Test that momentCoefficients_W_Cg attribute remains mutable."""
-        self.basic_airplane.momentCoefficients_W_Cg = np.array([0.001, 0.002, 0.003])
-        npt.assert_array_equal(
-            self.basic_airplane.momentCoefficients_W_Cg,
-            np.array([0.001, 0.002, 0.003]),
-        )
+        for load_id, name in enumerate(LOAD_NAMES):
+            with self.subTest(name=name):
+                npt.assert_array_equal(
+                    getattr(self.basic_airplane, name),
+                    self.stackLoads[load_id] + 100.0,
+                )
 
 
 class TestAirplaneDeepCopyWithCgGP1CgP1(unittest.TestCase):
@@ -931,16 +942,9 @@ class TestAirplaneDeepCopyWithCgGP1CgP1(unittest.TestCase):
     def test_deep_copy_with_Cg_GP1_CgP1_resets_forces_and_moments(self) -> None:
         """Test that _deep_copy_with_Cg_GP1_CgP1 resets forces and moments to None."""
         original = self.basic_airplane
-        original.forces_W = np.array([1.0, 2.0, 3.0])
-        original.moments_W_CgP1 = np.array([0.1, 0.2, 0.3])
-        original.forceCoefficients_W = np.array([0.01, 0.02, 0.03])
-        original.momentCoefficients_W_CgP1 = np.array([0.001, 0.002, 0.003])
-        original.forces_G = np.array([1.0, 2.0, 3.0])
-        original.forceCoefficients_G = np.array([0.01, 0.02, 0.03])
-        original.moments_G_Cg = np.array([0.1, 0.2, 0.3])
-        original.momentCoefficients_G_Cg = np.array([0.001, 0.002, 0.003])
-        original.moments_W_Cg = np.array([0.1, 0.2, 0.3])
-        original.momentCoefficients_W_Cg = np.array([0.001, 0.002, 0.003])
+        original._record_loads(
+            **{name: np.array([1.0, 2.0, 3.0]) for name in LOAD_NAMES}
+        )
 
         new_position = [10.0, -5.0, 3.0]
         copied = original._deep_copy_with_Cg_GP1_CgP1(new_position)

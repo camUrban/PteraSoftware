@@ -30,8 +30,8 @@ from . import (
 logger = _logging.get_logger("unsteady_ring_vortex_lattice_method")
 
 
-# TODO: Add unit tests for trapezoid-rule-based averages for the mean and RMS loads and
-#  load coefficients.
+# TODO: Add unit tests for trapezoid-rule-based averages for the mean loads and load
+#  coefficients.
 # TEST: Assess how comprehensive this function's integration tests are and update or
 #  extend them if needed.
 class UnsteadyRingVortexLatticeMethodSolver:
@@ -39,19 +39,19 @@ class UnsteadyRingVortexLatticeMethodSolver:
     method."""
 
     __slots__ = (
-        "unsteady_problem",
+        "_unsteady_problem",
         "_max_wake_rows",
-        "num_steps",
-        "delta_time",
-        "first_results_step",
+        "_num_steps",
+        "_delta_time",
+        "_first_results_step",
         "_first_averaging_step",
         "_current_step",
         "_prescribed_wake",
         "_force_method",
-        "current_airplanes",
-        "current_operating_point",
-        "num_airplanes",
-        "num_panels",
+        "_current_airplanes",
+        "_current_operating_point",
+        "_num_airplanes",
+        "_num_panels",
         "_currentVInf_GP1__E",
         "_currentStackFreestreamWingInfluences__E",
         "_currentGridWingWingInfluences__E",
@@ -59,14 +59,14 @@ class UnsteadyRingVortexLatticeMethodSolver:
         "_current_bound_vortex_strengths",
         "_last_bound_vortex_strengths",
         "_panels",
-        "stackUnitNormals_GP1",
-        "panel_areas",
-        "stackCpp_GP1_CgP1",
+        "_stackUnitNormals_GP1",
+        "_panel_areas",
+        "_stackCpp_GP1_CgP1",
         "_stackLastCpp_GP1_CgP1",
-        "stackBrbrvp_GP1_CgP1",
-        "stackFrbrvp_GP1_CgP1",
-        "stackFlbrvp_GP1_CgP1",
-        "stackBlbrvp_GP1_CgP1",
+        "_stackBrbrvp_GP1_CgP1",
+        "_stackFrbrvp_GP1_CgP1",
+        "_stackFlbrvp_GP1_CgP1",
+        "_stackBlbrvp_GP1_CgP1",
         "_lastStackBrbrvp_GP1_CgP1",
         "_lastStackFrbrvp_GP1_CgP1",
         "_lastStackFlbrvp_GP1_CgP1",
@@ -79,43 +79,43 @@ class UnsteadyRingVortexLatticeMethodSolver:
         "_per_wing_num_chordwise_panels",
         "_per_wing_num_spanwise_panels",
         "_per_wing_spanwise_cumsum",
-        "stackCblvpr_GP1_CgP1",
-        "stackCblvpf_GP1_CgP1",
-        "stackCblvpl_GP1_CgP1",
-        "stackCblvpb_GP1_CgP1",
+        "_stackCblvpr_GP1_CgP1",
+        "_stackCblvpf_GP1_CgP1",
+        "_stackCblvpl_GP1_CgP1",
+        "_stackCblvpb_GP1_CgP1",
         "_lastStackCblvpr_GP1_CgP1",
         "_lastStackCblvpf_GP1_CgP1",
         "_lastStackCblvpl_GP1_CgP1",
         "_lastStackCblvpb_GP1_CgP1",
-        "stackRbrv_GP1",
-        "stackFbrv_GP1",
-        "stackLbrv_GP1",
-        "stackBbrv_GP1",
+        "_stackRbrv_GP1",
+        "_stackFbrv_GP1",
+        "_stackLbrv_GP1",
+        "_stackBbrv_GP1",
         "_panel_chord_lengths",
         "_panel_span_lengths",
         "_stackChordwiseTangents_GP1",
         "_stackSpanwiseTangents_GP1",
-        "panel_is_trailing_edge",
-        "panel_is_leading_edge",
-        "panel_is_left_edge",
-        "panel_is_right_edge",
+        "_panel_is_trailing_edge",
+        "_panel_is_leading_edge",
+        "_panel_is_left_edge",
+        "_panel_is_right_edge",
         "_current_wake_vortex_strengths",
         "_current_wake_vortex_ages",
         "_currentStackBrwrvp_GP1_CgP1",
         "_currentStackFrwrvp_GP1_CgP1",
         "_currentStackFlwrvp_GP1_CgP1",
         "_currentStackBlwrvp_GP1_CgP1",
-        "list_num_wake_vortices",
+        "_list_num_wake_vortices",
         "_list_wake_vortex_strengths",
         "_list_wake_r_c0s",
-        "listStackBrwrvp_GP1_CgP1",
-        "listStackFrwrvp_GP1_CgP1",
-        "listStackFlwrvp_GP1_CgP1",
-        "listStackBlwrvp_GP1_CgP1",
+        "_listStackBrwrvp_GP1_CgP1",
+        "_listStackFrwrvp_GP1_CgP1",
+        "_listStackFlwrvp_GP1_CgP1",
+        "_listStackBlwrvp_GP1_CgP1",
         "_current_bound_r_c0s",
         "_current_wake_r_c0s",
-        "stackSeedPoints_GP1_CgP1",
-        "gridStreamlinePoints_GP1_CgP1",
+        "_stackSeedPoints_GP1_CgP1",
+        "_gridStreamlinePoints_GP1_CgP1",
         "_ran",
     )
 
@@ -148,13 +148,13 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         f"operating_point.omegas_BP1__E must be all zeros for solvers "
                         f"that do not model body rates (step {step})."
                     )
-        self.unsteady_problem = unsteady_problem
+        self._unsteady_problem = unsteady_problem
 
-        self._max_wake_rows = self.unsteady_problem.max_wake_rows
-        self.num_steps = self.unsteady_problem.num_steps
-        self.delta_time = self.unsteady_problem.delta_time
-        self.first_results_step = self.unsteady_problem.first_results_step
-        self._first_averaging_step = self.unsteady_problem.first_averaging_step
+        self._max_wake_rows = self._unsteady_problem.max_wake_rows
+        self._num_steps = self._unsteady_problem.num_steps
+        self._delta_time = self._unsteady_problem.delta_time
+        self._first_results_step = self._unsteady_problem.first_results_step
+        self._first_averaging_step = self._unsteady_problem.first_averaging_step
         self._current_step: int = 0
 
         # These two backing slots hold the configuration of the most recent run. They
@@ -164,16 +164,16 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         first_steady_problem: _problems.SteadyProblem = self._get_steady_problem_at(0)
 
-        self.current_airplanes: tuple[_geometry.airplane.Airplane, ...] = ()
-        self.current_operating_point: _operating_point.OperatingPoint = (
+        self._current_airplanes: tuple[_geometry.airplane.Airplane, ...] = ()
+        self._current_operating_point: _operating_point.OperatingPoint = (
             first_steady_problem.operating_point
         )
-        self.num_airplanes: int = len(first_steady_problem.airplanes)
+        self._num_airplanes: int = len(first_steady_problem.airplanes)
 
         num_panels = 0
         for airplane in first_steady_problem.airplanes:
             num_panels += airplane.num_panels
-        self.num_panels: int = num_panels
+        self._num_panels: int = num_panels
 
         # Initialize attributes to hold aerodynamic data that pertain to the simulation.
         self._currentVInf_GP1__E: np.ndarray = (
@@ -187,33 +187,33 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Initialized to ones as a placeholder. run() overwrites this each step before
         # solving.
         self._current_bound_vortex_strengths: np.ndarray = np.ones(
-            self.num_panels, dtype=float
+            self._num_panels, dtype=float
         )
         # _last_bound_vortex_strengths starts as zeros so step 0 sees no previous step
         # contribution. At each step's _calculate_vortex_strengths the just solved
         # current strengths are captured here for use by the next step.
         self._last_bound_vortex_strengths: np.ndarray = np.zeros(
-            self.num_panels, dtype=float
+            self._num_panels, dtype=float
         )
 
         # Initialize attributes to hold geometric data that pertain to this
         # UnsteadyProblem.
         self._panels: np.ndarray = np.empty(0, dtype=object)
-        self.stackUnitNormals_GP1: np.ndarray = np.empty(0, dtype=float)
-        self.panel_areas: np.ndarray = np.empty(0, dtype=float)
+        self._stackUnitNormals_GP1: np.ndarray = np.empty(0, dtype=float)
+        self._panel_areas: np.ndarray = np.empty(0, dtype=float)
 
         # The current and last time step's collocation panel points (in the first
         # Airplane's geometry axes, relative to the first Airplane's CG).
-        self.stackCpp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackCpp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._stackLastCpp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
 
         # The current and last time step's back right, front right, front left, and back
         # left bound ring vortex points (in the first Airplane's geometry axes, relative
         # to the first Airplane's CG).
-        self.stackBrbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackFrbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackFlbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackBlbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackBrbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackFrbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackFlbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackBlbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._lastStackBrbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._lastStackFrbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._lastStackFlbrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
@@ -262,29 +262,29 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # _initialize_panel_vortices_at(step) and read by the bound vortex pipeline
         # thereafter.
         self._listStackBrbrvp_GP1_CgP1 = [
-            np.zeros((self.num_panels, 3), dtype=float) for _ in range(self.num_steps)
+            np.zeros((self._num_panels, 3), dtype=float) for _ in range(self._num_steps)
         ]
         self._listStackFrbrvp_GP1_CgP1 = [
-            np.zeros((self.num_panels, 3), dtype=float) for _ in range(self.num_steps)
+            np.zeros((self._num_panels, 3), dtype=float) for _ in range(self._num_steps)
         ]
         self._listStackFlbrvp_GP1_CgP1 = [
-            np.zeros((self.num_panels, 3), dtype=float) for _ in range(self.num_steps)
+            np.zeros((self._num_panels, 3), dtype=float) for _ in range(self._num_steps)
         ]
         self._listStackBlbrvp_GP1_CgP1 = [
-            np.zeros((self.num_panels, 3), dtype=float) for _ in range(self.num_steps)
+            np.zeros((self._num_panels, 3), dtype=float) for _ in range(self._num_steps)
         ]
 
         # Pre-allocate the per step wake stacks. The number of wake ring vortices at
         # step S is min(S, max_wake_rows) (or S if no truncation) times the total
         # spanwise panel count summed over all Wings.
         wake_sizes_per_step = []
-        for step in range(self.num_steps):
+        for step in range(self._num_steps):
             num_chordwise_wake_rows = step
             if self._max_wake_rows is not None:
                 num_chordwise_wake_rows = min(step, self._max_wake_rows)
             wake_sizes_per_step.append(num_chordwise_wake_rows * total_spanwise_panels)
 
-        self.list_num_wake_vortices: list[int] = list(wake_sizes_per_step)
+        self._list_num_wake_vortices: list[int] = list(wake_sizes_per_step)
         self._list_wake_vortex_strengths: list[np.ndarray] = [
             np.zeros(n, dtype=float) for n in wake_sizes_per_step
         ]
@@ -294,26 +294,26 @@ class UnsteadyRingVortexLatticeMethodSolver:
         self._list_wake_r_c0s: list[np.ndarray] = [
             np.zeros(n, dtype=float) for n in wake_sizes_per_step
         ]
-        self.listStackBrwrvp_GP1_CgP1: list[np.ndarray] = [
+        self._listStackBrwrvp_GP1_CgP1: list[np.ndarray] = [
             np.zeros((n, 3), dtype=float) for n in wake_sizes_per_step
         ]
-        self.listStackFrwrvp_GP1_CgP1: list[np.ndarray] = [
+        self._listStackFrwrvp_GP1_CgP1: list[np.ndarray] = [
             np.zeros((n, 3), dtype=float) for n in wake_sizes_per_step
         ]
-        self.listStackFlwrvp_GP1_CgP1: list[np.ndarray] = [
+        self._listStackFlwrvp_GP1_CgP1: list[np.ndarray] = [
             np.zeros((n, 3), dtype=float) for n in wake_sizes_per_step
         ]
-        self.listStackBlwrvp_GP1_CgP1: list[np.ndarray] = [
+        self._listStackBlwrvp_GP1_CgP1: list[np.ndarray] = [
             np.zeros((n, 3), dtype=float) for n in wake_sizes_per_step
         ]
 
         # The current and last time step's center bound line vortex points for the
         # right, front, left, and back legs (in the first Airplane's geometry axes,
         # relative to the first Airplane's CG).
-        self.stackCblvpr_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackCblvpf_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackCblvpl_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackCblvpb_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackCblvpr_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackCblvpf_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackCblvpl_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackCblvpb_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._lastStackCblvpr_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._lastStackCblvpf_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._lastStackCblvpl_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
@@ -321,10 +321,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         # Right, front, left, and back bound ring vortex vectors (in the first
         # Airplane's geometry axes).
-        self.stackRbrv_GP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackFbrv_GP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackLbrv_GP1: np.ndarray = np.empty(0, dtype=float)
-        self.stackBbrv_GP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackRbrv_GP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackFbrv_GP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackLbrv_GP1: np.ndarray = np.empty(0, dtype=float)
+        self._stackBbrv_GP1: np.ndarray = np.empty(0, dtype=float)
 
         # Initialize Katz-method-specific arrays for the pressure calculation.
         self._panel_chord_lengths: np.ndarray = np.empty(0, dtype=float)
@@ -334,10 +334,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         # Initialize variables to hold aerodynamic data about each Panel's location on
         # its Wing.
-        self.panel_is_trailing_edge: np.ndarray = np.empty(0, dtype=bool)
-        self.panel_is_leading_edge: np.ndarray = np.empty(0, dtype=bool)
-        self.panel_is_left_edge: np.ndarray = np.empty(0, dtype=bool)
-        self.panel_is_right_edge: np.ndarray = np.empty(0, dtype=bool)
+        self._panel_is_trailing_edge: np.ndarray = np.empty(0, dtype=bool)
+        self._panel_is_leading_edge: np.ndarray = np.empty(0, dtype=bool)
+        self._panel_is_left_edge: np.ndarray = np.empty(0, dtype=bool)
+        self._panel_is_right_edge: np.ndarray = np.empty(0, dtype=bool)
 
         # Initialize variables to hold aerodynamic data that pertains to the wake at the
         # current time step.
@@ -352,17 +352,25 @@ class UnsteadyRingVortexLatticeMethodSolver:
         self._currentStackFlwrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
         self._currentStackBlwrvp_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
 
-        # The list attributes above (list_num_wake_vortices,
+        # The list attributes above (_list_num_wake_vortices,
         # _list_wake_vortex_strengths, _list_wake_r_c0s,
         # listStack{Br,Fr,Fl,Bl}wrvp_GP1_CgP1) were pre-allocated above this block.
 
         self._current_bound_r_c0s: np.ndarray = np.empty((0, 4), dtype=float)
         self._current_wake_r_c0s: np.ndarray = np.empty((0, 4), dtype=float)
 
-        self.stackSeedPoints_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
-        self.gridStreamlinePoints_GP1_CgP1: np.ndarray = np.empty((0, 3), dtype=float)
+        self._stackSeedPoints_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+        self._gridStreamlinePoints_GP1_CgP1: np.ndarray = np.empty((0, 3), dtype=float)
 
         self._ran: bool = False
+
+    @property
+    def unsteady_problem(self) -> _core.CoreUnsteadyProblem:
+        """The UnsteadyProblem this solver solves.
+
+        :return: The UnsteadyProblem passed to this solver's constructor.
+        """
+        return self._unsteady_problem
 
     @property
     def steady_problems(self) -> tuple[_problems.SteadyProblem, ...]:
@@ -370,12 +378,12 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         This read-only view always reflects the live state of the underlying
         UnsteadyProblem. For a standard UnsteadyProblem the tuple is fixed over the
-        solver's lifetime; for a coupled problem it grows as each step is initialized
+        solver's lifetime. For a coupled problem it grows as each step is initialized
         during the run, so successive reads can return different-length tuples.
 
         :return: A tuple of the SteadyProblems, one per initialized time step.
         """
-        return self.unsteady_problem.steady_problems
+        return self._unsteady_problem.steady_problems
 
     @property
     def prescribed_wake(self) -> bool:
@@ -468,7 +476,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # The per step list arrays for both bound and wake state were pre-allocated in
         # __init__. Recompute the total Panel count (used by the progress bar weighting)
         # here.
-        num_wing_panels = self.num_panels
+        num_wing_panels = self._num_panels
 
         # The following loop attempts to predict how much time each time step will take,
         # relative to the other time steps. This data will be used to generate estimates
@@ -478,10 +486,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Initialize list that will hold the approximate, relative times. This has one
         # more element than the number of time steps, because I will also use the
         # progress bar during the simulation initialization.
-        approx_times = np.zeros(self.num_steps + 1, dtype=float)
-        for step in range(1, self.num_steps):
+        approx_times = np.zeros(self._num_steps + 1, dtype=float)
+        for step in range(1, self._num_steps):
             # Calculate the total number of ring vortices analyzed during this step.
-            num_wake_ring_vortices = self.list_num_wake_vortices[step]
+            num_wake_ring_vortices = self._list_num_wake_vortices[step]
             num_ring_vortices = num_wing_panels + num_wake_ring_vortices
 
             # The following constant multipliers were determined empirically. Thus far,
@@ -499,7 +507,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         # Run the solve loop with the BLAS threading appropriate for this run's size.
         with (
-            _functions.solve_loop_thread_limits(self.num_panels),
+            _functions.solve_loop_thread_limits(self._num_panels),
             tqdm(
                 total=approx_total_time,
                 unit="",
@@ -516,7 +524,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
             bar.update(n=float(approx_times[0]))
 
             # Iterate through the time steps.
-            for step in range(self.num_steps):
+            for step in range(self._num_steps):
 
                 # Save attributes to hold the current step, Airplanes, and
                 # OperatingPoint, and freestream velocity (in the first Airplane's
@@ -530,15 +538,15 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 current_problem: _problems.SteadyProblem = self._get_steady_problem_at(
                     self._current_step
                 )
-                self.current_airplanes = current_problem.airplanes
-                self.current_operating_point = current_problem.operating_point
-                self._currentVInf_GP1__E = self.current_operating_point.vInf_GP1__E
+                self._current_airplanes = current_problem.airplanes
+                self._current_operating_point = current_problem.operating_point
+                self._currentVInf_GP1__E = self._current_operating_point.vInf_GP1__E
                 logger.debug(
                     _logging.indent()
                     + "Beginning time step "
                     + str(self._current_step)
                     + " out of "
-                    + str(self.num_steps - 1)
+                    + str(self._num_steps - 1)
                 )
 
                 # Reinitialize the per step working arrays, collapse the geometry, solve
@@ -685,9 +693,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
         step = _parameter_validation.int_in_range_return_int(
             step,
             "step",
-            min_val=-self.num_steps,
+            min_val=-self._num_steps,
             min_inclusive=True,
-            max_val=self.num_steps,
+            max_val=self._num_steps,
             max_inclusive=False,
         )
         show_airplane_axes_and_points = _parameter_validation.boolLike_return_bool(
@@ -764,10 +772,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # A wake ring vortex has no Panel, so it takes the unit normal (in the first
         # Airplane's geometry axes) found from its own diagonals, the same way a Panel's
         # is found from its diagonals.
-        stackFrwrvp_GP1_CgP1 = self.listStackFrwrvp_GP1_CgP1[step]
-        stackFlwrvp_GP1_CgP1 = self.listStackFlwrvp_GP1_CgP1[step]
-        stackBlwrvp_GP1_CgP1 = self.listStackBlwrvp_GP1_CgP1[step]
-        stackBrwrvp_GP1_CgP1 = self.listStackBrwrvp_GP1_CgP1[step]
+        stackFrwrvp_GP1_CgP1 = self._listStackFrwrvp_GP1_CgP1[step]
+        stackFlwrvp_GP1_CgP1 = self._listStackFlwrvp_GP1_CgP1[step]
+        stackBlwrvp_GP1_CgP1 = self._listStackBlwrvp_GP1_CgP1[step]
+        stackBrwrvp_GP1_CgP1 = self._listStackBrwrvp_GP1_CgP1[step]
         stackWakeRingNormals_GP1 = np.cross(
             stackFrwrvp_GP1_CgP1 - stackBlwrvp_GP1_CgP1,
             stackFlwrvp_GP1_CgP1 - stackBrwrvp_GP1_CgP1,
@@ -830,15 +838,17 @@ class UnsteadyRingVortexLatticeMethodSolver:
         #  Consider dropping them.
         # Initialize attributes to hold aerodynamic data that pertain to the simulation
         # at this time step.
-        self._currentVInf_GP1__E = self.current_operating_point.vInf_GP1__E
+        self._currentVInf_GP1__E = self._current_operating_point.vInf_GP1__E
         self._currentStackFreestreamWingInfluences__E = np.zeros(
-            self.num_panels, dtype=float
+            self._num_panels, dtype=float
         )
         self._currentGridWingWingInfluences__E = np.zeros(
-            (self.num_panels, self.num_panels), dtype=float
+            (self._num_panels, self._num_panels), dtype=float
         )
-        self._currentStackWakeWingInfluences__E = np.zeros(self.num_panels, dtype=float)
-        self._current_bound_vortex_strengths = np.ones(self.num_panels, dtype=float)
+        self._currentStackWakeWingInfluences__E = np.zeros(
+            self._num_panels, dtype=float
+        )
+        self._current_bound_vortex_strengths = np.ones(self._num_panels, dtype=float)
         # _last_bound_vortex_strengths is left alone here. At step 0 it is the zeros
         # allocated in __init__. At step > 0 it holds the previous step's solved
         # strengths, captured at the end of the previous step's
@@ -846,47 +856,47 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         # Initialize attributes to hold geometric data that pertain to this
         # UnsteadyProblem.
-        self._panels = np.empty(self.num_panels, dtype=object)
-        self.stackUnitNormals_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.panel_areas = np.zeros(self.num_panels, dtype=float)
+        self._panels = np.empty(self._num_panels, dtype=object)
+        self._stackUnitNormals_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._panel_areas = np.zeros(self._num_panels, dtype=float)
 
-        self.stackCpp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._stackLastCpp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackCpp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackLastCpp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
-        self.stackBrbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackFrbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackFlbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackBlbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackBrbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackFrbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackFlbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackBlbrvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackBrbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFrbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFlbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackBlbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackBrbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackFrbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackFlbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackBlbrvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
-        self.stackCblvpr_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackCblvpf_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackCblvpl_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackCblvpb_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackCblvpr_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackCblvpf_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackCblvpl_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._lastStackCblvpb_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackCblvpr_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackCblvpf_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackCblvpl_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackCblvpb_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackCblvpr_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackCblvpf_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackCblvpl_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._lastStackCblvpb_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
-        self.stackRbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackFbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackLbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self.stackBbrv_GP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackRbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackLbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackBbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Reinitialize the Katz-method-specific arrays.
-        self._panel_chord_lengths = np.zeros(self.num_panels, dtype=float)
-        self._panel_span_lengths = np.zeros(self.num_panels, dtype=float)
-        self._stackChordwiseTangents_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._stackSpanwiseTangents_GP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._panel_chord_lengths = np.zeros(self._num_panels, dtype=float)
+        self._panel_span_lengths = np.zeros(self._num_panels, dtype=float)
+        self._stackChordwiseTangents_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackSpanwiseTangents_GP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Initialize variables to hold details about each Panel's location on its Wing.
-        self.panel_is_trailing_edge = np.zeros(self.num_panels, dtype=bool)
-        self.panel_is_leading_edge = np.zeros(self.num_panels, dtype=bool)
-        self.panel_is_left_edge = np.zeros(self.num_panels, dtype=bool)
-        self.panel_is_right_edge = np.zeros(self.num_panels, dtype=bool)
+        self._panel_is_trailing_edge = np.zeros(self._num_panels, dtype=bool)
+        self._panel_is_leading_edge = np.zeros(self._num_panels, dtype=bool)
+        self._panel_is_left_edge = np.zeros(self._num_panels, dtype=bool)
+        self._panel_is_right_edge = np.zeros(self._num_panels, dtype=bool)
 
         # Hook: Subclasses may reinitialize step-specific arrays here.
         self._reinitialize_step_arrays_hook()
@@ -894,13 +904,13 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Get the pre-allocated (but still all zero) arrays of wake information that are
         # associated with this time step.
         self._current_wake_vortex_strengths = self._list_wake_vortex_strengths[step]
-        self._currentStackBrwrvp_GP1_CgP1 = self.listStackBrwrvp_GP1_CgP1[step]
-        self._currentStackFrwrvp_GP1_CgP1 = self.listStackFrwrvp_GP1_CgP1[step]
-        self._currentStackFlwrvp_GP1_CgP1 = self.listStackFlwrvp_GP1_CgP1[step]
-        self._currentStackBlwrvp_GP1_CgP1 = self.listStackBlwrvp_GP1_CgP1[step]
+        self._currentStackBrwrvp_GP1_CgP1 = self._listStackBrwrvp_GP1_CgP1[step]
+        self._currentStackFrwrvp_GP1_CgP1 = self._listStackFrwrvp_GP1_CgP1[step]
+        self._currentStackFlwrvp_GP1_CgP1 = self._listStackFlwrvp_GP1_CgP1[step]
+        self._currentStackBlwrvp_GP1_CgP1 = self._listStackBlwrvp_GP1_CgP1[step]
 
-        self._current_bound_r_c0s = np.zeros((self.num_panels, 4), dtype=float)
-        num_wake_vortices = self.list_num_wake_vortices[step]
+        self._current_bound_r_c0s = np.zeros((self._num_panels, 4), dtype=float)
+        num_wake_vortices = self._list_num_wake_vortices[step]
         self._current_wake_vortex_ages = np.zeros(num_wake_vortices, dtype=float)
 
         # Every leg of a wake ring vortex shares the initial core radius it was shed
@@ -910,7 +920,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
             self._list_wake_r_c0s[step][:, np.newaxis], 4, axis=1
         )
 
-        self.stackSeedPoints_GP1_CgP1 = np.zeros((0, 3), dtype=float)
+        self._stackSeedPoints_GP1_CgP1 = np.zeros((0, 3), dtype=float)
 
         # Collapse the geometry matrices into 1D ndarrays of attributes.
         logger.debug(_logging.indent() + "Collapsing the geometry")
@@ -943,7 +953,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Solve for the forces (in the first Airplane's geometry axes) and moments (in
         # the first Airplane's geometry axes, relative to the first Airplane's CG) on
         # each Panel.
-        if self._current_step >= self.first_results_step:
+        if self._current_step >= self._first_results_step:
             logger.debug(_logging.indent() + "Calculating forces and moments")
             self._calculate_loads()
 
@@ -1004,7 +1014,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
             SteadyProblems.
         :return: None
         """
-        for step in range(self.num_steps):
+        for step in range(self._num_steps):
             self._initialize_panel_vortices_at(step)
 
     def _collapse_geometry(self) -> None:
@@ -1014,7 +1024,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         Bound ring vortex corner positions for this and the previous step are read from
         the per step list arrays populated by _initialize_panel_vortices_at. Wake ring
         vortex corner positions, strengths, and ages are already stored in the per step
-        list arrays; this method only needs to wire the per Panel scalars and last step
+        list arrays. This method only needs to wire the per Panel scalars and last step
         leg derivatives.
 
         :return: None
@@ -1028,7 +1038,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Iterate through the current time step's Airplanes' Wings.
         global_panel_position = 0
         global_wake_ring_vortex_position = 0
-        for airplane in self.current_airplanes:
+        for airplane in self._current_airplanes:
             for wing in airplane.wings:
                 # Based on results from Ramasamy and Leishman (2007), the wake's initial
                 # core radius is 3.0% of this Wing's standard mean chord. The bound ring
@@ -1088,7 +1098,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                     # _populate_next_airplanes_wake_vortices.
                     row_ages = (
                         np.arange(1, num_chordwise_wake_rows + 1, dtype=float)
-                        * self.delta_time
+                        * self._delta_time
                     )
                     self._current_wake_vortex_ages[block_start:block_end] = np.repeat(
                         row_ages, _num_spanwise_panels
@@ -1139,7 +1149,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         """
         global_panel_position = 0
 
-        for airplane in self.current_airplanes:
+        for airplane in self._current_airplanes:
             for wing in airplane.wings:
                 _panels = wing._panels
                 assert _panels is not None
@@ -1199,41 +1209,41 @@ class UnsteadyRingVortexLatticeMethodSolver:
         singularity_counts = np.zeros(3, dtype=np.int64)
         gridNormVIndCpp_GP1_E = (
             _aerodynamics_functions.expanded_velocities_from_ring_vortices(
-                stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
-                stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
+                stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                 strengths=self._current_bound_vortex_strengths,
                 r_c0s=self._current_bound_r_c0s,
                 singularity_counts=singularity_counts,
                 ages=None,
-                nu=self.current_operating_point.nu,
+                nu=self._current_operating_point.nu,
             )
         )
 
         # Add the image contribution if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.current_operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._current_operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedCpp_GP1_CgP1 = _transformations.apply_T_to_vectors(
                 surfaceReflect_T_act_GP1_CgP1,
-                self.stackCpp_GP1_CgP1,
+                self._stackCpp_GP1_CgP1,
                 is_position=True,
             )
             gridImageVIndCpp_GP1__E = (
                 _aerodynamics_functions.expanded_velocities_from_ring_vortices(
                     stackP_GP1_CgP1=stackReflectedCpp_GP1_CgP1,
-                    stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                    stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                    stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                    stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                    stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                    stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                    stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                    stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                     strengths=self._current_bound_vortex_strengths,
                     r_c0s=self._current_bound_r_c0s,
                     singularity_counts=singularity_counts,
                     ages=None,
-                    nu=self.current_operating_point.nu,
+                    nu=self._current_operating_point.nu,
                 )
             )
             gridNormVIndCpp_GP1_E += _transformations.apply_T_to_vectors(
@@ -1259,7 +1269,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         self._currentGridWingWingInfluences__E = np.einsum(
             "...k,...k->...",
             gridNormVIndCpp_GP1_E,
-            np.expand_dims(self.stackUnitNormals_GP1, axis=1),
+            np.expand_dims(self._stackUnitNormals_GP1, axis=1),
         )
 
     def _currentOmegasRad_GP1__E(self) -> np.ndarray:
@@ -1352,7 +1362,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # batch dot product.
         currentStackFreestreamOnlyWingInfluences__E = np.einsum(
             "ij,j->i",
-            self.stackUnitNormals_GP1,
+            self._stackUnitNormals_GP1,
             self._currentVInf_GP1__E,
         )
 
@@ -1361,9 +1371,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # to the body angular rate (omega cross r), in the first Airplane's geometry
         # axes, observed from the Earth frame.
         currentStackApparentV_GP1_E = self._apply_body_rate(
-            self.stackCpp_GP1_CgP1,
+            self._stackCpp_GP1_CgP1,
             self._calculate_current_movement_velocities(
-                self.stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+                self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
             ),
         )
 
@@ -1372,7 +1382,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # product.
         currentStackApparentInfluences__E = np.einsum(
             "ij,ij->i",
-            self.stackUnitNormals_GP1,
+            self._stackUnitNormals_GP1,
             currentStackApparentV_GP1_E,
         )
 
@@ -1405,7 +1415,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
             singularity_counts = np.zeros(3, dtype=np.int64)
             currentStackWakeV_GP1_E = (
                 _aerodynamics_functions.collapsed_velocities_from_ring_vortices(
-                    stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
+                    stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
                     stackBrrvp_GP1_CgP1=self._currentStackBrwrvp_GP1_CgP1,
                     stackFrrvp_GP1_CgP1=self._currentStackFrwrvp_GP1_CgP1,
                     stackFlrvp_GP1_CgP1=self._currentStackFlwrvp_GP1_CgP1,
@@ -1414,18 +1424,18 @@ class UnsteadyRingVortexLatticeMethodSolver:
                     r_c0s=self._current_wake_r_c0s,
                     singularity_counts=singularity_counts,
                     ages=self._current_wake_vortex_ages,
-                    nu=self.current_operating_point.nu,
+                    nu=self._current_operating_point.nu,
                 )
             )
 
             # Add the image contribution if an image surface is defined.
             surfaceReflect_T_act_GP1_CgP1 = (
-                self.current_operating_point.surfaceReflect_T_act_GP1_CgP1
+                self._current_operating_point.surfaceReflect_T_act_GP1_CgP1
             )
             if surfaceReflect_T_act_GP1_CgP1 is not None:
                 stackReflectedCpp_GP1_CgP1 = _transformations.apply_T_to_vectors(
                     surfaceReflect_T_act_GP1_CgP1,
-                    self.stackCpp_GP1_CgP1,
+                    self._stackCpp_GP1_CgP1,
                     is_position=True,
                 )
                 currentStackImageWakeV_GP1_E = (
@@ -1439,7 +1449,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         r_c0s=self._current_wake_r_c0s,
                         singularity_counts=singularity_counts,
                         ages=self._current_wake_vortex_ages,
-                        nu=self.current_operating_point.nu,
+                        nu=self._current_operating_point.nu,
                     )
                 )
                 currentStackWakeV_GP1_E += _transformations.apply_T_to_vectors(
@@ -1461,7 +1471,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
             # frame) by taking a batch dot product with each Panel's normal vector (in
             # the first Airplane's geometry axes).
             self._currentStackWakeWingInfluences__E = np.einsum(
-                "ij,ij->i", currentStackWakeV_GP1_E, self.stackUnitNormals_GP1
+                "ij,ij->i", currentStackWakeV_GP1_E, self._stackUnitNormals_GP1
             )
 
         else:
@@ -1469,7 +1479,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
             # coefficients to 0.0 (observed from the Earth frame) because no wake ring
             # vortices have been shed.
             self._currentStackWakeWingInfluences__E = np.zeros(
-                self.num_panels, dtype=float
+                self._num_panels, dtype=float
             )
 
     def _calculate_vortex_strengths(self) -> None:
@@ -1587,15 +1597,15 @@ class UnsteadyRingVortexLatticeMethodSolver:
         stackBoundRingVInd_GP1_E = (
             _aerodynamics_functions.collapsed_velocities_from_ring_vortices(
                 stackP_GP1_CgP1=stackP_GP1_CgP1,
-                stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                 strengths=self._current_bound_vortex_strengths,
                 r_c0s=self._current_bound_r_c0s,
                 singularity_counts=bound_singularity_counts,
                 ages=None,
-                nu=self.current_operating_point.nu,
+                nu=self._current_operating_point.nu,
             )
         )
         stackWakeRingVInd_GP1_E = (
@@ -1609,13 +1619,13 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 r_c0s=self._current_wake_r_c0s,
                 singularity_counts=wake_singularity_counts,
                 ages=self._current_wake_vortex_ages,
-                nu=self.current_operating_point.nu,
+                nu=self._current_operating_point.nu,
             )
         )
 
         # Add the image contributions if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.current_operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._current_operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedP_GP1_CgP1 = _transformations.apply_T_to_vectors(
@@ -1626,15 +1636,15 @@ class UnsteadyRingVortexLatticeMethodSolver:
             stackImageBoundRingVInd_GP1_E = (
                 _aerodynamics_functions.collapsed_velocities_from_ring_vortices(
                     stackP_GP1_CgP1=stackReflectedP_GP1_CgP1,
-                    stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                    stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                    stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                    stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                    stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                    stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                    stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                    stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                     strengths=self._current_bound_vortex_strengths,
                     r_c0s=self._current_bound_r_c0s,
                     singularity_counts=bound_singularity_counts,
                     ages=None,
-                    nu=self.current_operating_point.nu,
+                    nu=self._current_operating_point.nu,
                 )
             )
             stackBoundRingVInd_GP1_E += _transformations.apply_T_to_vectors(
@@ -1653,7 +1663,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                     r_c0s=self._current_wake_r_c0s,
                     singularity_counts=wake_singularity_counts,
                     ages=self._current_wake_vortex_ages,
-                    nu=self.current_operating_point.nu,
+                    nu=self._current_operating_point.nu,
                 )
             )
             stackWakeRingVInd_GP1_E += _transformations.apply_T_to_vectors(
@@ -1710,17 +1720,17 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         # Initialize three 1D ndarrays to hold the effective strength of the Panels'
         # ring vortices' line vortices.
-        effective_right_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
-        effective_front_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
-        effective_left_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
-        effective_back_line_vortex_strengths = np.zeros(self.num_panels, dtype=float)
+        effective_right_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
+        effective_front_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
+        effective_left_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
+        effective_back_line_vortex_strengths = np.zeros(self._num_panels, dtype=float)
 
         # Iterate through the Airplanes' Wings. Within a Wing, Panels are laid out in
         # row major (chordwise outer, spanwise inner) order, so neighboring Panel
         # strengths can be found at fixed offsets from the current global Panel
         # position: +1 right, -1 left, +num_spanwise_panels back, -num_spanwise_panels
         # front.
-        for airplane in self.current_airplanes:
+        for airplane in self._current_airplanes:
             for wing in airplane.wings:
                 _panels = wing._panels
                 assert _panels is not None
@@ -1827,47 +1837,47 @@ class UnsteadyRingVortexLatticeMethodSolver:
         bound_singularity_counts = np.zeros(3, dtype=np.int64)
         wake_singularity_counts = np.zeros(3, dtype=np.int64)
         stackVelocityRightLineVortexCenters_GP1__E = self._apply_body_rate(
-            self.stackCblvpr_GP1_CgP1,
+            self._stackCblvpr_GP1_CgP1,
             self._calculate_solution_velocity(
-                stackP_GP1_CgP1=self.stackCblvpr_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCblvpr_GP1_CgP1,
                 bound_singularity_counts=bound_singularity_counts,
                 wake_singularity_counts=wake_singularity_counts,
             )
             + self._calculate_current_movement_velocities(
-                self.stackCblvpr_GP1_CgP1, self._lastStackCblvpr_GP1_CgP1
+                self._stackCblvpr_GP1_CgP1, self._lastStackCblvpr_GP1_CgP1
             ),
         )
         stackVelocityFrontLineVortexCenters_GP1__E = self._apply_body_rate(
-            self.stackCblvpf_GP1_CgP1,
+            self._stackCblvpf_GP1_CgP1,
             self._calculate_solution_velocity(
-                stackP_GP1_CgP1=self.stackCblvpf_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCblvpf_GP1_CgP1,
                 bound_singularity_counts=bound_singularity_counts,
                 wake_singularity_counts=wake_singularity_counts,
             )
             + self._calculate_current_movement_velocities(
-                self.stackCblvpf_GP1_CgP1, self._lastStackCblvpf_GP1_CgP1
+                self._stackCblvpf_GP1_CgP1, self._lastStackCblvpf_GP1_CgP1
             ),
         )
         stackVelocityLeftLineVortexCenters_GP1__E = self._apply_body_rate(
-            self.stackCblvpl_GP1_CgP1,
+            self._stackCblvpl_GP1_CgP1,
             self._calculate_solution_velocity(
-                stackP_GP1_CgP1=self.stackCblvpl_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCblvpl_GP1_CgP1,
                 bound_singularity_counts=bound_singularity_counts,
                 wake_singularity_counts=wake_singularity_counts,
             )
             + self._calculate_current_movement_velocities(
-                self.stackCblvpl_GP1_CgP1, self._lastStackCblvpl_GP1_CgP1
+                self._stackCblvpl_GP1_CgP1, self._lastStackCblvpl_GP1_CgP1
             ),
         )
         stackVelocityBackLineVortexCenters_GP1__E = self._apply_body_rate(
-            self.stackCblvpb_GP1_CgP1,
+            self._stackCblvpb_GP1_CgP1,
             self._calculate_solution_velocity(
-                stackP_GP1_CgP1=self.stackCblvpb_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCblvpb_GP1_CgP1,
                 bound_singularity_counts=bound_singularity_counts,
                 wake_singularity_counts=wake_singularity_counts,
             )
             + self._calculate_current_movement_velocities(
-                self.stackCblvpb_GP1_CgP1, self._lastStackCblvpb_GP1_CgP1
+                self._stackCblvpb_GP1_CgP1, self._lastStackCblvpb_GP1_CgP1
             ),
         )
 
@@ -1889,32 +1899,32 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # vortex's right line vortex, front line vortex, left line vortex, and back line
         # vortex using the effective vortex strengths.
         rightLegForces_GP1 = (
-            self.current_operating_point.rho
+            self._current_operating_point.rho
             * np.expand_dims(effective_right_line_vortex_strengths, axis=1)
             * _functions.numba_1d_explicit_cross(
-                stackVelocityRightLineVortexCenters_GP1__E, self.stackRbrv_GP1
+                stackVelocityRightLineVortexCenters_GP1__E, self._stackRbrv_GP1
             )
         )
         frontLegForces_GP1 = (
-            self.current_operating_point.rho
+            self._current_operating_point.rho
             * np.expand_dims(effective_front_line_vortex_strengths, axis=1)
             * _functions.numba_1d_explicit_cross(
-                stackVelocityFrontLineVortexCenters_GP1__E, self.stackFbrv_GP1
+                stackVelocityFrontLineVortexCenters_GP1__E, self._stackFbrv_GP1
             )
         )
         leftLegForces_GP1 = (
-            self.current_operating_point.rho
+            self._current_operating_point.rho
             * np.expand_dims(effective_left_line_vortex_strengths, axis=1)
             * _functions.numba_1d_explicit_cross(
-                stackVelocityLeftLineVortexCenters_GP1__E, self.stackLbrv_GP1
+                stackVelocityLeftLineVortexCenters_GP1__E, self._stackLbrv_GP1
             )
         )
         backLegForces_GP1 = (
-            self.current_operating_point.rho
+            self._current_operating_point.rho
             * np.expand_dims(effective_back_line_vortex_strengths, axis=1)
             * np.cross(
                 stackVelocityBackLineVortexCenters_GP1__E,
-                self.stackBbrv_GP1,
+                self._stackBbrv_GP1,
                 axis=-1,
             )
         )
@@ -1934,7 +1944,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Calculate the unsteady component of the force on each Panel (in geometry
         # axes), which is derived from the unsteady Bernoulli equation.
         unsteady_forces_GP1 = -(
-            self.current_operating_point.rho
+            self._current_operating_point.rho
             * np.expand_dims(
                 (
                     self._current_bound_vortex_strengths
@@ -1942,9 +1952,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 ),
                 axis=1,
             )
-            * np.expand_dims(self.panel_areas, axis=1)
-            * self.stackUnitNormals_GP1
-            / self.delta_time
+            * np.expand_dims(self._panel_areas, axis=1)
+            * self._stackUnitNormals_GP1
+            / self._delta_time
         )
 
         forces_GP1 = (
@@ -1959,16 +1969,16 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Airplane's CG) on the Panels' ring vortex's right line vortex, front line
         # vortex, left line vortex, and back line vortex.
         rightLegMoments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
-            self.stackCblvpr_GP1_CgP1, rightLegForces_GP1
+            self._stackCblvpr_GP1_CgP1, rightLegForces_GP1
         )
         frontLegMoments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
-            self.stackCblvpf_GP1_CgP1, frontLegForces_GP1
+            self._stackCblvpf_GP1_CgP1, frontLegForces_GP1
         )
         leftLegMoments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
-            self.stackCblvpl_GP1_CgP1, leftLegForces_GP1
+            self._stackCblvpl_GP1_CgP1, leftLegForces_GP1
         )
         backLegMoments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
-            self.stackCblvpb_GP1_CgP1, backLegForces_GP1
+            self._stackCblvpb_GP1_CgP1, backLegForces_GP1
         )
 
         # The unsteady moment is calculated at the collocation point because the
@@ -1978,7 +1988,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Find the moments (in the first Airplane's geometry axes, relative to the first
         # Airplane's CG) due to the unsteady component of the force on each Panel.
         unsteady_moments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
-            self.stackCpp_GP1_CgP1, unsteady_forces_GP1
+            self._stackCpp_GP1_CgP1, unsteady_forces_GP1
         )
 
         moments_GP1_CgP1 = (
@@ -2028,7 +2038,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         the existing wake over the interval ending at the next time step. It reads only
         the current time step's bound geometry, bound strengths, and wake, so it is
         independent of the next time step's body state. The base solver calls it inline
-        once per step; a strongly coupled free-flight sub-iteration instead precomputes
+        once per step. A strongly coupled free-flight sub-iteration instead precomputes
         it once per step and reuses it across trials, adding the next step's freestream
         and body rate (the iterate-dependent frame part) per trial in
         _populate_next_airplanes_wake_vortex_points.
@@ -2053,7 +2063,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Iterate through the current time step's Airplanes and Wings, matching the
         # [airplane_id][wing_id] indexing used by
         # _populate_next_airplanes_wake_vortex_points.
-        for this_airplane in self.current_airplanes:
+        for this_airplane in self._current_airplanes:
             airplaneStackVIndGridWrvp_GP1__E: list[np.ndarray] = []
 
             for this_wing in this_airplane.wings:
@@ -2094,7 +2104,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         :return: None
         """
-        rho = self.current_operating_point.rho
+        rho = self._current_operating_point.rho
 
         # Calculate the average bound vorticity densities.
         chordwise_vorticity_densities = self._calculate_chordwise_vorticity_densities()
@@ -2103,7 +2113,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Calculate the apparent velocity due to prescribed motion at each Panel's
         # collocation point.
         stackMovementVelocityCpp_GP1__E = self._calculate_current_movement_velocities(
-            self.stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+            self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
         )
 
         # Calculate the velocity at the Panel collocation points, which feeds the
@@ -2119,7 +2129,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         wake_singularity_counts = np.zeros(3, dtype=np.int64)
         stackVelocityCpp_GP1__E = (
             self._calculate_solution_velocity(
-                stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
                 bound_singularity_counts=bound_singularity_counts,
                 wake_singularity_counts=wake_singularity_counts,
             )
@@ -2139,7 +2149,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Calculate the time derivatives of the vortex strengths.
         d_gamma_dt = (
             self._current_bound_vortex_strengths - self._last_bound_vortex_strengths
-        ) / self.delta_time
+        ) / self._delta_time
 
         # Compute the chordwise and spanwise pressure terms.
         chord_term = chordwiseVelocityComponents__E * chordwise_vorticity_densities
@@ -2187,7 +2197,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         )
 
         # Lift calculation (Lambert Eq. 2.14): delta_L = delta_p * S * cos(alpha)
-        stackLiftMagnitudes = delta_p * self.panel_areas * stackCosLocalAlphas
+        stackLiftMagnitudes = delta_p * self._panel_areas * stackCosLocalAlphas
 
         # Induced drag calculation (Lambert Eq. 2.15). First term: rho * (U_bc + U_w)
         # dot (P_U_hat * n_hat) * delta_Gamma * b where delta_Gamma = Gamma_{i, j} -
@@ -2253,7 +2263,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # compared to the clockwise ordering used by Katz and Plotkin and by Lambert.
         # See the comment above the delta_p calculation and issue #27:
         # https://github.com/camUrban/PteraSoftware/issues/27
-        induced_drag_term2 = rho * -d_gamma_dt * self.panel_areas * stackSinLocalAlphas
+        induced_drag_term2 = rho * -d_gamma_dt * self._panel_areas * stackSinLocalAlphas
 
         stackDragMagnitudes = induced_drag_term1 + induced_drag_term2
 
@@ -2274,7 +2284,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # quarter chord line. This placement matches the lumped-vortex position of the
         # Panel's lift, and the induced drag acts on the front leg's net circulation.
         moments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
-            self.stackCblvpf_GP1_CgP1, forces_GP1
+            self._stackCblvpf_GP1_CgP1, forces_GP1
         )
 
         self._process_panel_loads_hook(forces_GP1, moments_GP1_CgP1)
@@ -2298,10 +2308,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         :return: A (num_panels,) ndarray of floats representing the average chordwise
             vorticity density for each Panel. The units are in meters per second.
         """
-        chordwise_densities = np.zeros(self.num_panels, dtype=float)
+        chordwise_densities = np.zeros(self._num_panels, dtype=float)
         global_panel_position = 0
 
-        for airplane in self.current_airplanes:
+        for airplane in self._current_airplanes:
             for wing in airplane.wings:
                 _panels = wing._panels
                 assert _panels is not None
@@ -2371,10 +2381,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         :return: A (num_panels,) ndarray of floats representing the average spanwise
             vorticity density for each Panel. The units are in meters per second.
         """
-        spanwise_densities = np.zeros(self.num_panels, dtype=float)
+        spanwise_densities = np.zeros(self._num_panels, dtype=float)
         global_panel_position = 0
 
-        for airplane in self.current_airplanes:
+        for airplane in self._current_airplanes:
             for wing in airplane.wings:
                 _panels = wing._panels
                 assert _panels is not None
@@ -2468,58 +2478,58 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Gather the endpoints, strengths, and initial core radii of the trailing edge
         # bound ring vortices' back legs, which run from their back left to their back
         # right vertices.
-        te_mask = self.panel_is_trailing_edge
-        stackTeBlbrvp_GP1_CgP1 = self.stackBlbrvp_GP1_CgP1[te_mask]
-        stackTeBrbrvp_GP1_CgP1 = self.stackBrbrvp_GP1_CgP1[te_mask]
+        te_mask = self._panel_is_trailing_edge
+        stackTeBlbrvp_GP1_CgP1 = self._stackBlbrvp_GP1_CgP1[te_mask]
+        stackTeBrbrvp_GP1_CgP1 = self._stackBrbrvp_GP1_CgP1[te_mask]
         te_strengths = self._current_bound_vortex_strengths[te_mask]
         te_r_c0s = self._current_bound_r_c0s[te_mask, 3]
 
         stackChordwiseVInd_GP1__E = _aerodynamics_functions.collapsed_velocities_from_ring_vortices_chordwise_segments(
-            stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
-            stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-            stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-            stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-            stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+            stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
+            stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+            stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+            stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+            stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
             strengths=self._current_bound_vortex_strengths,
             r_c0s=self._current_bound_r_c0s,
             singularity_counts=singularity_counts,
             ages=None,
-            nu=self.current_operating_point.nu,
+            nu=self._current_operating_point.nu,
         )
         stackChordwiseVInd_GP1__E += (
             _aerodynamics_functions.collapsed_velocities_from_line_vortices(
-                stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
                 stackSlvp_GP1_CgP1=stackTeBlbrvp_GP1_CgP1,
                 stackElvp_GP1_CgP1=stackTeBrbrvp_GP1_CgP1,
                 strengths=te_strengths,
                 r_c0s=te_r_c0s,
                 singularity_counts=singularity_counts,
                 ages=None,
-                nu=self.current_operating_point.nu,
+                nu=self._current_operating_point.nu,
             )
         )
 
         # Add the image contribution if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.current_operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._current_operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedCpp_GP1_CgP1 = _transformations.apply_T_to_vectors(
                 surfaceReflect_T_act_GP1_CgP1,
-                self.stackCpp_GP1_CgP1,
+                self._stackCpp_GP1_CgP1,
                 is_position=True,
             )
             stackImageChordwiseVInd_GP1__E = _aerodynamics_functions.collapsed_velocities_from_ring_vortices_chordwise_segments(
                 stackP_GP1_CgP1=stackReflectedCpp_GP1_CgP1,
-                stackBrrvp_GP1_CgP1=self.stackBrbrvp_GP1_CgP1,
-                stackFrrvp_GP1_CgP1=self.stackFrbrvp_GP1_CgP1,
-                stackFlrvp_GP1_CgP1=self.stackFlbrvp_GP1_CgP1,
-                stackBlrvp_GP1_CgP1=self.stackBlbrvp_GP1_CgP1,
+                stackBrrvp_GP1_CgP1=self._stackBrbrvp_GP1_CgP1,
+                stackFrrvp_GP1_CgP1=self._stackFrbrvp_GP1_CgP1,
+                stackFlrvp_GP1_CgP1=self._stackFlbrvp_GP1_CgP1,
+                stackBlrvp_GP1_CgP1=self._stackBlbrvp_GP1_CgP1,
                 strengths=self._current_bound_vortex_strengths,
                 r_c0s=self._current_bound_r_c0s,
                 singularity_counts=singularity_counts,
                 ages=None,
-                nu=self.current_operating_point.nu,
+                nu=self._current_operating_point.nu,
             )
             stackImageChordwiseVInd_GP1__E += (
                 _aerodynamics_functions.collapsed_velocities_from_line_vortices(
@@ -2530,7 +2540,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                     r_c0s=te_r_c0s,
                     singularity_counts=singularity_counts,
                     ages=None,
-                    nu=self.current_operating_point.nu,
+                    nu=self._current_operating_point.nu,
                 )
             )
             stackChordwiseVInd_GP1__E += _transformations.apply_T_to_vectors(
@@ -2562,11 +2572,11 @@ class UnsteadyRingVortexLatticeMethodSolver:
             collocation point. The units are meters per second.
         """
         if self._current_step < 1:
-            return np.zeros((self.num_panels, 3), dtype=float)
+            return np.zeros((self._num_panels, 3), dtype=float)
 
         stackWakeVInd_GP1__E = (
             _aerodynamics_functions.collapsed_velocities_from_ring_vortices(
-                stackP_GP1_CgP1=self.stackCpp_GP1_CgP1,
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
                 stackBrrvp_GP1_CgP1=self._currentStackBrwrvp_GP1_CgP1,
                 stackFrrvp_GP1_CgP1=self._currentStackFrwrvp_GP1_CgP1,
                 stackFlrvp_GP1_CgP1=self._currentStackFlwrvp_GP1_CgP1,
@@ -2575,18 +2585,18 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 r_c0s=self._current_wake_r_c0s,
                 singularity_counts=singularity_counts,
                 ages=self._current_wake_vortex_ages,
-                nu=self.current_operating_point.nu,
+                nu=self._current_operating_point.nu,
             )
         )
 
         # Add the image contribution if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.current_operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._current_operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedCpp_GP1_CgP1 = _transformations.apply_T_to_vectors(
                 surfaceReflect_T_act_GP1_CgP1,
-                self.stackCpp_GP1_CgP1,
+                self._stackCpp_GP1_CgP1,
                 is_position=True,
             )
             stackImageWakeVInd_GP1__E = (
@@ -2600,7 +2610,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                     r_c0s=self._current_wake_r_c0s,
                     singularity_counts=singularity_counts,
                     ages=self._current_wake_vortex_ages,
-                    nu=self.current_operating_point.nu,
+                    nu=self._current_operating_point.nu,
                 )
             )
             stackWakeVInd_GP1__E += _transformations.apply_T_to_vectors(
@@ -2646,14 +2656,14 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Compute sin(alpha) = n_hat dot U_hat for each Panel.
         stackSinLocalAlphas = np.einsum(
             "ij,ij->i",
-            self.stackUnitNormals_GP1,
+            self._stackUnitNormals_GP1,
             stackFlowUnitVectors_GP1,
         )
 
         # Compute lift direction: P_U_hat * n_hat = n_hat - (n_hat dot U_hat) * U_hat.
         # This is the Panel normal with its flow parallel component removed.
         stackLiftDirections_GP1 = (
-            self.stackUnitNormals_GP1
+            self._stackUnitNormals_GP1
             - stackSinLocalAlphas[:, np.newaxis] * stackFlowUnitVectors_GP1
         )
 
@@ -2667,10 +2677,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         :return: A (num_panels,) ndarray of floats for the vorticity differences. The
             units are in meters squared per second.
         """
-        differences = np.zeros(self.num_panels, dtype=float)
+        differences = np.zeros(self._num_panels, dtype=float)
         global_panel_position = 0
 
-        for airplane in self.current_airplanes:
+        for airplane in self._current_airplanes:
             for wing in airplane.wings:
                 _panels = wing._panels
                 assert _panels is not None
@@ -2733,8 +2743,8 @@ class UnsteadyRingVortexLatticeMethodSolver:
             [airplane_id][wing_id], of (N, 3) ndarrays of floats holding the induced
             velocity (in the first Airplane's geometry axes, observed from the Earth
             frame) at each Wing's aged wake ring vortex point grid, in meters per
-            second. This is the iterate-independent part of the wake transport velocity;
-            a strongly coupled free-flight sub-iteration precomputes it once per step
+            second. This is the iterate-independent part of the wake transport velocity.
+            A strongly coupled free-flight sub-iteration precomputes it once per step
             (via _calculate_wake_grid_induced_velocities) and passes it in to reuse it
             across trials. When None, it is computed here. It is unused on the first
             time step, whose wake is a single freshly shed row rather than an aged grid,
@@ -2743,7 +2753,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         :return: None
         """
         # Check that this isn't the last time step.
-        if self._current_step < self.num_steps - 1:
+        if self._current_step < self._num_steps - 1:
             bound_singularity_counts = np.zeros(3, dtype=np.int64)
             wake_singularity_counts = np.zeros(3, dtype=np.int64)
 
@@ -2790,7 +2800,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 for wing_id, next_wing in enumerate(next_airplane.wings):
 
                     # Get the Wings at this position from the current Airplane.
-                    this_airplane = self.current_airplanes[airplane_id]
+                    this_airplane = self._current_airplanes[airplane_id]
                     this_wing = this_airplane.wings[wing_id]
 
                     # Check if this is the first time step.
@@ -2842,10 +2852,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                     next_stackBr[te_global_idx]
                                 )
 
-                        # Set the next time step's Wing's grid of wake ring vortex
-                        # points to a copy of the row of new wake ring vortex points.
+                        # Start the next time step's Wing's grid of wake ring vortex
+                        # points as a copy of the row of new wake ring vortex points.
                         # This is correct because it is currently the first time step.
-                        next_wing.gridWrvp_GP1_CgP1 = np.copy(newRowWrvp_GP1_CgP1)
+                        nextGridWrvp_GP1_CgP1 = np.copy(newRowWrvp_GP1_CgP1)
 
                         # If the wake is prescribed, the velocity at every point is the
                         # freestream velocity (in the first Airplane's geometry axes,
@@ -2854,9 +2864,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         if self._prescribed_wake:
                             vRowWrvp_GP1__E = convectionVInf_GP1__E
                         else:
-                            stackRowWrvp_GP1_CgP1 = next_wing.gridWrvp_GP1_CgP1.reshape(
-                                -1, 3
-                            )
+                            stackRowWrvp_GP1_CgP1 = nextGridWrvp_GP1_CgP1.reshape(-1, 3)
                             # Take the induced velocity at the current step and add the
                             # next step's freestream (the interval's end frame), rather
                             # than the current step's freestream that
@@ -2870,7 +2878,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                 + convectionVInf_GP1__E
                             )
                             vRowWrvp_GP1__E = stackVRowWrvp_GP1__E.reshape(
-                                next_wing.gridWrvp_GP1_CgP1.shape
+                                nextGridWrvp_GP1_CgP1.shape
                             )
 
                         # The wake points are stored in the first Airplane's geometry
@@ -2883,22 +2891,21 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         # the Earth frame. When the solver does not model body rotation,
                         # this is a no-op.
                         vRowWrvp_GP1__E = self._apply_body_rate(
-                            next_wing.gridWrvp_GP1_CgP1,
+                            nextGridWrvp_GP1_CgP1,
                             vRowWrvp_GP1__E,
                             convectionOmegasRad_GP1__E,
                         )
 
                         # Build the second new row by advecting the first row.
                         secondNewRowWrvp_GP1_CgP1 = (
-                            next_wing.gridWrvp_GP1_CgP1
-                            + vRowWrvp_GP1__E * self.delta_time
+                            nextGridWrvp_GP1_CgP1 + vRowWrvp_GP1__E * self._delta_time
                         )
 
-                        # Update the next time step's Wing's grid of wake ring vortex
+                        # Finish the next time step's Wing's grid of wake ring vortex
                         # points by vertically stacking the new second row below it.
-                        next_wing.gridWrvp_GP1_CgP1 = np.vstack(
+                        nextGridWrvp_GP1_CgP1 = np.vstack(
                             (
-                                next_wing.gridWrvp_GP1_CgP1,
+                                nextGridWrvp_GP1_CgP1,
                                 secondNewRowWrvp_GP1_CgP1,
                             )
                         )
@@ -2908,10 +2915,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         _thisGridWrvp_GP1_CgP1 = this_wing.gridWrvp_GP1_CgP1
                         assert _thisGridWrvp_GP1_CgP1 is not None
 
-                        # Set the next time step's Wing's grid of wake ring vortex
-                        # points to a copy of this time step's Wing's grid of wake ring
+                        # Start the next time step's Wing's grid of wake ring vortex
+                        # points as a copy of this time step's Wing's grid of wake ring
                         # vortex points.
-                        next_wing.gridWrvp_GP1_CgP1 = np.copy(_thisGridWrvp_GP1_CgP1)
+                        nextGridWrvp_GP1_CgP1 = np.copy(_thisGridWrvp_GP1_CgP1)
 
                         # If the wake is prescribed, the velocity at every point is the
                         # freestream velocity (in the first Airplane's geometry axes,
@@ -2930,7 +2937,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                 + convectionVInf_GP1__E
                             )
                             vGridWrvp_GP1__E = stackVGridWrvp_GP1__E.reshape(
-                                next_wing.gridWrvp_GP1_CgP1.shape
+                                nextGridWrvp_GP1_CgP1.shape
                             )
 
                         # The wake points are stored in the first Airplane's geometry
@@ -2943,15 +2950,14 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         # the Earth frame. When the solver does not model body rotation,
                         # this is a no-op.
                         vGridWrvp_GP1__E = self._apply_body_rate(
-                            next_wing.gridWrvp_GP1_CgP1,
+                            nextGridWrvp_GP1_CgP1,
                             vGridWrvp_GP1__E,
                             convectionOmegasRad_GP1__E,
                         )
 
                         # Advect the entire aged grid in one vector add.
-                        next_wing.gridWrvp_GP1_CgP1 = (
-                            next_wing.gridWrvp_GP1_CgP1
-                            + vGridWrvp_GP1__E * self.delta_time
+                        nextGridWrvp_GP1_CgP1 = (
+                            nextGridWrvp_GP1_CgP1 + vGridWrvp_GP1__E * self._delta_time
                         )
 
                         # Find the chordwise position of the Wing's trailing edge.
@@ -2997,10 +3003,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
                         # Stack the new row of wake ring vortex points above the Wing's
                         # grid of wake ring vortex points.
-                        next_wing.gridWrvp_GP1_CgP1 = np.vstack(
+                        nextGridWrvp_GP1_CgP1 = np.vstack(
                             (
                                 newRowWrvp_GP1_CgP1,
-                                next_wing.gridWrvp_GP1_CgP1,
+                                nextGridWrvp_GP1_CgP1,
                             )
                         )
 
@@ -3010,12 +3016,15 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         # vortices form cells.
                         if (
                             self._max_wake_rows is not None
-                            and next_wing.gridWrvp_GP1_CgP1.shape[0]
-                            > self._max_wake_rows + 1
+                            and nextGridWrvp_GP1_CgP1.shape[0] > self._max_wake_rows + 1
                         ):
-                            next_wing.gridWrvp_GP1_CgP1 = next_wing.gridWrvp_GP1_CgP1[
+                            nextGridWrvp_GP1_CgP1 = nextGridWrvp_GP1_CgP1[
                                 : self._max_wake_rows + 1
                             ]
+
+                    # Record the next time step's Wing's grid of wake ring vortex
+                    # points. The Wing copies the grid it is given.
+                    next_wing._record_wake_points(nextGridWrvp_GP1_CgP1)
 
             unexpected_bound_singularity_counts = np.copy(bound_singularity_counts)
             unexpected_wake_singularity_counts = np.copy(wake_singularity_counts)
@@ -3050,7 +3059,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         :return: None
         """
-        if self._current_step >= self.num_steps - 1:
+        if self._current_step >= self._num_steps - 1:
             return
 
         this_step = self._current_step
@@ -3067,10 +3076,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # Output buffers for the next step.
         next_strengths = self._list_wake_vortex_strengths[next_step]
         next_r_c0s = self._list_wake_r_c0s[next_step]
-        next_stackFr = self.listStackFrwrvp_GP1_CgP1[next_step]
-        next_stackFl = self.listStackFlwrvp_GP1_CgP1[next_step]
-        next_stackBl = self.listStackBlwrvp_GP1_CgP1[next_step]
-        next_stackBr = self.listStackBrwrvp_GP1_CgP1[next_step]
+        next_stackFr = self._listStackFrwrvp_GP1_CgP1[next_step]
+        next_stackFl = self._listStackFlwrvp_GP1_CgP1[next_step]
+        next_stackBl = self._listStackBlwrvp_GP1_CgP1[next_step]
+        next_stackBr = self._listStackBrwrvp_GP1_CgP1[next_step]
 
         # This step's wake snapshots, used as the source of inherited rows. When
         # this_num_chordwise_rows is 0 (i.e. step 0 -> 1), they are zero length and
@@ -3084,7 +3093,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 # The new front row is shed by this step's Wing, so it takes 3.0% of
                 # this Wing's standard mean chord as its initial core radius, matching
                 # the trailing edge back legs in _collapse_geometry.
-                this_wing = self.current_airplanes[airplane_id].wings[wing_id]
+                this_wing = self._current_airplanes[airplane_id].wings[wing_id]
                 _standard_mean_chord = this_wing.standard_mean_chord
                 assert _standard_mean_chord is not None
                 this_wing_r_c0 = 0.03 * _standard_mean_chord
@@ -3199,121 +3208,83 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         return cast(
             np.ndarray,
-            -(stackP_GP1_CgP1 - lastStackP_GP1_CgP1) / self.delta_time,
+            -(stackP_GP1_CgP1 - lastStackP_GP1_CgP1) / self._delta_time,
         )
 
     def _finalize_loads(self) -> None:
         """For cases with static geometry, finds the final loads and load coefficients
         for each of the SteadyProblem's Airplanes. For cases with variable geometry,
-        finds the final cycle-averaged and cycle-root-mean-squared loads and load
-        coefficients for each of the SteadyProblem's Airplanes.
+        finds the final cycle-averaged loads and load coefficients for each of the
+        SteadyProblem's Airplanes.
 
         :return: None
         """
         # Get this solver's time step characteristics. Note that the first time step
         # (time step 0), occurs at 0 seconds.
-        num_steps_to_average = self.num_steps - self._first_averaging_step
+        num_steps_to_average = self._num_steps - self._first_averaging_step
 
         # Determine if this SteadyProblem's geometry is static or variable.
-        static = self.unsteady_problem.movement._static
+        static = self._unsteady_problem.movement._static
 
-        # Each row names one load quantity: the Airplane attribute that holds its value
-        # at each time step, followed by the UnsteadyProblem lists that receive its
-        # final, final mean, and final RMS values.
+        # Each entry names the Airplane attribute that holds one load quantity's value
+        # at each time step.
         load_names = (
-            ("forces_W", "finalForces_W", "finalMeanForces_W", "finalRmsForces_W"),
-            (
-                "forceCoefficients_W",
-                "finalForceCoefficients_W",
-                "finalMeanForceCoefficients_W",
-                "finalRmsForceCoefficients_W",
-            ),
-            (
-                "moments_W_CgP1",
-                "finalMoments_W_CgP1",
-                "finalMeanMoments_W_CgP1",
-                "finalRmsMoments_W_CgP1",
-            ),
-            (
-                "momentCoefficients_W_CgP1",
-                "finalMomentCoefficients_W_CgP1",
-                "finalMeanMomentCoefficients_W_CgP1",
-                "finalRmsMomentCoefficients_W_CgP1",
-            ),
-            ("forces_G", "finalForces_G", "finalMeanForces_G", "finalRmsForces_G"),
-            (
-                "forceCoefficients_G",
-                "finalForceCoefficients_G",
-                "finalMeanForceCoefficients_G",
-                "finalRmsForceCoefficients_G",
-            ),
-            (
-                "moments_G_Cg",
-                "finalMoments_G_Cg",
-                "finalMeanMoments_G_Cg",
-                "finalRmsMoments_G_Cg",
-            ),
-            (
-                "momentCoefficients_G_Cg",
-                "finalMomentCoefficients_G_Cg",
-                "finalMeanMomentCoefficients_G_Cg",
-                "finalRmsMomentCoefficients_G_Cg",
-            ),
-            (
-                "moments_W_Cg",
-                "finalMoments_W_Cg",
-                "finalMeanMoments_W_Cg",
-                "finalRmsMoments_W_Cg",
-            ),
-            (
-                "momentCoefficients_W_Cg",
-                "finalMomentCoefficients_W_Cg",
-                "finalMeanMomentCoefficients_W_Cg",
-                "finalRmsMomentCoefficients_W_Cg",
-            ),
+            "forces_W",
+            "forceCoefficients_W",
+            "forces_G",
+            "forceCoefficients_G",
+            "moments_G_Cg",
+            "momentCoefficients_G_Cg",
+            "moments_W_Cg",
+            "momentCoefficients_W_Cg",
         )
 
         # Initialize a ndarray for each load quantity to hold each Airplane's values at
         # each of the time steps that calculated the loads.
         load_histories = {
-            name: np.zeros((self.num_airplanes, 3, num_steps_to_average), dtype=float)
-            for name, _, _, _ in load_names
+            name: np.zeros((self._num_airplanes, 3, num_steps_to_average), dtype=float)
+            for name in load_names
         }
 
         # Iterate through the time steps with loads and add each Airplane's loads to
         # their respective ndarrays.
         for results_step, step in enumerate(
-            range(self._first_averaging_step, self.num_steps)
+            range(self._first_averaging_step, self._num_steps)
         ):
             this_steady_problem: _problems.SteadyProblem = self._get_steady_problem_at(
                 step
             )
             for airplane_id, airplane in enumerate(this_steady_problem.airplanes):
-                for name, _, _, _ in load_names:
+                for name in load_names:
                     load_histories[name][airplane_id, :, results_step] = getattr(
                         airplane, name
                     )
 
-        # For each Airplane, calculate and then save the final or cycle-averaged and RMS
-        # loads and load coefficients. For variable geometry cases, use the trapezoidal
-        # rule to compute the time-averaged mean and RMS over the final cycle. The
-        # number of intervals for the trapezoidal rule is one less than the number of
-        # samples.
+        # For each load quantity, calculate every Airplane's final or cycle-averaged
+        # value. For variable geometry cases, use the trapezoidal rule to compute the
+        # time-averaged mean over the final cycle. The number of intervals for the
+        # trapezoidal rule is one less than the number of samples.
         num_intervals = num_steps_to_average - 1
-        for airplane_id in range(self.num_airplanes):
-            for name, final_name, mean_name, rms_name in load_names:
-                history = load_histories[name][airplane_id]
-                if static:
-                    getattr(self.unsteady_problem, final_name).append(history[:, -1])
-                else:
-                    getattr(self.unsteady_problem, mean_name).append(
-                        np.trapezoid(history, axis=-1) / num_intervals
-                    )
-                    getattr(self.unsteady_problem, rms_name).append(
-                        np.sqrt(
-                            np.trapezoid(np.square(history), axis=-1) / num_intervals
-                        )
-                    )
+        final_loads: dict[str, np.ndarray] = {}
+        for name in load_names:
+            history = load_histories[name]
+            if static:
+                final_loads[name] = history[:, :, -1]
+            else:
+                final_loads[name] = np.trapezoid(history, axis=-1) / num_intervals
+
+        # Record the values on the UnsteadyProblem.
+        self._unsteady_problem._record_final_loads(
+            cycle_averaged=not static,
+            stackForces_W=final_loads["forces_W"],
+            stackForceCoefficients_W=final_loads["forceCoefficients_W"],
+            stackForces_G=final_loads["forces_G"],
+            stackForceCoefficients_G=final_loads["forceCoefficients_G"],
+            stackMoments_G_Cg=final_loads["moments_G_Cg"],
+            stackMomentCoefficients_G_Cg=final_loads["momentCoefficients_G_Cg"],
+            stackMoments_W_Cg=final_loads["moments_W_Cg"],
+            stackMomentCoefficients_W_Cg=final_loads["momentCoefficients_W_Cg"],
+        )
 
     def _get_steady_problem_at(self, step: int) -> _problems.SteadyProblem:
         """Gets the SteadyProblem at a given time step.
@@ -3427,11 +3398,11 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
                                 Blrvp_GP1_CgP1 = (
                                     _Blpp_GP1_CgP1
-                                    + vInf_GP1__E * self.delta_time * 0.25
+                                    + vInf_GP1__E * self._delta_time * 0.25
                                 )
                                 Brrvp_GP1_CgP1 = (
                                     _Brpp_GP1_CgP1
-                                    + vInf_GP1__E * self.delta_time * 0.25
+                                    + vInf_GP1__E * self._delta_time * 0.25
                                 )
                             else:
                                 last_steady_problem = self._get_steady_problem_at(
@@ -3456,7 +3427,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                 assert _lastBlpp_GP1_CgP1 is not None
 
                                 # Subtract (thisBlpp_GP1_CgP1 - lastBlpp_GP1_CgP1) /
-                                # self.delta_time from vInf_GP1__E to get the apparent
+                                # self._delta_time from vInf_GP1__E to get the apparent
                                 # fluid velocity due to motion (observed from the Earth
                                 # frame, in the first Airplane's geometry axes). This is
                                 # the vector pointing opposite the velocity from motion.
@@ -3465,9 +3436,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                     + (
                                         vInf_GP1__E
                                         - (_thisBlpp_GP1_CgP1 - _lastBlpp_GP1_CgP1)
-                                        / self.delta_time
+                                        / self._delta_time
                                     )
-                                    * self.delta_time
+                                    * self._delta_time
                                     * 0.25
                                 )
 
@@ -3482,9 +3453,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                     + (
                                         vInf_GP1__E
                                         - (_thisBrpp_GP1_CgP1 - _lastBrpp_GP1_CgP1)
-                                        / self.delta_time
+                                        / self._delta_time
                                     )
-                                    * self.delta_time
+                                    * self._delta_time
                                     * 0.25
                                 )
 

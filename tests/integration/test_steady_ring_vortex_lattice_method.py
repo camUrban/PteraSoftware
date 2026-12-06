@@ -46,7 +46,7 @@ class TestSteadyRingVortexLatticeMethod(unittest.TestCase):
         :return: None
         """
         this_airplane = (
-            self.steady_ring_vortex_lattice_method_validation_solver.airplanes[0]
+            self.steady_ring_vortex_lattice_method_validation_solver._airplanes[0]
         )
         assert this_airplane.forceCoefficients_W is not None
         assert this_airplane.momentCoefficients_W_CgP1 is not None

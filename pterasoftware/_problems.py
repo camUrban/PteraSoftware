@@ -319,25 +319,21 @@ class SteadyProblem:
 class UnsteadyProblem(_core.CoreUnsteadyProblem):
     """A class used to contain unsteady aerodynamics problems.
 
-    The solver populates the mutable load lists during simulation, with one entry per
-    Airplane: the final lists for static motion, the final cycle averaged lists for
-    cyclic motion, and the final cycle root mean squared lists for variable geometry
-    problems. The lists with names ending in Forces_W, ForceCoefficients_W,
-    Moments_W_CgP1, and MomentCoefficients_W_CgP1 hold the total force (in wind axes),
-    the total moment (in wind axes, relative to the first Airplane's CG), and their
-    coefficients. The lists with names ending in Forces_G, ForceCoefficients_G,
-    Moments_G_Cg, MomentCoefficients_G_Cg, Moments_W_Cg, and MomentCoefficients_W_Cg
-    hold the total force (in geometry axes), the total moment (in geometry axes,
-    relative to the CG), the total moment (in wind axes, relative to the CG), and their
-    coefficients. In these per-Airplane lists, the G and Cg IDs are used without an
-    Airplane index to implicitly mean "in the entry's own Airplane's geometry axes" and
-    "relative to the entry's own Airplane's CG". For the first Airplane's entries, the
-    Moments_W_Cg and MomentCoefficients_W_Cg lists equal the Moments_W_CgP1 and
-    MomentCoefficients_W_CgP1 lists.
+    The solver populates the load tuples at the end of a simulation, with one entry per
+    Airplane: the final tuples for static motion, and the final cycle averaged tuples
+    for cyclic motion. The tuples with names ending in Forces_W and ForceCoefficients_W
+    hold the total force (in wind axes) and its coefficients. The tuples with names
+    ending in Forces_G, ForceCoefficients_G, Moments_G_Cg, MomentCoefficients_G_Cg,
+    Moments_W_Cg, and MomentCoefficients_W_Cg hold the total force (in geometry axes),
+    the total moment (in geometry axes, relative to the CG), the total moment (in wind
+    axes, relative to the CG), and their coefficients. In these per-Airplane tuples, the
+    G and Cg IDs are used without an Airplane index to implicitly mean "in the entry's
+    own Airplane's geometry axes" and "relative to the entry's own Airplane's CG".
 
     The named load properties derive the named load components and coefficients, as
-    defined in AXES_POINTS_AND_FRAMES.md, from the wind axes lists. Each returns one
-    float per Airplane, or an empty list until its source list has been populated.
+    defined in AXES_POINTS_AND_FRAMES.md, from the wind axes tuples. Each returns a
+    tuple of one float per Airplane, or an empty tuple until its source tuple has been
+    populated.
     """
 
     __slots__ = (
@@ -370,7 +366,7 @@ class UnsteadyProblem(_core.CoreUnsteadyProblem):
         self._movement: _movements.movement.Movement = movement
 
         # Delegate shared initialization (validation, first_averaging_step computation,
-        # load list initialization) to the core class.
+        # load tuple initialization) to the core class.
         super().__init__(
             only_final_results=only_final_results,
             delta_time=self._movement.delta_time,
@@ -445,7 +441,7 @@ class CoupledUnsteadyProblem(_core.CoreUnsteadyProblem):
         self._movement = movement
 
         # Delegate shared initialization (validation, first_averaging_step computation,
-        # load list initialization) to the core class. CoupledUnsteadyProblems require
+        # load tuple initialization) to the core class. CoupledUnsteadyProblems require
         # per step results to feed the coupling hook, so only_final_results is always
         # False.
         super().__init__(
@@ -631,7 +627,7 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         initial_airplane = initial_airplane_movement._generate_airplane_at_time_step(
             step=0, delta_time=movement.delta_time
         )
-        initial_operating_point = movement.operating_point_movement.operating_points[0]
+        initial_operating_point = movement.operating_point_movement.base_operating_point
 
         super().__init__(
             movement=movement,
@@ -844,6 +840,22 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         # The parent stores the Movement as a CoreMovement in _movement. The constructor
         # guarantees it is a FreeFlightMovement, so the cast here is safe.
         return cast(free_flight_movement.FreeFlightMovement, self._movement)
+
+    # --- Populated during the solve derived: read only property, no backing slot ---
+    @property
+    def operating_points(self) -> tuple[operating_point_mod.OperatingPoint, ...]:
+        """The OperatingPoint at each time step that has been reached so far.
+
+        The first entry is the initial OperatingPoint. As the solve advances, the rigid
+        body dynamics produce one new OperatingPoint per time step, so after a completed
+        solve there is one entry per time step. Each entry is the OperatingPoint of the
+        steady_problems entry at the same index.
+
+        :return: A tuple of OperatingPoints, one per time step reached so far.
+        """
+        return tuple(
+            steady_problem.operating_point for steady_problem in self._steady_problems
+        )
 
     @staticmethod
     def _validate_external_loads_return(result: object) -> None:
@@ -1210,21 +1222,17 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         next_operating_point: operating_point_mod.OperatingPoint,
         step: int,
     ) -> None:
-        """Commits the next time step's OperatingPoint and SteadyProblem.
+        """Commits the next time step's SteadyProblem.
 
-        Appends the new OperatingPoint to the operating point movement's history and
-        appends the next SteadyProblem (the prescribed Airplane geometry for the next
-        step paired with the new OperatingPoint) to the problem's steady problems. These
-        are the once-per-time-step side effects of advancing to the next step.
+        Appends the next SteadyProblem (the prescribed Airplane geometry for the next
+        step paired with the new OperatingPoint) to the problem's steady problems, which
+        is also what adds the new OperatingPoint to operating_points. This is the once-
+        per-time-step side effect of advancing to the next step.
 
         :param next_operating_point: The OperatingPoint for the next time step.
         :param step: The current time step index (zero indexed).
         :return: None
         """
-        self.movement.operating_point_movement.operating_points.append(
-            next_operating_point
-        )
-
         next_airplane = self.movement._airplanes[0][step + 1]
 
         next_steady_problem = SteadyProblem(
@@ -1398,8 +1406,8 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         :param step: The current time step index (zero indexed).
         :return: None
         """
-        current_airplane = solver.current_airplanes[0]
-        current_operating_point = solver.current_operating_point
+        current_airplane = solver._current_airplanes[0]
+        current_operating_point = solver._current_operating_point
 
         if step < self.num_steps - 1:
             if step >= self.movement.prescribed_num_steps:
@@ -1452,7 +1460,7 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         "_spring_constant_rad",
         "_damping_constant_rad",
         "_step_discards",
-        "listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz",
+        "_listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz",
         "_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz",
     )
 
@@ -1522,7 +1530,7 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         # because differentiating a scalar coordinate involves no rotating basis (see
         # the Angle Component Time Derivatives section of
         # ANGLE_VECTORS_AND_TRANSFORMATIONS.md).
-        self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz: list[list[np.ndarray]] = []
+        self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz: list[list[np.ndarray]] = []
         self._listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz: list[
             list[np.ndarray]
         ] = []
@@ -1556,12 +1564,39 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
     def step_discards(self) -> int:
         return self._step_discards
 
+    # --- Populated during the solve: read only property ---
+    @property
+    def listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz(
+        self,
+    ) -> tuple[tuple[np.ndarray, ...], ...]:
+        """The time series, for each Wing, of the y components of the cumulative
+        deformation angle vectors that perturb its WingCrossSections'
+        angles_Wcsp_to_Wcs_ixyz.
+
+        The deformation angle vectors' x and z components are always zero, so only the y
+        components are stored. Each Wing's time series starts with a zero-valued initial
+        state, and gains one entry per time step as the solve advances. For time steps
+        up to and including step_discards, each new entry repeats the entry before it.
+        The entries of a Wing that does not deform are all zero.
+
+        :return: A tuple of tuples, indexed first by Wing and then by entry, of
+            (num_spanwise_panels + 1,) ndarrays of floats, each with one element per
+            WingCrossSection in root-to-tip order. The units are in radians. The
+            ndarrays are read only.
+        """
+        return tuple(
+            tuple(deformationAnglesYRad_Wcsp_to_Wcs_ixyz)
+            for deformationAnglesYRad_Wcsp_to_Wcs_ixyz in (
+                self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz
+            )
+        )
+
     def _initialize_per_wing_state(self, airplane: _geometry.airplane.Airplane) -> None:
         """Allocate per-wing time series lists sized to the Airplane's geometry.
 
         Called once from __init__ after the initial Airplane is generated. Iterates over
         every Wing in the Airplane and appends one entry per Wing to each per-wing time
-        series list. listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz and
+        series list. _listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz and
         _listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz are each seeded with a
         zero-valued (num_spanwise_panels + 1,) initial-state entry, so their last
         entries always hold the current structural state.
@@ -1572,8 +1607,14 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         for wing in airplane.wings:
             num_spanwise_panels = wing.num_spanwise_panels
             assert num_spanwise_panels is not None
-            self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.append(
-                [np.zeros(num_spanwise_panels + 1, dtype=float)]
+            # The deformation angle entries are read only, because the
+            # listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz property hands them out.
+            initialDeformationAnglesYRad_Wcsp_to_Wcs_ixyz = np.zeros(
+                num_spanwise_panels + 1, dtype=float
+            )
+            initialDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.flags.writeable = False
+            self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.append(
+                [initialDeformationAnglesYRad_Wcsp_to_Wcs_ixyz]
             )
             self._listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz.append(
                 [np.zeros(num_spanwise_panels + 1, dtype=float)]
@@ -1590,11 +1631,15 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         :param wing_idx: Index of the Wing in airplane.wings (and the per-wing lists).
         :return: None
         """
-        num_wing_cross_sections = self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[
+        num_wing_cross_sections = self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[
             wing_idx
         ][-1].shape[0]
-        self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx].append(
-            np.zeros(num_wing_cross_sections, dtype=float)
+        nullDeformationAnglesYRad_Wcsp_to_Wcs_ixyz = np.zeros(
+            num_wing_cross_sections, dtype=float
+        )
+        nullDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.flags.writeable = False
+        self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx].append(
+            nullDeformationAnglesYRad_Wcsp_to_Wcs_ixyz
         )
         self._listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz[wing_idx].append(
             np.zeros(num_wing_cross_sections, dtype=float)
@@ -1749,7 +1794,7 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
                 # chain consumes.
                 results.append(
                     self._build_deformation_vector(
-                        self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx][-1],
+                        self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx][-1],
                         num_spanwise_panels,
                     )
                 )
@@ -1782,14 +1827,14 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         :param num_chordwise_panels: Number of chordwise panel rows.
         :param num_spanwise_panels: Number of spanwise panel rows.
         :param num_panels: Total number of panels (num_chordwise * num_spanwise).
-        :param panel_offset: The flat panel index offset into solver.moments_GP1_Slep at
-            which this Wing's data begins.
+        :param panel_offset: The flat panel index offset into solver._moments_GP1_Slep
+            at which this Wing's data begins.
         :return: A (num_chordwise_panels, num_spanwise_panels, 3) ndarray of aerodynamic
             moments (in the first Airplane's geometry axes, each relative to its strip's
             leading edge point).
         """
         aeroMoments_GP1_Slep = np.array(
-            solver.moments_GP1_Slep[panel_offset : panel_offset + num_panels]
+            solver._moments_GP1_Slep[panel_offset : panel_offset + num_panels]
         ).reshape(num_chordwise_panels, num_spanwise_panels, 3)
         return aeroMoments_GP1_Slep
 
@@ -1867,16 +1912,18 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         # whose numerical startup effects cause large aerodynamic forces. The strips'
         # ODEs are re-seeded from the time series' last entries, so recording only one
         # component would seed a mixed state. Each recorded entry is a fresh array, so
-        # no time series entry aliases a later one.
+        # no time series entry aliases a later one. The deformation angle entries are
+        # read only, because the listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz property
+        # hands them out.
         deformationAnglesYRad_Wcsp_to_Wcs_ixyz = (
-            self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx]
+            self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx]
         )
         deformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz = (
             self._listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz[wing_idx]
         )
         if step > self.step_discards:
-            deformationAnglesYRad_Wcsp_to_Wcs_ixyz.append(
-                np.array(newDeformationAnglesYRad_Wcsp_to_Wcs_ixyz, dtype=float)
+            recordedDeformationAnglesYRad_Wcsp_to_Wcs_ixyz = np.array(
+                newDeformationAnglesYRad_Wcsp_to_Wcs_ixyz, dtype=float
             )
             deformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz.append(
                 np.array(
@@ -1884,12 +1931,16 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
                 )
             )
         else:
-            deformationAnglesYRad_Wcsp_to_Wcs_ixyz.append(
+            recordedDeformationAnglesYRad_Wcsp_to_Wcs_ixyz = (
                 deformationAnglesYRad_Wcsp_to_Wcs_ixyz[-1].copy()
             )
             deformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz.append(
                 deformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz[-1].copy()
             )
+        recordedDeformationAnglesYRad_Wcsp_to_Wcs_ixyz.flags.writeable = False
+        deformationAnglesYRad_Wcsp_to_Wcs_ixyz.append(
+            recordedDeformationAnglesYRad_Wcsp_to_Wcs_ixyz
+        )
 
     def _calculate_spring_moments(
         self,
@@ -1946,7 +1997,7 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         # reads happen before this step's entries are appended, so they see the state at
         # the end of the previous time step.
         lastDeformationAnglesYRad_Wcsp_to_Wcs_ixyz = (
-            self.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx][-1]
+            self._listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[wing_idx][-1]
         )
         lastDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz = (
             self._listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz[wing_idx][-1]

@@ -361,7 +361,7 @@ def analyze_steady_trim(
 
         solver.run()
 
-        airplane = solver.airplanes[0]
+        airplane = solver._airplanes[0]
 
         assert airplane.forceCoefficients_W is not None
         assert airplane.momentCoefficients_W_Cg is not None

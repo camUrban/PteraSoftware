@@ -62,9 +62,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethod(unittest.TestCase):
 
         problem = cls.solver.unsteady_problem
         assert isinstance(problem, ps.FreeFlightUnsteadyProblem)
-        movement = problem.movement
-        assert isinstance(movement, ps.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        operating_points = problem.operating_points
 
         # Extract per-time-step time histories from the dynamically populated
         # OperatingPoints and each time step's solved Airplane.
@@ -95,7 +93,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethod(unittest.TestCase):
         cls.lifts = -forces_W[:, 2]
         cls.crosswind_forces = -forces_W[:, 1]
 
-        cls.weight = cls.solver.current_airplanes[0].weight
+        cls.weight = cls.solver._current_airplanes[0].weight
         cls.g_E = operating_points[0].g_E
         cls.mass = problem.mass
         cls.inertia_matrix = problem.I_BP1_CgP1
@@ -253,9 +251,8 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodFlapping(unittest.TestCase):
             solver_logger.removeHandler(collector)
 
         problem = cls.solver.unsteady_problem
-        movement = problem.movement
-        assert isinstance(movement, ps.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        assert isinstance(problem, ps.FreeFlightUnsteadyProblem)
+        operating_points = problem.operating_points
 
         # Extract per-time-step time histories from the dynamically populated
         # OperatingPoints and each time step's solved Airplane.
@@ -278,7 +275,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodFlapping(unittest.TestCase):
         cls.lifts = -forces_W[:, 2]
         cls.crosswind_forces = -forces_W[:, 1]
 
-        cls.weight = cls.solver.current_airplanes[0].weight
+        cls.weight = cls.solver._current_airplanes[0].weight
 
     def test_run_produces_finite_full_length_history(self) -> None:
         """This method tests that the coupled run completed for every time step and
@@ -369,7 +366,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodKatzForceMethod(unittest.Test
         cls.forces_W = forces_W
         cls.lifts = -forces_W[:, 2]
 
-        cls.weight = cls.solver.current_airplanes[0].weight
+        cls.weight = cls.solver._current_airplanes[0].weight
 
     def test_run_produces_finite_full_length_history(self) -> None:
         """This method tests that the coupled run completed for every time step and

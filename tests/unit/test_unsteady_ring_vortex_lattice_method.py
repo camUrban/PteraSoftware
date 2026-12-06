@@ -52,6 +52,12 @@ class TestUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
         with self.assertRaises(ValueError):
             ps.UnsteadyRingVortexLatticeMethodSolver(unsteady_problem=rotating_problem)
 
+    def test_unsteady_problem_is_read_only(self) -> None:
+        """Test that the unsteady_problem property cannot be reassigned."""
+        solver = solver_fixtures.make_unsteady_ring_solver_fixture()
+        with self.assertRaises(AttributeError):
+            setattr(solver, "unsteady_problem", solver.unsteady_problem)
+
     def test_steady_problems_is_read_only(self) -> None:
         """Test that the steady_problems property cannot be reassigned, since it is a
         read-only view of the UnsteadyProblem's SteadyProblems.
@@ -152,12 +158,12 @@ class TestUnsteadyRingVortexLatticeMethodSolverWakeCoreRadii(unittest.TestCase):
     def test_fixture_chord_changes_every_step(self) -> None:
         """Test that the fixture gives every step a distinct initial core radius, so the
         other tests in this class can tell a frozen value from a recomputed one."""
-        self.assertEqual(len(set(self.step_r_c0s)), self.solver.num_steps)
+        self.assertEqual(len(set(self.step_r_c0s)), self.solver._num_steps)
 
     def test_wake_rows_keep_shedding_steps_core_radii(self) -> None:
         """Test that row c of step s's wake (0-based, newest first) holds the initial
         core radius of the Wing at step s - 1 - c, which shed it."""
-        for step in range(1, self.solver.num_steps):
+        for step in range(1, self.solver._num_steps):
             step_r_c0s = self.solver._list_wake_r_c0s[step]
             self.assertEqual(step_r_c0s.shape, (step * self.num_spanwise_panels,))
             for row in range(step):
@@ -172,7 +178,7 @@ class TestUnsteadyRingVortexLatticeMethodSolverWakeCoreRadii(unittest.TestCase):
     def test_current_wake_core_radii_match_final_step_list(self) -> None:
         """Test that the current wake core radius array after run holds the final step's
         per step list values on all four legs of every wake ring vortex."""
-        final_step = self.solver.num_steps - 1
+        final_step = self.solver._num_steps - 1
         expected = np.repeat(
             self.solver._list_wake_r_c0s[final_step][:, np.newaxis], 4, axis=1
         )
@@ -200,7 +206,7 @@ class TestUnsteadyRingVortexLatticeMethodSolverHookDefaults(unittest.TestCase):
     def test_initialize_step_vortices_is_noop_for_later_steps(self) -> None:
         """Test that the default _initialize_step_vortices is a no-op for any step
         greater than 0."""
-        later_steps = [1, 2, self.solver.num_steps - 1]
+        later_steps = [1, 2, self.solver._num_steps - 1]
         with patch.object(
             type(self.solver), "_initialize_panel_vortices", autospec=True
         ) as mock_init:
@@ -214,7 +220,7 @@ class TestUnsteadyRingVortexLatticeMethodSolverHookDefaults(unittest.TestCase):
 
     def test_update_next_step_hook_default_is_noop(self) -> None:
         """Test that the default _update_next_step_hook is a no-op for all steps."""
-        for step in [0, 1, self.solver.num_steps - 1]:
+        for step in [0, 1, self.solver._num_steps - 1]:
             with self.subTest(step=step):
                 self.solver._update_next_step_hook(step)
 

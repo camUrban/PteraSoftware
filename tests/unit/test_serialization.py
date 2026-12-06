@@ -942,7 +942,7 @@ class TestDeserializeValue(unittest.TestCase):
         """
         placeholder = {
             "_type": "chunked",
-            "key": "list_num_wake_vortices",
+            "key": "_list_num_wake_vortices",
             "container": "list",
             "length": 0,
         }
@@ -1458,7 +1458,7 @@ class TestHashObject(unittest.TestCase):
         )
         solver.run()
         original_hash = hash_object(solver)
-        solver.listStackBrwrvp_GP1_CgP1[-1][0, 0] += 1.0
+        solver._listStackBrwrvp_GP1_CgP1[-1][0, 0] += 1.0
         self.assertNotEqual(hash_object(solver), original_hash)
 
 
@@ -1752,15 +1752,15 @@ class TestChunkedSaveLoad(unittest.TestCase):
         "_listStackFrbrvp_GP1_CgP1",
         "_listStackFlbrvp_GP1_CgP1",
         "_listStackBlbrvp_GP1_CgP1",
-        "list_num_wake_vortices",
+        "_list_num_wake_vortices",
         "_list_wake_vortex_strengths",
         "_list_wake_r_c0s",
-        "listStackBrwrvp_GP1_CgP1",
-        "listStackFrwrvp_GP1_CgP1",
-        "listStackFlwrvp_GP1_CgP1",
-        "listStackBlwrvp_GP1_CgP1",
+        "_listStackBrwrvp_GP1_CgP1",
+        "_listStackFrwrvp_GP1_CgP1",
+        "_listStackFlwrvp_GP1_CgP1",
+        "_listStackBlwrvp_GP1_CgP1",
     ]
-    problem_key = "unsteady_problem/_steady_problems"
+    problem_key = "_unsteady_problem/_steady_problems"
 
     def setUp(self) -> None:
         """Solve an unsteady solver and save it to a temporary file.
@@ -1771,7 +1771,7 @@ class TestChunkedSaveLoad(unittest.TestCase):
             unsteady_problem=serialization_fixtures.make_unsteady_problem_fixture()
         )
         self.solver.run()
-        self.num_steps = self.solver.num_steps
+        self.num_steps = self.solver._num_steps
         self.step_names = [f"steps/{step:08d}.json" for step in range(self.num_steps)]
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -1846,7 +1846,7 @@ class TestChunkedSaveLoad(unittest.TestCase):
                     },
                 )
         self.assertEqual(
-            root["unsteady_problem"]["_steady_problems"],
+            root["_unsteady_problem"]["_steady_problems"],
             {
                 "_type": "chunked",
                 "key": self.problem_key,
@@ -1905,12 +1905,12 @@ class TestChunkedSaveLoad(unittest.TestCase):
         loaded = load(self.path)
         assert isinstance(loaded, UnsteadyRingVortexLatticeMethodSolver)
         self.assertEqual(
-            loaded.list_num_wake_vortices, self.solver.list_num_wake_vortices
+            loaded._list_num_wake_vortices, self.solver._list_num_wake_vortices
         )
         for step in range(self.num_steps):
             npt.assert_array_equal(
-                loaded.listStackBrwrvp_GP1_CgP1[step],
-                self.solver.listStackBrwrvp_GP1_CgP1[step],
+                loaded._listStackBrwrvp_GP1_CgP1[step],
+                self.solver._listStackBrwrvp_GP1_CgP1[step],
             )
 
     def test_solver_aliases_hold_after_load(self) -> None:
@@ -1923,12 +1923,12 @@ class TestChunkedSaveLoad(unittest.TestCase):
         loaded = load(self.path)
         assert isinstance(loaded, UnsteadyRingVortexLatticeMethodSolver)
         current_problem = loaded.steady_problems[loaded._current_step]
-        self.assertEqual(len(loaded.current_airplanes), len(current_problem.airplanes))
+        self.assertEqual(len(loaded._current_airplanes), len(current_problem.airplanes))
         for loaded_airplane, problem_airplane in zip(
-            loaded.current_airplanes, current_problem.airplanes
+            loaded._current_airplanes, current_problem.airplanes
         ):
             self.assertIs(loaded_airplane, problem_airplane)
-        self.assertIs(loaded.current_operating_point, current_problem.operating_point)
+        self.assertIs(loaded._current_operating_point, current_problem.operating_point)
         self.assertIs(loaded.steady_problems, loaded.unsteady_problem.steady_problems)
 
     def test_movement_refs_resolve_into_step_members(self) -> None:
@@ -1960,18 +1960,18 @@ class TestChunkedSaveLoad(unittest.TestCase):
         """
         solver = solver_fixtures.make_aeroelastic_unsteady_ring_solver_fixture()
         num_problems = len(solver.unsteady_problem.steady_problems)
-        self.assertLess(num_problems, solver.num_steps)
+        self.assertLess(num_problems, solver._num_steps)
         path = Path(self.tmp.name) / "ragged.psz"
         save(path, solver)
-        self.assertEqual(read_header(path)["num_chunks"], solver.num_steps)
-        for step in range(solver.num_steps):
+        self.assertEqual(read_header(path)["num_chunks"], solver._num_steps)
+        for step in range(solver._num_steps):
             with self.subTest(step=step):
                 member = read_member(path, f"steps/{step:08d}.json")
                 self.assertEqual(self.problem_key in member, step < num_problems)
         loaded = load(path)
         assert isinstance(loaded, AeroelasticUnsteadyRingVortexLatticeMethodSolver)
         self.assertEqual(len(loaded.unsteady_problem.steady_problems), num_problems)
-        self.assertEqual(len(loaded.list_num_wake_vortices), solver.num_steps)
+        self.assertEqual(len(loaded._list_num_wake_vortices), solver._num_steps)
 
     def test_shared_airfoil_written_once_across_members(self) -> None:
         """Tests that an Airfoil shared by every step's WingCrossSections and by the
@@ -1986,7 +1986,7 @@ class TestChunkedSaveLoad(unittest.TestCase):
         solver.run()
         path = Path(self.tmp.name) / "variable.psz"
         save(path, solver)
-        step_names = [f"steps/{step:08d}.json" for step in range(solver.num_steps)]
+        step_names = [f"steps/{step:08d}.json" for step in range(solver._num_steps)]
         for name in [*step_names, "root.json"]:
             with self.subTest(member=name):
                 self.assertEqual(
@@ -2000,7 +2000,7 @@ class TestChunkedSaveLoad(unittest.TestCase):
         base_wing = unsteady_problem.movement.airplane_movements[0].base_airplane.wings[
             0
         ]
-        for step in range(solver.num_steps):
+        for step in range(solver._num_steps):
             wing = loaded.steady_problems[step].airplanes[0].wings[0]
             for section, base_section in zip(
                 wing.wing_cross_sections, base_wing.wing_cross_sections
@@ -2047,7 +2047,7 @@ class TestChunkedSaveLoad(unittest.TestCase):
         :return: None
         """
         root = read_member(self.path, "root.json")
-        root["list_num_wake_vortices"]["length"] += 1
+        root["_list_num_wake_vortices"]["length"] += 1
         rewrite_archive(self.path, {"root.json": json.dumps(root).encode()})
         with self.assertRaises(ValueError):
             load(self.path)
@@ -2797,10 +2797,10 @@ class TestSteadyHorseshoeSolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, SteadyHorseshoeVortexLatticeMethodSolver)
         self.assertTrue(result.ran)
-        assert result.airplanes[0].forces_W is not None
-        assert solver.airplanes[0].forces_W is not None
+        assert result._airplanes[0].forces_W is not None
+        assert solver._airplanes[0].forces_W is not None
         npt.assert_array_equal(
-            result.airplanes[0].forces_W, solver.airplanes[0].forces_W
+            result._airplanes[0].forces_W, solver._airplanes[0].forces_W
         )
 
     def test_shared_reference_identity(self) -> None:
@@ -2815,10 +2815,10 @@ class TestSteadyHorseshoeSolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, SteadyHorseshoeVortexLatticeMethodSolver)
         for solver_airplane, problem_airplane in zip(
-            result.airplanes, result._steady_problem.airplanes, strict=True
+            result._airplanes, result._steady_problem.airplanes, strict=True
         ):
             self.assertIs(solver_airplane, problem_airplane)
-        self.assertIs(result.operating_point, result._steady_problem.operating_point)
+        self.assertIs(result._operating_point, result._steady_problem.operating_point)
 
     def test_pre_run_round_trip(self) -> None:
         """Tests that a pre run solver survives round trip.
@@ -2862,10 +2862,10 @@ class TestSteadyRingSolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, SteadyRingVortexLatticeMethodSolver)
         self.assertTrue(result.ran)
-        assert result.airplanes[0].forces_W is not None
-        assert solver.airplanes[0].forces_W is not None
+        assert result._airplanes[0].forces_W is not None
+        assert solver._airplanes[0].forces_W is not None
         npt.assert_array_equal(
-            result.airplanes[0].forces_W, solver.airplanes[0].forces_W
+            result._airplanes[0].forces_W, solver._airplanes[0].forces_W
         )
 
     def test_shared_reference_identity(self) -> None:
@@ -2880,10 +2880,10 @@ class TestSteadyRingSolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, SteadyRingVortexLatticeMethodSolver)
         for solver_airplane, problem_airplane in zip(
-            result.airplanes, result._steady_problem.airplanes, strict=True
+            result._airplanes, result._steady_problem.airplanes, strict=True
         ):
             self.assertIs(solver_airplane, problem_airplane)
-        self.assertIs(result.operating_point, result._steady_problem.operating_point)
+        self.assertIs(result._operating_point, result._steady_problem.operating_point)
 
     def test_pre_run_round_trip(self) -> None:
         """Tests that a pre run solver survives round trip.
@@ -3236,7 +3236,7 @@ class TestUnsteadySolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, UnsteadyRingVortexLatticeMethodSolver)
         self.assertTrue(result.ran)
-        self.assertEqual(result.num_steps, solver.num_steps)
+        self.assertEqual(result._num_steps, solver._num_steps)
 
     def test_shared_reference_identity(self) -> None:
         """Tests that the solver's shared references point into the UnsteadyProblem
@@ -3515,7 +3515,7 @@ class TestAeroelasticUnsteadySolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, AeroelasticUnsteadyRingVortexLatticeMethodSolver)
         self.assertTrue(result.ran)
-        self.assertEqual(result.num_steps, solver.num_steps)
+        self.assertEqual(result._num_steps, solver._num_steps)
 
     def test_shared_reference_identity(self) -> None:
         """Tests that the solver's reconstructed steady problems are the same objects as
@@ -3689,8 +3689,8 @@ class TestFreeFlightMovementClassesRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(operating_point_movement))
         assert isinstance(result, FreeFlightOperatingPointMovement)
         self.assertEqual(
-            len(result.operating_points),
-            len(operating_point_movement.operating_points),
+            result.base_operating_point.vCg__E,
+            operating_point_movement.base_operating_point.vCg__E,
         )
 
 
@@ -3828,7 +3828,7 @@ class TestFreeFlightUnsteadySolverRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, FreeFlightUnsteadyRingVortexLatticeMethodSolver)
         self.assertFalse(result.ran)
-        self.assertEqual(result.num_steps, solver.num_steps)
+        self.assertEqual(result._num_steps, solver._num_steps)
 
     def test_shared_reference_identity(self) -> None:
         """Tests that the solver's steady problems are the same objects as those

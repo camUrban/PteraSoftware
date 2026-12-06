@@ -47,10 +47,13 @@ class Wing:
     The symmetry_type, num_spanwise_panels, and num_panels attributes are set once when
     the parent Airplane meshes this Wing and cannot be modified after being set.
 
-    The symmetric, mirror_only, symmetryNormal_G, and symmetryPoint_G_Cg attributes
-    remain mutable as they may be modified by the parent Airplane for type 5 symmetry
-    handling. The gridWrvp_GP1_CgP1 attribute is mutable as it is modified during
-    simulation.
+    The symmetric, mirror_only, symmetryNormal_G, and symmetryPoint_G_Cg attributes are
+    read only. They hold the values passed at initialization unless the parent Airplane
+    finds type 5 symmetry, in which case it clears them before it meshes this Wing. The
+    numpy arrays symmetryNormal_G and symmetryPoint_G_Cg are made read only to prevent
+    in place mutation. The gridWrvp_GP1_CgP1 attribute is also read only. It holds this
+    Wing's grid of wake ring vortex points as a read only numpy array, which the
+    unsteady solver replaces each time it builds this Wing's wake.
 
     Every Wing has its own axis system, known as wing axes. The user sets the
     relationship between these axes and geometry axes with the Ler_Gs_Cgs and
@@ -90,18 +93,18 @@ class Wing:
         "_leadingEdgePoints_Wn_Ler",
         "_trailingEdgePoints_Wn_Ler",
         "_tip_trim_fraction",
-        # Mutable (type 5 symmetry)
-        "symmetric",
-        "mirror_only",
-        "symmetryNormal_G",
-        "symmetryPoint_G_Cg",
+        # Cleared for type 5 symmetry
+        "_symmetric",
+        "_mirror_only",
+        "_symmetryNormal_G",
+        "_symmetryPoint_G_Cg",
         # Set once
         "_symmetry_type",
         "_num_spanwise_panels",
         "_num_panels",
         "_panels",
-        # Mutable (wake)
-        "gridWrvp_GP1_CgP1",
+        # Solver populated (wake)
+        "_gridWrvp_GP1_CgP1",
         # Caches from immutable
         "_T_pas_G_Cg_to_Wn_Ler",
         "_T_pas_Wn_Ler_to_G_Cg",
@@ -290,20 +293,21 @@ class Wing:
             )
         self._angles_Gs_to_Wn_ixyz.flags.writeable = False
 
-        # Validate symmetric and mirror_only. These are mutable because
-        # Airplane._process_wing_symmetry modifies them for type 5 symmetry.
+        # Validate symmetric and mirror_only. The parent Airplane clears them through
+        # _clear_symmetry if it finds type 5 symmetry.
         symmetric = _parameter_validation.boolLike_return_bool(symmetric, "symmetric")
         mirror_only = _parameter_validation.boolLike_return_bool(
             mirror_only, "mirror_only"
         )
         if symmetric and mirror_only:
             raise ValueError("symmetric and mirror_only cannot both be True.")
-        self.symmetric = symmetric
-        self.mirror_only = mirror_only
+        self._symmetric = symmetric
+        self._mirror_only = mirror_only
 
-        # Validate symmetryNormal_G and symmetryPoint_G_Cg. These are mutable because
-        # Airplane._process_wing_symmetry modifies them for type 5 symmetry.
-        if self.symmetric or self.mirror_only:
+        # Validate symmetryNormal_G and symmetryPoint_G_Cg, and make them read-only. The
+        # parent Airplane clears them through _clear_symmetry if it finds type 5
+        # symmetry.
+        if self._symmetric or self._mirror_only:
             if symmetryNormal_G is None:
                 raise ValueError(
                     "symmetryNormal_G cannot be None when symmetric or mirror_only is "
@@ -314,6 +318,7 @@ class Wing:
                     symmetryNormal_G, "symmetryNormal_G"
                 )
             )
+            symmetryNormal_G.flags.writeable = False
             if symmetryPoint_G_Cg is None:
                 raise ValueError(
                     "symmetryPoint_G_Cg cannot be None when symmetric or mirror_only "
@@ -324,6 +329,7 @@ class Wing:
                     symmetryPoint_G_Cg, "symmetryPoint_G_Cg"
                 )
             )
+            symmetryPoint_G_Cg.flags.writeable = False
         else:
             if symmetryNormal_G is not None:
                 raise ValueError(
@@ -335,8 +341,8 @@ class Wing:
                     "symmetryPoint_G_Cg must be None when both symmetric and "
                     "mirror_only are False."
                 )
-        self.symmetryNormal_G = symmetryNormal_G
-        self.symmetryPoint_G_Cg = symmetryPoint_G_Cg
+        self._symmetryNormal_G = symmetryNormal_G
+        self._symmetryPoint_G_Cg = symmetryPoint_G_Cg
 
         # Validate num_chordwise_panels and chordwise_spacing. Store as immutable.
         self._num_chordwise_panels = _parameter_validation.int_in_range_return_int(
@@ -356,8 +362,10 @@ class Wing:
         self._num_panels: int | None = None
         self._panels: np.ndarray | None = None
 
-        # This attribute holds mutable wake state.
-        self.gridWrvp_GP1_CgP1: np.ndarray | None = None
+        # Initialize the backing slot for this Wing's grid of wake ring vortex points.
+        # _generate_mesh sets it to a grid with no rows, and the unsteady solver
+        # replaces it through _record_wake_points.
+        self._gridWrvp_GP1_CgP1: np.ndarray | None = None
 
         # Caches for properties derived from immutable attributes. These are populated
         # on first access and preserved in deepcopy.
@@ -366,10 +374,10 @@ class Wing:
         self._WnX_G: np.ndarray | None = None
         self._WnY_G: np.ndarray | None = None
         self._WnZ_G: np.ndarray | None = None
-        self._children_T_pas_Wn_Ler_to_Wcs_Lp: list[np.ndarray] | None = None
-        self._children_T_pas_Wcs_Lp_to_Wn_Ler: list[np.ndarray] | None = None
-        self._children_T_pas_G_Cg_to_Wcs_Lp: list[np.ndarray] | None = None
-        self._children_T_pas_Wcs_Lp_to_G_Cg: list[np.ndarray] | None = None
+        self._children_T_pas_Wn_Ler_to_Wcs_Lp: tuple[np.ndarray, ...] | None = None
+        self._children_T_pas_Wcs_Lp_to_Wn_Ler: tuple[np.ndarray, ...] | None = None
+        self._children_T_pas_G_Cg_to_Wcs_Lp: tuple[np.ndarray, ...] | None = None
+        self._children_T_pas_Wcs_Lp_to_G_Cg: tuple[np.ndarray, ...] | None = None
 
         # Caches for properties derived from set once attributes. These are populated on
         # first access and reset to None in deepcopy.
@@ -653,10 +661,9 @@ class Wing:
             new_wing._trailingEdgePoints_Wn_Ler = None
         new_wing._tip_trim_fraction = self._tip_trim_fraction
 
-        # Copy mutable symmetry attributes (these may be modified by
-        # _process_wing_symmetry for type 5 symmetry).
-        new_wing.symmetric = self.symmetric
-        new_wing.mirror_only = self.mirror_only
+        # Copy the symmetry flags.
+        new_wing._symmetric = self._symmetric
+        new_wing._mirror_only = self._mirror_only
 
         # Copy immutable numpy arrays and make them read-only.
         new_wing._Ler_Gs_Cgs = np.copy(self._Ler_Gs_Cgs)
@@ -664,16 +671,18 @@ class Wing:
         new_wing._angles_Gs_to_Wn_ixyz = np.copy(self._angles_Gs_to_Wn_ixyz)
         new_wing._angles_Gs_to_Wn_ixyz.flags.writeable = False
 
-        # Copy mutable symmetry arrays (may be None, may be modified by
-        # _process_wing_symmetry).
-        new_wing.symmetryNormal_G = (
-            self.symmetryNormal_G.copy() if self.symmetryNormal_G is not None else None
-        )
-        new_wing.symmetryPoint_G_Cg = (
-            self.symmetryPoint_G_Cg.copy()
-            if self.symmetryPoint_G_Cg is not None
-            else None
-        )
+        # Copy the symmetry plane arrays and make the copies read-only, or carry the
+        # None.
+        if self._symmetryNormal_G is not None:
+            new_wing._symmetryNormal_G = self._symmetryNormal_G.copy()
+            new_wing._symmetryNormal_G.flags.writeable = False
+        else:
+            new_wing._symmetryNormal_G = None
+        if self._symmetryPoint_G_Cg is not None:
+            new_wing._symmetryPoint_G_Cg = self._symmetryPoint_G_Cg.copy()
+            new_wing._symmetryPoint_G_Cg.flags.writeable = False
+        else:
+            new_wing._symmetryPoint_G_Cg = None
 
         # Copy set once mesh metadata directly to private attributes (bypassing setters)
         # since we're copying, not setting for the first time.
@@ -691,13 +700,14 @@ class Wing:
         else:
             new_wing._panels = None
 
-        # Reset wake state to empty arrays with correct shape (if meshed).
+        # Reset wake state to a read-only empty array with correct shape (if meshed).
         if self._num_spanwise_panels is not None:
-            new_wing.gridWrvp_GP1_CgP1 = np.empty(
+            new_wing._gridWrvp_GP1_CgP1 = np.empty(
                 (0, self._num_spanwise_panels + 1, 3), dtype=float
             )
+            new_wing._gridWrvp_GP1_CgP1.flags.writeable = False
         else:
-            new_wing.gridWrvp_GP1_CgP1 = None
+            new_wing._gridWrvp_GP1_CgP1 = None
 
         # Preserve caches for properties derived from immutable attributes. Copy numpy
         # arrays and make them read-only.
@@ -731,40 +741,52 @@ class Wing:
         else:
             new_wing._WnZ_G = None
 
-        # Copy list caches (lists of numpy arrays).
+        # Copy tuple caches (tuples of numpy arrays).
         if self._children_T_pas_Wn_Ler_to_Wcs_Lp is not None:
-            new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp = []
+            children_T_pas_Wn_Ler_to_Wcs_Lp = []
             for T in self._children_T_pas_Wn_Ler_to_Wcs_Lp:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp.append(T_copy)
+                children_T_pas_Wn_Ler_to_Wcs_Lp.append(T_copy)
+            new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp = tuple(
+                children_T_pas_Wn_Ler_to_Wcs_Lp
+            )
         else:
             new_wing._children_T_pas_Wn_Ler_to_Wcs_Lp = None
 
         if self._children_T_pas_Wcs_Lp_to_Wn_Ler is not None:
-            new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler = []
+            children_T_pas_Wcs_Lp_to_Wn_Ler = []
             for T in self._children_T_pas_Wcs_Lp_to_Wn_Ler:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler.append(T_copy)
+                children_T_pas_Wcs_Lp_to_Wn_Ler.append(T_copy)
+            new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler = tuple(
+                children_T_pas_Wcs_Lp_to_Wn_Ler
+            )
         else:
             new_wing._children_T_pas_Wcs_Lp_to_Wn_Ler = None
 
         if self._children_T_pas_G_Cg_to_Wcs_Lp is not None:
-            new_wing._children_T_pas_G_Cg_to_Wcs_Lp = []
+            children_T_pas_G_Cg_to_Wcs_Lp = []
             for T in self._children_T_pas_G_Cg_to_Wcs_Lp:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_G_Cg_to_Wcs_Lp.append(T_copy)
+                children_T_pas_G_Cg_to_Wcs_Lp.append(T_copy)
+            new_wing._children_T_pas_G_Cg_to_Wcs_Lp = tuple(
+                children_T_pas_G_Cg_to_Wcs_Lp
+            )
         else:
             new_wing._children_T_pas_G_Cg_to_Wcs_Lp = None
 
         if self._children_T_pas_Wcs_Lp_to_G_Cg is not None:
-            new_wing._children_T_pas_Wcs_Lp_to_G_Cg = []
+            children_T_pas_Wcs_Lp_to_G_Cg = []
             for T in self._children_T_pas_Wcs_Lp_to_G_Cg:
                 T_copy = T.copy()
                 T_copy.flags.writeable = False
-                new_wing._children_T_pas_Wcs_Lp_to_G_Cg.append(T_copy)
+                children_T_pas_Wcs_Lp_to_G_Cg.append(T_copy)
+            new_wing._children_T_pas_Wcs_Lp_to_G_Cg = tuple(
+                children_T_pas_Wcs_Lp_to_G_Cg
+            )
         else:
             new_wing._children_T_pas_Wcs_Lp_to_G_Cg = None
 
@@ -863,6 +885,82 @@ class Wing:
         """
         return self._tip_trim_fraction
 
+    # --- Cleared for type 5 symmetry: read only properties ---
+    @property
+    def symmetric(self) -> bool:
+        """Whether this Wing's geometry is mirrored across its symmetry plane while
+        retaining the non mirrored side.
+
+        It is the value passed at initialization, unless the parent Airplane found type
+        5 symmetry. In that case the Airplane created a separate Wing for the mirrored
+        geometry and cleared this Wing's symmetry, so it is False.
+
+        :return: True if this Wing is symmetric, and False otherwise.
+        """
+        return self._symmetric
+
+    @property
+    def mirror_only(self) -> bool:
+        """Whether this Wing's geometry is reflected about its symmetry plane without
+        retaining the non reflected geometry.
+
+        It is the value passed at initialization. The parent Airplane clears it along
+        with this Wing's other symmetry attributes if it finds type 5 symmetry, but it
+        is already False for such a Wing.
+
+        :return: True if this Wing is mirror only, and False otherwise.
+        """
+        return self._mirror_only
+
+    @property
+    def symmetryNormal_G(self) -> np.ndarray | None:
+        """The unit normal vector (in geometry axes) of this Wing's symmetry plane, or
+        None.
+
+        It is None if both symmetric and mirror_only are False. It is also None if the
+        parent Airplane found type 5 symmetry, because the Airplane then created a
+        separate Wing for the mirrored geometry and cleared this Wing's symmetry.
+
+        :return: A read-only (3,) ndarray of floats representing the unit normal vector
+            (in geometry axes), or None.
+        """
+        return self._symmetryNormal_G
+
+    @property
+    def symmetryPoint_G_Cg(self) -> np.ndarray | None:
+        """A point (in geometry axes, relative to the CG) on this Wing's symmetry plane,
+        or None.
+
+        It is None if both symmetric and mirror_only are False. It is also None if the
+        parent Airplane found type 5 symmetry, because the Airplane then created a
+        separate Wing for the mirrored geometry and cleared this Wing's symmetry.
+
+        :return: A read-only (3,) ndarray of floats representing the point (in geometry
+            axes, relative to the CG), or None. The units are in meters.
+        """
+        return self._symmetryPoint_G_Cg
+
+    def _clear_symmetry(self) -> None:
+        """Clears this Wing's symmetry attributes, leaving it with no symmetry plane.
+
+        It is called by the parent Airplane when it finds type 5 symmetry, after it
+        creates a separate Wing for the mirrored geometry and before it meshes this
+        Wing. It sets symmetric and mirror_only to False, sets symmetryNormal_G and
+        symmetryPoint_G_Cg to None, and clears the control_surface_symmetry_type of each
+        of this Wing's WingCrossSections. It can only be called before this Wing is
+        meshed.
+
+        :return: None
+        """
+        if self._symmetry_type is not None:
+            raise AttributeError("symmetry can only be cleared before meshing")
+        self._symmetric = False
+        self._mirror_only = False
+        self._symmetryNormal_G = None
+        self._symmetryPoint_G_Cg = None
+        for wing_cross_section in self._wing_cross_sections:
+            wing_cross_section._clear_control_surface_symmetry_type()
+
     # --- Immutable derived: manual lazy caching ---
     @property
     def T_pas_G_Cg_to_Wn_Ler(self) -> None | np.ndarray:
@@ -888,11 +986,11 @@ class Wing:
         # symmetry). This is the reflection step. Only apply reflection for mirror-only
         # Wings (types 2 and 3), not for symmetric Wings (type 4).
         if self.symmetry_type in (2, 3):
-            assert self.symmetryPoint_G_Cg is not None
-            assert self.symmetryNormal_G is not None
+            assert self._symmetryPoint_G_Cg is not None
+            assert self._symmetryNormal_G is not None
             T_reflect_pas_G_Cg_to_Gs_Cgs = _transformations.generate_reflect_T(
-                plane_point_A_a=self.symmetryPoint_G_Cg,
-                plane_normal_A=self.symmetryNormal_G,
+                plane_point_A_a=self._symmetryPoint_G_Cg,
+                plane_normal_A=self._symmetryNormal_G,
                 passive=True,
             )
         else:
@@ -1039,13 +1137,13 @@ class Wing:
         return self._WnZ_G
 
     @property
-    def children_T_pas_Wn_Ler_to_Wcs_Lp(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_Wn_Ler_to_Wcs_Lp(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from wing axes, relative to the leading edge root point, to each of
         this Wing's WingCrossSection's axes, relative to their respective leading
         points.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1063,17 +1161,17 @@ class Wing:
             )
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_Wn_Ler_to_Wcs_Lp = result
+        self._children_T_pas_Wn_Ler_to_Wcs_Lp = tuple(result)
         return self._children_T_pas_Wn_Ler_to_Wcs_Lp
 
     @property
-    def children_T_pas_Wcs_Lp_to_Wn_Ler(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_Wcs_Lp_to_Wn_Ler(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from each of this Wing's WingCrossSection's axes, relative to their
         respective leading points, to wing axes, relative to the leading edge root
         point.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1086,16 +1184,16 @@ class Wing:
             T = _transformations.invert_T_pas(self.children_T_pas_Wn_Ler_to_Wcs_Lp[i])
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_Wcs_Lp_to_Wn_Ler = result
+        self._children_T_pas_Wcs_Lp_to_Wn_Ler = tuple(result)
         return self._children_T_pas_Wcs_Lp_to_Wn_Ler
 
     @property
-    def children_T_pas_G_Cg_to_Wcs_Lp(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_G_Cg_to_Wcs_Lp(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from geometry axes, relative to the CG, to each of this Wing's
         WingCrossSection's axes, relative to their respective leading points.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1113,16 +1211,16 @@ class Wing:
             )
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_G_Cg_to_Wcs_Lp = result
+        self._children_T_pas_G_Cg_to_Wcs_Lp = tuple(result)
         return self._children_T_pas_G_Cg_to_Wcs_Lp
 
     @property
-    def children_T_pas_Wcs_Lp_to_G_Cg(self) -> list[np.ndarray]:
-        """A list of passive transformation matrices which map in homogeneous
+    def children_T_pas_Wcs_Lp_to_G_Cg(self) -> tuple[np.ndarray, ...]:
+        """A tuple of passive transformation matrices which map in homogeneous
         coordinates from each of this Wing's WingCrossSection's axes, relative to their
         respective leading points, to geometry axes, relative to the CG.
 
-        :return: A list of (4,4) ndarrays of floats representing the homogeneous
+        :return: A tuple of (4,4) ndarrays of floats representing the homogeneous
             transformation matrices.
         """
         # Return cached value if available.
@@ -1135,7 +1233,7 @@ class Wing:
             T = _transformations.invert_T_pas(self.children_T_pas_G_Cg_to_Wcs_Lp[i])
             T.flags.writeable = False
             result.append(T)
-        self._children_T_pas_Wcs_Lp_to_G_Cg = result
+        self._children_T_pas_Wcs_Lp_to_G_Cg = tuple(result)
         return self._children_T_pas_Wcs_Lp_to_G_Cg
 
     # --- Set once: properties with single assignment enforcement ---
@@ -1179,6 +1277,41 @@ class Wing:
             raise AttributeError("panels can only be set once")
         panels.flags.writeable = False
         self._panels = panels
+
+    # --- Solver populated: read only property ---
+    @property
+    def gridWrvp_GP1_CgP1(self) -> np.ndarray | None:
+        """This Wing's grid of wake ring vortex points (in the first Airplane's geometry
+        axes, relative to the first Airplane's CG).
+
+        It is None until this Wing is meshed. After that, it has no rows unless an
+        unsteady solver has recorded this Wing's wake. Its rows are ordered from the
+        most recently shed row of points to the oldest.
+
+        :return: A read-only (M, N, 3) ndarray of floats, or None. M is one more than
+            the number of chordwise rows of wake ring vortices, or zero if there is no
+            wake, and N is one more than this Wing's number of spanwise Panels. The
+            units are in meters.
+        """
+        return self._gridWrvp_GP1_CgP1
+
+    def _record_wake_points(self, gridWrvp_GP1_CgP1: np.ndarray) -> None:
+        """Records this Wing's grid of wake ring vortex points as a read only ndarray.
+
+        It is called by the unsteady solver each time it builds this Wing's wake. It
+        replaces whatever grid was recorded before.
+
+        :param gridWrvp_GP1_CgP1: A (M, N, 3) ndarray of floats representing this Wing's
+            wake ring vortex points (in the first Airplane's geometry axes, relative to
+            the first Airplane's CG), with its rows ordered from the most recently shed
+            row of points to the oldest. The units are in meters.
+        :return: None
+        """
+        # Copy the grid so the recorded grid shares no memory with the caller's ndarray,
+        # and make the copy read only.
+        grid_copy = gridWrvp_GP1_CgP1.copy()
+        grid_copy.flags.writeable = False
+        self._gridWrvp_GP1_CgP1 = grid_copy
 
     # --- Set once derived: manual lazy caching ---
     @property
@@ -1535,10 +1668,12 @@ class Wing:
             raise AttributeError("num_panels can only be set once")
         self._num_panels = computed_num_spanwise_panels * self.num_chordwise_panels
 
-        # Initialize an empty array to hold this Wing's wake ring vortex points.
-        self.gridWrvp_GP1_CgP1 = np.empty(
+        # Initialize a read-only empty array as this Wing's grid of wake ring vortex
+        # points.
+        self._gridWrvp_GP1_CgP1 = np.empty(
             (0, computed_num_spanwise_panels + 1, 3), dtype=float
         )
+        self._gridWrvp_GP1_CgP1.flags.writeable = False
 
         # Generate the Wing's mesh, which populates the Panels attribute.
         meshing.mesh_wing(self)

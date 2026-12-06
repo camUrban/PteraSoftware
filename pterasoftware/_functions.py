@@ -191,9 +191,9 @@ def calculate_streamlines(
     """
     # Initialize a ndarray to hold this solver's grid of streamline points (in the first
     # Airplane's geometry axes, relative to the first Airplane's CG).
-    assert solver.stackSeedPoints_GP1_CgP1 is not None
-    solver.gridStreamlinePoints_GP1_CgP1 = np.expand_dims(
-        solver.stackSeedPoints_GP1_CgP1, axis=0
+    assert solver._stackSeedPoints_GP1_CgP1 is not None
+    solver._gridStreamlinePoints_GP1_CgP1 = np.expand_dims(
+        solver._stackSeedPoints_GP1_CgP1, axis=0
     )
 
     bound_singularity_counts = np.zeros(3, dtype=np.int64)
@@ -202,7 +202,7 @@ def calculate_streamlines(
     for step in range(num_steps):
         # Get the previous row of streamline points (in the first Airplane's geometry
         # axes, relative to the first Airplane's CG).
-        lastRowStackStreamlinePoints_GP1_CgP1 = solver.gridStreamlinePoints_GP1_CgP1[
+        lastRowStackStreamlinePoints_GP1_CgP1 = solver._gridStreamlinePoints_GP1_CgP1[
             -1, :, :
         ]
 
@@ -223,9 +223,9 @@ def calculate_streamlines(
 
         # Stack the new row of streamline points to the bottom of the ndarray of
         # streamline points.
-        solver.gridStreamlinePoints_GP1_CgP1 = np.vstack(
+        solver._gridStreamlinePoints_GP1_CgP1 = np.vstack(
             (
-                solver.gridStreamlinePoints_GP1_CgP1,
+                solver._gridStreamlinePoints_GP1_CgP1,
                 np.expand_dims(newRowStackStreamlinePoints_GP1_CgP1, axis=0),
             )
         )
@@ -252,12 +252,13 @@ def process_solver_loads(
     """Uses the loads a solver has found on its Panels to find and set the net loads and
     associated coefficients for each Airplane.
 
-    Each Airplane receives two sets of load attributes. The first set holds the total
-    force (in wind axes), the total moment (in wind axes, relative to the first
-    Airplane's CG), and their coefficients. The second set holds the total force (in the
-    Airplane's geometry axes), the total moment (in the Airplane's geometry axes,
-    relative to the Airplane's CG), the total moment (in wind axes, relative to the
-    Airplane's CG), and their coefficients.
+    Each Airplane receives two sets of loads, which it stores through its _record_loads
+    method, so this function never writes an Airplane's load attributes directly. The
+    first set holds the total force (in wind axes), the total moment (in wind axes,
+    relative to the first Airplane's CG), and their coefficients. The second set holds
+    the total force (in the Airplane's geometry axes), the total moment (in the
+    Airplane's geometry axes, relative to the Airplane's CG), the total moment (in wind
+    axes, relative to the Airplane's CG), and their coefficients.
 
     :param solver: The solver whose loads will be processed.
     :param stackPanelForces_GP1: A (N,3) ndarray of floats representing the forces (in
@@ -283,18 +284,18 @@ def process_solver_loads(
             _steady_ring_vortex_lattice_method.SteadyRingVortexLatticeMethodSolver,
         ),
     ):
-        assert solver.airplanes is not None
-        these_airplanes = solver.airplanes
-        assert solver.operating_point is not None
-        this_operating_point = solver.operating_point
+        assert solver._airplanes is not None
+        these_airplanes = solver._airplanes
+        assert solver._operating_point is not None
+        this_operating_point = solver._operating_point
     elif isinstance(
         solver,
         _unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver,
     ):
-        assert solver.current_airplanes is not None
-        these_airplanes = solver.current_airplanes
-        assert solver.current_operating_point is not None
-        this_operating_point = solver.current_operating_point
+        assert solver._current_airplanes is not None
+        these_airplanes = solver._current_airplanes
+        assert solver._current_operating_point is not None
+        this_operating_point = solver._current_operating_point
     else:
         raise ValueError(
             f"solver must be a SteadyHorseshoeVortexLatticeMethodSolver, "
@@ -302,17 +303,17 @@ def process_solver_loads(
             f"UnsteadyRingVortexLatticeMethodSolver."
         )
 
-    if stackPanelForces_GP1.shape[0] != solver.num_panels:
+    if stackPanelForces_GP1.shape[0] != solver._num_panels:
         raise ValueError(
             f"The first dimension of stackPanelForces_GP1 must equal "
-            f"solver.num_panels ({solver.num_panels}), "
+            f"solver._num_panels ({solver._num_panels}), "
             f"got {stackPanelForces_GP1.shape[0]}."
         )
 
-    if stackPanelMoments_GP1_CgP1.shape[0] != solver.num_panels:
+    if stackPanelMoments_GP1_CgP1.shape[0] != solver._num_panels:
         raise ValueError(
             f"The first dimension of stackPanelMoments_GP1_CgP1 must equal "
-            f"solver.num_panels ({solver.num_panels}), "
+            f"solver._num_panels ({solver._num_panels}), "
             f"got {stackPanelMoments_GP1_CgP1.shape[0]}."
         )
 
@@ -339,8 +340,8 @@ def process_solver_loads(
         panel.moments_W_CgP1 = theseMoments_W_CgP1
 
     # Initialize ndarrays to hold each Airplane's loads.
-    stackAirplaneForces_GP1 = np.zeros((solver.num_airplanes, 3), dtype=float)
-    stackAirplaneMoments_GP1_CgP1 = np.zeros((solver.num_airplanes, 3), dtype=float)
+    stackAirplaneForces_GP1 = np.zeros((solver._num_airplanes, 3), dtype=float)
+    stackAirplaneMoments_GP1_CgP1 = np.zeros((solver._num_airplanes, 3), dtype=float)
 
     # Iterate through each Airplane and find the total loads on each by summing up the
     # contributions from its Panels.
@@ -351,16 +352,18 @@ def process_solver_loads(
                 stackAirplaneForces_GP1[airplane_num, :] += panel.forces_GP1
                 stackAirplaneMoments_GP1_CgP1[airplane_num, :] += panel.moments_GP1_CgP1
 
+    # Iterate through the Airplanes, find each one's total loads and load coefficients,
+    # and record them.
     for airplane_num, airplane in enumerate(these_airplanes):
         theseAirplaneForces_GP1 = stackAirplaneForces_GP1[airplane_num]
         theseAirplaneMoments_GP1_CgP1 = stackAirplaneMoments_GP1_CgP1[airplane_num]
 
-        airplane.forces_W = _transformations.apply_T_to_vectors(
+        theseAirplaneForces_W = _transformations.apply_T_to_vectors(
             T_pas_GP1_CgP1_to_W_CgP1,
             theseAirplaneForces_GP1,
             is_position=False,
         )
-        airplane.moments_W_CgP1 = _transformations.apply_T_to_vectors(
+        theseAirplaneMoments_W_CgP1 = _transformations.apply_T_to_vectors(
             T_pas_GP1_CgP1_to_W_CgP1,
             theseAirplaneMoments_GP1_CgP1,
             is_position=False,
@@ -370,7 +373,7 @@ def process_solver_loads(
         # geometry axes, the total force's components are identical in both, so the
         # total force (in this Airplane's geometry axes) is a relabeling of the total
         # force (in the first Airplane's geometry axes).
-        airplane.forces_G = theseAirplaneForces_GP1.copy()
+        theseAirplaneForces_G = theseAirplaneForces_GP1
 
         # Find the total moment (in this Airplane's geometry axes, relative to this
         # Airplane's CG). Changing a moment's reference point is a physical operation,
@@ -380,7 +383,7 @@ def process_solver_loads(
         # the first Airplane's geometry axes to this Airplane's geometry axes is free
         # because the axes are parallel. For the first Airplane, Cg_GP1_CgP1 is zero, so
         # the two moment variants coincide.
-        airplane.moments_G_Cg = theseAirplaneMoments_GP1_CgP1 - np.cross(
+        theseAirplaneMoments_G_Cg = theseAirplaneMoments_GP1_CgP1 - np.cross(
             airplane.Cg_GP1_CgP1, theseAirplaneForces_GP1
         )
 
@@ -390,53 +393,65 @@ def process_solver_loads(
         # Airplane's geometry axes, it is numerically identical to the matrix mapping in
         # homogeneous coordinates from this Airplane's geometry axes, relative to this
         # Airplane's CG to wind axes, relative to this Airplane's CG.
-        airplane.moments_W_Cg = _transformations.apply_T_to_vectors(
+        theseAirplaneMoments_W_Cg = _transformations.apply_T_to_vectors(
             T_pas_GP1_CgP1_to_W_CgP1,
-            airplane.moments_G_Cg,
+            theseAirplaneMoments_G_Cg,
             is_position=False,
         )
 
-    # Iterate through the Airplanes and calculate each one's load coefficients.
-    for airplane in these_airplanes:
-        assert airplane.forces_W is not None
-        cFX_W = airplane.forces_W[0] / qInf__E / airplane.s_ref
-        cFY_W = airplane.forces_W[1] / qInf__E / airplane.s_ref
-        cFZ_W = airplane.forces_W[2] / qInf__E / airplane.s_ref
+        # Calculate this Airplane's load coefficients.
+        cFX_W = theseAirplaneForces_W[0] / qInf__E / airplane.s_ref
+        cFY_W = theseAirplaneForces_W[1] / qInf__E / airplane.s_ref
+        cFZ_W = theseAirplaneForces_W[2] / qInf__E / airplane.s_ref
 
-        assert airplane.moments_W_CgP1 is not None
         cMX_W_CgP1 = (
-            airplane.moments_W_CgP1[0] / qInf__E / airplane.s_ref / airplane.b_ref
+            theseAirplaneMoments_W_CgP1[0] / qInf__E / airplane.s_ref / airplane.b_ref
         )
         cMY_W_CgP1 = (
-            airplane.moments_W_CgP1[1] / qInf__E / airplane.s_ref / airplane.c_ref
+            theseAirplaneMoments_W_CgP1[1] / qInf__E / airplane.s_ref / airplane.c_ref
         )
         cMZ_W_CgP1 = (
-            airplane.moments_W_CgP1[2] / qInf__E / airplane.s_ref / airplane.b_ref
+            theseAirplaneMoments_W_CgP1[2] / qInf__E / airplane.s_ref / airplane.b_ref
         )
 
-        assert airplane.forces_G is not None
-        cFX_G = airplane.forces_G[0] / qInf__E / airplane.s_ref
-        cFY_G = airplane.forces_G[1] / qInf__E / airplane.s_ref
-        cFZ_G = airplane.forces_G[2] / qInf__E / airplane.s_ref
+        cFX_G = theseAirplaneForces_G[0] / qInf__E / airplane.s_ref
+        cFY_G = theseAirplaneForces_G[1] / qInf__E / airplane.s_ref
+        cFZ_G = theseAirplaneForces_G[2] / qInf__E / airplane.s_ref
 
-        assert airplane.moments_G_Cg is not None
-        cMX_G_Cg = airplane.moments_G_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
-        cMY_G_Cg = airplane.moments_G_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
-        cMZ_G_Cg = airplane.moments_G_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
-
-        assert airplane.moments_W_Cg is not None
-        cMX_W_Cg = airplane.moments_W_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
-        cMY_W_Cg = airplane.moments_W_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
-        cMZ_W_Cg = airplane.moments_W_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
-
-        # Populate this Airplane's load coefficients.
-        airplane.forceCoefficients_W = np.array([cFX_W, cFY_W, cFZ_W])
-        airplane.momentCoefficients_W_CgP1 = np.array(
-            [cMX_W_CgP1, cMY_W_CgP1, cMZ_W_CgP1]
+        cMX_G_Cg = (
+            theseAirplaneMoments_G_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
         )
-        airplane.forceCoefficients_G = np.array([cFX_G, cFY_G, cFZ_G])
-        airplane.momentCoefficients_G_Cg = np.array([cMX_G_Cg, cMY_G_Cg, cMZ_G_Cg])
-        airplane.momentCoefficients_W_Cg = np.array([cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg])
+        cMY_G_Cg = (
+            theseAirplaneMoments_G_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
+        )
+        cMZ_G_Cg = (
+            theseAirplaneMoments_G_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
+        )
+
+        cMX_W_Cg = (
+            theseAirplaneMoments_W_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
+        )
+        cMY_W_Cg = (
+            theseAirplaneMoments_W_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
+        )
+        cMZ_W_Cg = (
+            theseAirplaneMoments_W_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
+        )
+
+        # Record this Airplane's loads and load coefficients. The Airplane copies each
+        # ndarray it is given.
+        airplane._record_loads(
+            forces_W=theseAirplaneForces_W,
+            forceCoefficients_W=np.array([cFX_W, cFY_W, cFZ_W]),
+            moments_W_CgP1=theseAirplaneMoments_W_CgP1,
+            momentCoefficients_W_CgP1=np.array([cMX_W_CgP1, cMY_W_CgP1, cMZ_W_CgP1]),
+            forces_G=theseAirplaneForces_G,
+            forceCoefficients_G=np.array([cFX_G, cFY_G, cFZ_G]),
+            moments_G_Cg=theseAirplaneMoments_G_Cg,
+            momentCoefficients_G_Cg=np.array([cMX_G_Cg, cMY_G_Cg, cMZ_G_Cg]),
+            moments_W_Cg=theseAirplaneMoments_W_Cg,
+            momentCoefficients_W_Cg=np.array([cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg]),
+        )
 
 
 def update_ring_vortex_solvers_panel_attributes(
@@ -479,85 +494,85 @@ def update_ring_vortex_solvers_panel_attributes(
     """
     assert ring_vortex_solver._panels is not None
     ring_vortex_solver._panels[global_panel_position] = panel
-    assert ring_vortex_solver.stackUnitNormals_GP1 is not None
-    ring_vortex_solver.stackUnitNormals_GP1[global_panel_position, :] = (
+    assert ring_vortex_solver._stackUnitNormals_GP1 is not None
+    ring_vortex_solver._stackUnitNormals_GP1[global_panel_position, :] = (
         panel.unitNormal_GP1
     )
-    assert ring_vortex_solver.panel_areas is not None
-    ring_vortex_solver.panel_areas[global_panel_position] = panel.area
-    assert ring_vortex_solver.stackCpp_GP1_CgP1 is not None
-    ring_vortex_solver.stackCpp_GP1_CgP1[global_panel_position, :] = panel.Cpp_GP1_CgP1
+    assert ring_vortex_solver._panel_areas is not None
+    ring_vortex_solver._panel_areas[global_panel_position] = panel.area
+    assert ring_vortex_solver._stackCpp_GP1_CgP1 is not None
+    ring_vortex_solver._stackCpp_GP1_CgP1[global_panel_position, :] = panel.Cpp_GP1_CgP1
 
     # Bound ring vortex corner points. The right leg goes from the back right corner to
     # the front right corner, the front leg from front right to front left, the left leg
     # from front left to back left, and the back leg from back left to back right.
-    assert ring_vortex_solver.stackBrbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackBrbrvp_GP1_CgP1[global_panel_position, :] = Brrvp_GP1_CgP1
-    assert ring_vortex_solver.stackFrbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackFrbrvp_GP1_CgP1[global_panel_position, :] = Frrvp_GP1_CgP1
-    assert ring_vortex_solver.stackFlbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackFlbrvp_GP1_CgP1[global_panel_position, :] = Flrvp_GP1_CgP1
-    assert ring_vortex_solver.stackBlbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackBlbrvp_GP1_CgP1[global_panel_position, :] = Blrvp_GP1_CgP1
+    assert ring_vortex_solver._stackBrbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackBrbrvp_GP1_CgP1[global_panel_position, :] = Brrvp_GP1_CgP1
+    assert ring_vortex_solver._stackFrbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackFrbrvp_GP1_CgP1[global_panel_position, :] = Frrvp_GP1_CgP1
+    assert ring_vortex_solver._stackFlbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackFlbrvp_GP1_CgP1[global_panel_position, :] = Flrvp_GP1_CgP1
+    assert ring_vortex_solver._stackBlbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackBlbrvp_GP1_CgP1[global_panel_position, :] = Blrvp_GP1_CgP1
 
     # Bound line vortex leg center points and direction vectors, derived from the corner
     # points.
-    assert ring_vortex_solver.stackCblvpr_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpr_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpr_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpr_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Brrvp_GP1_CgP1 + Frrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackRbrv_GP1 is not None
-    ring_vortex_solver.stackRbrv_GP1[global_panel_position, :] = (
+    assert ring_vortex_solver._stackRbrv_GP1 is not None
+    ring_vortex_solver._stackRbrv_GP1[global_panel_position, :] = (
         Frrvp_GP1_CgP1 - Brrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackCblvpf_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpf_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpf_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpf_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Frrvp_GP1_CgP1 + Flrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackFbrv_GP1 is not None
-    ring_vortex_solver.stackFbrv_GP1[global_panel_position, :] = (
+    assert ring_vortex_solver._stackFbrv_GP1 is not None
+    ring_vortex_solver._stackFbrv_GP1[global_panel_position, :] = (
         Flrvp_GP1_CgP1 - Frrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackCblvpl_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpl_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpl_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpl_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Flrvp_GP1_CgP1 + Blrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackLbrv_GP1 is not None
-    ring_vortex_solver.stackLbrv_GP1[global_panel_position, :] = (
+    assert ring_vortex_solver._stackLbrv_GP1 is not None
+    ring_vortex_solver._stackLbrv_GP1[global_panel_position, :] = (
         Blrvp_GP1_CgP1 - Flrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackCblvpb_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpb_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpb_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpb_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Blrvp_GP1_CgP1 + Brrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackBbrv_GP1 is not None
-    ring_vortex_solver.stackBbrv_GP1[global_panel_position, :] = (
+    assert ring_vortex_solver._stackBbrv_GP1 is not None
+    ring_vortex_solver._stackBbrv_GP1[global_panel_position, :] = (
         Brrvp_GP1_CgP1 - Blrvp_GP1_CgP1
     )
 
-    assert ring_vortex_solver.panel_is_trailing_edge is not None
-    ring_vortex_solver.panel_is_trailing_edge[global_panel_position] = (
+    assert ring_vortex_solver._panel_is_trailing_edge is not None
+    ring_vortex_solver._panel_is_trailing_edge[global_panel_position] = (
         panel.is_trailing_edge
     )
-    assert ring_vortex_solver.panel_is_leading_edge is not None
-    ring_vortex_solver.panel_is_leading_edge[global_panel_position] = (
+    assert ring_vortex_solver._panel_is_leading_edge is not None
+    ring_vortex_solver._panel_is_leading_edge[global_panel_position] = (
         panel.is_leading_edge
     )
-    assert ring_vortex_solver.panel_is_right_edge is not None
-    ring_vortex_solver.panel_is_right_edge[global_panel_position] = panel.is_right_edge
-    assert ring_vortex_solver.panel_is_left_edge is not None
-    ring_vortex_solver.panel_is_left_edge[global_panel_position] = panel.is_left_edge
+    assert ring_vortex_solver._panel_is_right_edge is not None
+    ring_vortex_solver._panel_is_right_edge[global_panel_position] = panel.is_right_edge
+    assert ring_vortex_solver._panel_is_left_edge is not None
+    ring_vortex_solver._panel_is_left_edge[global_panel_position] = panel.is_left_edge
 
     # Check if this Panel is on the trailing edge. If so, calculate its streamline seed
     # point (in the first Airplane's geometry axes, relative to the first Airplane's CG)
     # and add it to the solver's ndarray of streamline seed points.
     if panel.is_trailing_edge:
-        assert ring_vortex_solver.stackSeedPoints_GP1_CgP1 is not None
+        assert ring_vortex_solver._stackSeedPoints_GP1_CgP1 is not None
         assert panel.Brpp_GP1_CgP1 is not None
         assert panel.Blpp_GP1_CgP1 is not None
-        ring_vortex_solver.stackSeedPoints_GP1_CgP1 = np.vstack(
+        ring_vortex_solver._stackSeedPoints_GP1_CgP1 = np.vstack(
             (
-                ring_vortex_solver.stackSeedPoints_GP1_CgP1,
+                ring_vortex_solver._stackSeedPoints_GP1_CgP1,
                 panel.Blpp_GP1_CgP1 + 0.5 * (panel.Brpp_GP1_CgP1 - panel.Blpp_GP1_CgP1),
             )
         )
@@ -582,10 +597,10 @@ def calculate_steady_freestream_wing_influences(
     # geometry axes, observed from the Earth frame) with each of the N Panel's unit
     # normal vectors (in the first Airplane's geometry axes). This is now the solver's
     # (N,) ndarray of freestream Wing influence coefficients.
-    steady_solver.stackFreestreamWingInfluences__E = np.einsum(
+    steady_solver._stackFreestreamWingInfluences__E = np.einsum(
         "ij,j->i",
-        steady_solver.stackUnitNormals_GP1,
-        steady_solver.vInf_GP1__E,
+        steady_solver._stackUnitNormals_GP1,
+        steady_solver._vInf_GP1__E,
     )
 
 

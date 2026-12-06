@@ -124,46 +124,32 @@ Store collections as tuples internally to prevent external mutation via `.append
 | `max_wake_rows`        | `int \| None`               | `CoreUnsteadyProblem` | Copied from `Movement` |
 | `steady_problems`      | `tuple[SteadyProblem, ...]` | `UnsteadyProblem`     | Generated during init  |
 
-#### Mutable (populated by solver)
+#### Solver Populated (read-only property, backing slot written by `_record_final_loads`)
 
-| Attribute                            | Type               | Notes                                            |
-| ------------------------------------ | ------------------ | ------------------------------------------------ |
-| `finalForces_W`                      | `list[np.ndarray]` | Final forces                                     |
-| `finalForceCoefficients_W`           | `list[np.ndarray]` | Final force coefficients                         |
-| `finalMoments_W_CgP1`                | `list[np.ndarray]` | Final moments                                    |
-| `finalMomentCoefficients_W_CgP1`     | `list[np.ndarray]` | Final moment coefficients                        |
-| `finalForces_G`                      | `list[np.ndarray]` | Final geometry-axes forces                       |
-| `finalForceCoefficients_G`           | `list[np.ndarray]` | Final geometry-axes force coefficients           |
-| `finalMoments_G_Cg`                  | `list[np.ndarray]` | Final own-CG moments (geometry axes)             |
-| `finalMomentCoefficients_G_Cg`       | `list[np.ndarray]` | Final own-CG moment coefficients (geometry axes) |
-| `finalMoments_W_Cg`                  | `list[np.ndarray]` | Final own-CG moments (wind axes)                 |
-| `finalMomentCoefficients_W_Cg`       | `list[np.ndarray]` | Final own-CG moment coefficients (wind axes)     |
-| `finalMeanForces_W`                  | `list[np.ndarray]` | Cycle averaged counterparts of the above         |
-| `finalMeanForceCoefficients_W`       | `list[np.ndarray]` |                                                  |
-| `finalMeanMoments_W_CgP1`            | `list[np.ndarray]` |                                                  |
-| `finalMeanMomentCoefficients_W_CgP1` | `list[np.ndarray]` |                                                  |
-| `finalMeanForces_G`                  | `list[np.ndarray]` |                                                  |
-| `finalMeanForceCoefficients_G`       | `list[np.ndarray]` |                                                  |
-| `finalMeanMoments_G_Cg`              | `list[np.ndarray]` |                                                  |
-| `finalMeanMomentCoefficients_G_Cg`   | `list[np.ndarray]` |                                                  |
-| `finalMeanMoments_W_Cg`              | `list[np.ndarray]` |                                                  |
-| `finalMeanMomentCoefficients_W_Cg`   | `list[np.ndarray]` |                                                  |
-| `finalRmsForces_W`                   | `list[np.ndarray]` | RMS counterparts of the above                    |
-| `finalRmsForceCoefficients_W`        | `list[np.ndarray]` |                                                  |
-| `finalRmsMoments_W_CgP1`             | `list[np.ndarray]` |                                                  |
-| `finalRmsMomentCoefficients_W_CgP1`  | `list[np.ndarray]` |                                                  |
-| `finalRmsForces_G`                   | `list[np.ndarray]` |                                                  |
-| `finalRmsForceCoefficients_G`        | `list[np.ndarray]` |                                                  |
-| `finalRmsMoments_G_Cg`               | `list[np.ndarray]` |                                                  |
-| `finalRmsMomentCoefficients_G_Cg`    | `list[np.ndarray]` |                                                  |
-| `finalRmsMoments_W_Cg`               | `list[np.ndarray]` |                                                  |
-| `finalRmsMomentCoefficients_W_Cg`    | `list[np.ndarray]` |                                                  |
+| Attribute                          | Type                     | Notes                                            |
+| ---------------------------------- | ------------------------ | ------------------------------------------------ |
+| `finalForces_W`                    | `tuple[np.ndarray, ...]` | Final forces                                     |
+| `finalForceCoefficients_W`         | `tuple[np.ndarray, ...]` | Final force coefficients                         |
+| `finalForces_G`                    | `tuple[np.ndarray, ...]` | Final geometry-axes forces                       |
+| `finalForceCoefficients_G`         | `tuple[np.ndarray, ...]` | Final geometry-axes force coefficients           |
+| `finalMoments_G_Cg`                | `tuple[np.ndarray, ...]` | Final own-CG moments (geometry axes)             |
+| `finalMomentCoefficients_G_Cg`     | `tuple[np.ndarray, ...]` | Final own-CG moment coefficients (geometry axes) |
+| `finalMoments_W_Cg`                | `tuple[np.ndarray, ...]` | Final own-CG moments (wind axes)                 |
+| `finalMomentCoefficients_W_Cg`     | `tuple[np.ndarray, ...]` | Final own-CG moment coefficients (wind axes)     |
+| `finalMeanForces_W`                | `tuple[np.ndarray, ...]` | Cycle averaged counterparts of the above         |
+| `finalMeanForceCoefficients_W`     | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanForces_G`                | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanForceCoefficients_G`     | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMoments_G_Cg`            | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMomentCoefficients_G_Cg` | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMoments_W_Cg`            | `tuple[np.ndarray, ...]` |                                                  |
+| `finalMeanMomentCoefficients_W_Cg` | `tuple[np.ndarray, ...]` |                                                  |
 
-**Note**: The mutable solver result lists are defined on `CoreUnsteadyProblem` and must remain mutable as they are populated after initialization by the solver. These are initialized as empty lists and appended to during the solve. In these per-`Airplane` lists, the G and Cg IDs are used without an `Airplane` index to implicitly mean "in the entry's own `Airplane`'s geometry axes" and "relative to the entry's own `Airplane`'s CG".
+**Note**: Each of these read-only properties is defined on `CoreUnsteadyProblem` and reads a `_`-prefixed backing slot of the same name (for example, `finalForces_W` reads `_finalForces_W`). The backing slots are initialized as empty tuples. The solver cannot populate them until after a run, so it does so by calling `CoreUnsteadyProblem._record_final_loads`, which keeps every write to the backing slots inside the owning class. That method copies each (N, 3) stack of loads it is given, sets the copy read-only, and stores the copy's rows as a new tuple in place of the old one. It records to the final tuples for static motion and to the cycle averaged tuples for cyclic motion. Each property returns its backing tuple, which cannot be changed, and the ndarrays in it are read-only. In these per-`Airplane` tuples, the G and Cg IDs are used without an `Airplane` index to implicitly mean "in the entry's own `Airplane`'s geometry axes" and "relative to the entry's own `Airplane`'s CG".
 
-#### Derived from Mutable (read-only property, no backing slot)
+#### Derived from Solver Populated (read-only property, no backing slot)
 
-These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md) for the wind axes lists. Each returns one signed component per `Airplane`, or an empty list while its source list is empty, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source lists.
+These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md) for the wind axes tuples. Each returns a tuple of one signed component per `Airplane`, or an empty tuple while its source tuple is empty, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source tuples.
 
 | Property                                   | Depends On                         | Notes                                    |
 | ------------------------------------------ | ---------------------------------- | ---------------------------------------- |
@@ -232,14 +218,14 @@ Each is stored in a `_`-prefixed backing slot and exposed through a read-only pr
 | ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `movement` | `_movement` | Overrides the inherited property, casting the inherited `_movement` slot to `AeroelasticMovement` (recomputed, uncached) |
 
-#### Mutable (populated by solver)
+#### Populated During the Solve
 
-These lists are allocated in `__init__` with one entry per wing in the initial airplane, then appended to by the solver during the run. They are plain slots rather than read-only properties because the solver must update them after construction, mirroring the mutable-result-list treatment on `CoreUnsteadyProblem`.
+These lists are allocated in `__init__` with one entry per wing in the initial airplane, then appended to by `AeroelasticUnsteadyProblem` itself as it generates each time step during the run. Both live in `_`-prefixed slots, and every write to them happens inside the class. `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz` is a read-only property over its backing slot: it returns a new tuple of tuples on every read, and each ndarray is set read-only when it is stored, so what the property returns cannot be changed. The derivative time series is internal and has no property.
 
-| Attribute                                               | Type                     | Notes                                                                                |
-| ------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
-| `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz`            | `list[list[np.ndarray]]` | Cumulative torsional angle time series (radians), indexed `[wing][entry]`, seeded    |
-| `_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz` | `list[list[np.ndarray]]` | Torsional angle time derivative time series (rad/s), indexed `[wing][entry]`, seeded |
+| Attribute                                               | Type                                 | Notes                                                                                                 |
+| ------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz`            | `tuple[tuple[np.ndarray, ...], ...]` | Cumulative torsional angle time series (radians), indexed `[wing][entry]`, seeded, read-only property |
+| `_listDeformationAnglesDerivativeYRad_Wcsp_to_Wcs_ixyz` | `list[list[np.ndarray]]`             | Torsional angle time derivative time series (rad/s), indexed `[wing][entry]`, seeded, internal slot   |
 
 ## `FreeFlightUnsteadyProblem` Class (`_problems.py`)
 
@@ -265,6 +251,14 @@ The rigid body dynamics engine lives in the private `_mujoco_model` slot (a `MuJ
 | Property   | Depends On  | Notes                                                                                                                   |
 | ---------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `movement` | `_movement` | Overrides the inherited property, casting the inherited `_movement` slot to `FreeFlightMovement` (recomputed, uncached) |
+
+#### Derived from Populated During the Solve (read-only property, no backing slot)
+
+| Property           | Depends On         | Notes                                                                                                                                          |
+| ------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operating_points` | `_steady_problems` | `tuple[OperatingPoint, ...]` holding each `SteadyProblem`'s `OperatingPoint`: the base one at step 0, then one per step (recomputed, uncached) |
+
+**Note on `operating_points`**: The problem stores nothing extra for this property. It reads the `OperatingPoint` of each entry in the `_steady_problems` backing list, so the history has a single source and cannot drift from `steady_problems`. Like `steady_problems`, the returned tuple cannot be changed, but it is longer on later reads as the solve advances.
 
 #### Mutable (populated by solver)
 
@@ -434,11 +428,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 
 #### `FreeFlightOperatingPointMovement` variant additions
 
-`FreeFlightOperatingPointMovement` extends `CoreOperatingPointMovement` directly, as a feature-specific sibling of `OperatingPointMovement`. It inherits every attribute above unchanged and adds the one mutable slot below, since its `OperatingPoint`s are produced by the solver's rigid body dynamics integration rather than prescribed.
-
-| Attribute          | Type                   | Notes                                                                                                                                                                                                                                                |
-| ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `operating_points` | `list[OperatingPoint]` | Mutable `OperatingPoint` history: seeded with the base `OperatingPoint` at step 0, then the solver appends one per step. A plain mutable slot rather than a read-only property, mirroring the mutable-result-list treatment on `CoreUnsteadyProblem` |
+`FreeFlightOperatingPointMovement` extends `CoreOperatingPointMovement` directly, as a feature-specific sibling of `OperatingPointMovement`. It inherits every attribute above unchanged and has empty `__slots__`. Its `OperatingPoint`s are produced by the rigid body dynamics integration rather than prescribed, so it holds only the base `OperatingPoint`. The `OperatingPoint` history is exposed by `FreeFlightUnsteadyProblem.operating_points`.
 
 ## `SteadyProblem` Class (`_problems.py`)
 
@@ -532,7 +522,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 | `num_panels`             | `wings`       | Sum of wing panel counts |
 | `T_pas_G_Cg_to_GP1_CgP1` | `Cg_GP1_CgP1` | Transformation matrix    |
 
-#### Mutable (set by solver)
+#### Solver Populated (read-only property, backing slot written by `_record_loads`)
 
 | Attribute                   | Type                 | Notes                                         |
 | --------------------------- | -------------------- | --------------------------------------------- |
@@ -547,7 +537,9 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 | `moments_W_Cg`              | `np.ndarray \| None` | Wind-axes rotation of `moments_G_Cg`          |
 | `momentCoefficients_W_Cg`   | `np.ndarray \| None` | Moment coefficients                           |
 
-#### Derived from Mutable (read-only property, no backing slot)
+**Note**: Each of these read-only properties reads a `_`-prefixed backing slot of the same name (for example, `forces_W` reads `_forces_W`). The backing slots are initialized as `None`, and both deep copy methods reset them to `None`. A solver populates them by having `process_solver_loads` call `Airplane._record_loads`, which keeps every write to the backing slots inside the owning class. That method copies each (3,) ndarray it is given, sets the copy read-only, and stores it in place of the old one. Unlike a set once attribute, the loads can be recorded more than once: the free flight solver evaluates the loads on the same `Airplane` at each trial body state of a time step, so each call replaces what the last one recorded.
+
+#### Derived from Solver Populated (read-only property, no backing slot)
 
 These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md). Each returns one signed component of its source array, or `None` while the source is `None`, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source arrays.
 
@@ -620,23 +612,24 @@ These read-only properties expose the named load components and coefficients def
 
 **Note**: `wetted_area` is deprecated. Its value is the total area of the `Wing`'s `Panel`s, which lie on the mean camber surface, so it is not the `Wing`'s wetted area. Reading it emits a `DeprecationWarning`, and it will be removed in v6.0.0.
 
-#### Mutable (modified by `_process_wing_symmetry` for type 5 symmetry)
+#### Cleared for Type 5 Symmetry (read-only property, backing slot written by `_clear_symmetry`)
 
-| Attribute            | Type                 | Notes                          |
-| -------------------- | -------------------- | ------------------------------ |
-| `symmetric`          | `bool`               | Modified to `False` for type 5 |
-| `mirror_only`        | `bool`               | Modified to `False` for type 5 |
-| `symmetryNormal_G`   | `np.ndarray \| None` | Modified to `None` for type 5  |
-| `symmetryPoint_G_Cg` | `np.ndarray \| None` | Modified to `None` for type 5  |
+| Attribute            | Type                 | Notes                         |
+| -------------------- | -------------------- | ----------------------------- |
+| `symmetric`          | `bool`               | Cleared to `False` for type 5 |
+| `mirror_only`        | `bool`               | Cleared to `False` for type 5 |
+| `symmetryNormal_G`   | `np.ndarray \| None` | Cleared to `None` for type 5  |
+| `symmetryPoint_G_Cg` | `np.ndarray \| None` | Cleared to `None` for type 5  |
 
-**Note**: These are modified by `Airplane._process_wing_symmetry()` when type 5 symmetry is detected. The original `Wing` becomes a type 1 wing and a new reflected `Wing` is created with type 3 symmetry.
+**Note**: Each of these read-only properties reads a `_`-prefixed backing slot of the same name (for example, `symmetric` reads `_symmetric`). `__init__` sets the backing slots and makes the two arrays read-only. When `Airplane._process_wing_symmetry()` detects type 5 symmetry, it creates a new reflected `Wing` with type 3 symmetry and calls `Wing._clear_symmetry` on the original `Wing`, which becomes a type 1 wing. That method keeps every write to the backing slots inside the owning class, and it also clears the `control_surface_symmetry_type` of each of the `Wing`'s `WingCrossSection`s. It raises `AttributeError` if the `Wing` is already meshed, so these attributes cannot change once `_generate_mesh` has run.
 
-#### Mutable (modified during simulation for wake)
+#### Solver Populated (read-only property, backing slot written by `_record_wake_points`)
 
-| Attribute            | Type                 | Notes                        |
-| -------------------- | -------------------- | ---------------------------- |
-| `wake_ring_vortices` | `np.ndarray \| None` | Wake vortex array, grows     |
-| `gridWrvp_GP1_CgP1`  | `np.ndarray \| None` | Wake vortex positions, grows |
+| Attribute           | Type                 | Notes                           |
+| ------------------- | -------------------- | ------------------------------- |
+| `gridWrvp_GP1_CgP1` | `np.ndarray \| None` | Grid of wake ring vortex points |
+
+**Note**: This read-only property reads the `_gridWrvp_GP1_CgP1` backing slot. The slot is `None` until `_generate_mesh` sets it to a read-only grid with no rows, and `__deepcopy__` resets it to that state. The unsteady solver builds each `Wing`'s grid for the next time step in a local variable and then calls `Wing._record_wake_points`, which keeps every write to the backing slot inside the owning class. That method copies the grid it is given, sets the copy read-only, and stores it in place of the old one. The grid can be recorded more than once, because the free flight solver rebuilds the next time step's wake on the same `Wing` at each trial body state.
 
 #### Construction-only parameters
 
@@ -675,13 +668,13 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 | `_validated`    | `bool`        | `Wing.__init__`, via `_mark_validated`          | Internal validation flag          |
 | `symmetry_type` | `int \| None` | `Wing._generate_mesh`, via `_set_symmetry_type` | Read-only inherited symmetry type |
 
-#### Mutable (modified by `_process_wing_symmetry`)
+#### Cleared for Type 5 Symmetry (read-only property, backing slot written by `_clear_control_surface_symmetry_type`)
 
-| Attribute                       | Type          | Notes                             |
-| ------------------------------- | ------------- | --------------------------------- |
-| `control_surface_symmetry_type` | `str \| None` | Set to `None` for type 5 symmetry |
+| Attribute                       | Type          | Notes                                 |
+| ------------------------------- | ------------- | ------------------------------------- |
+| `control_surface_symmetry_type` | `str \| None` | Cleared to `None` for type 5 symmetry |
 
-**Note**: Modified when type 5 symmetry is split into two wings.
+**Note**: This read-only property reads the `_control_surface_symmetry_type` backing slot. When type 5 symmetry is split into two wings, the parent `Wing`'s `_clear_symmetry` method calls `WingCrossSection._clear_control_surface_symmetry_type`, which keeps the write inside the owning class. It raises `AttributeError` if the parent `Wing` has already set this `WingCrossSection`'s `symmetry_type`, so the attribute cannot change once the parent `Wing` is meshed.
 
 ## `Airfoil` Class (`_geometry/airfoil.py`)
 
@@ -816,3 +809,5 @@ The six solver classes (`SteadyHorseshoeVortexLatticeMethodSolver`, `SteadyRingV
 One narrow exception is `UnsteadyRingVortexLatticeMethodSolver.steady_problems`. It is not internal working state but results data that external code reads after a run, so rather than holding a separate mutable copy it is a read-only property that returns the underlying `UnsteadyProblem.steady_problems` directly. This keeps the problem as the single source of truth and removes any chance of the solver's view going stale, which matters for coupled problems whose `steady_problems` grows step by step during the solve.
 
 The other exceptions are the solver attributes that describe a run rather than serve it, which are exposed through read-only properties over `_`-prefixed backing slots. Every solver has `ran`, a bool that starts `False` and is set `True` at the end of a completed `run()` call. The unsteady solver, and its coupled subclasses by inheritance, also has `prescribed_wake` and `force_method`, which report the configuration of the most recent `run()` call. Their backing slots are `None` until the first call to `run()` assigns them validated values, and reading either property while its backing slot is `None` raises a `RuntimeError`, so there is no pre-run default that could be mistaken for a real run's configuration. Unlike the immutable properties on the data classes, these values change over the solver's lifetime: `ran` flips once, and the run configuration is reassigned by each call to `run()`. The read-only property guarantees only that external code cannot write them.
+
+Every solver also exposes the problem it solves through a read-only property over a `_`-prefixed backing slot that the constructor assigns once: `steady_problem` on the two steady solvers and `unsteady_problem` on the unsteady solver. The problem is the public route to everything else a solver works with, such as its `Airplane`s, its `OperatingPoint`, and its time stepping parameters. `AeroelasticUnsteadyRingVortexLatticeMethodSolver` and `FreeFlightUnsteadyRingVortexLatticeMethodSolver` override `unsteady_problem` to narrow its return type to their own problem types. Every other solver slot is `_`-prefixed and has no property.

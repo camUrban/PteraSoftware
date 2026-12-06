@@ -66,19 +66,6 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
                         free_flight_unsteady_problem=invalid
                     )
 
-    def test_free_flight_unsteady_problem_property_narrows_unsteady_problem(
-        self,
-    ) -> None:
-        """Test that the _free_flight_unsteady_problem property returns the same object
-        as unsteady_problem, narrowed to FreeFlightUnsteadyProblem."""
-        self.assertIs(
-            self.solver._free_flight_unsteady_problem, self.solver.unsteady_problem
-        )
-        self.assertIsInstance(
-            self.solver._free_flight_unsteady_problem,
-            ps.FreeFlightUnsteadyProblem,
-        )
-
     def test_models_body_rates_is_true(self) -> None:
         """Test that the free-flight solver declares that it models body rates, so the
         inherited constructor permits a non zero omegas_BP1__E."""
@@ -110,7 +97,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
         The body-to-geometry transformation negates the x and z components, and the
         result is converted from degrees per second to radians per second.
         """
-        self.solver.current_operating_point = (
+        self.solver._current_operating_point = (
             operating_point_fixtures.make_with_body_rates_operating_point_fixture()
         )
 
@@ -130,7 +117,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
         Using a body rate with three distinct non zero components pins down the full
         body to geometry flip, which a body rate aligned with a single axis cannot.
         """
-        self.solver.current_operating_point = (
+        self.solver._current_operating_point = (
             operating_point_fixtures.make_with_full_body_rates_operating_point_fixture()
         )
 

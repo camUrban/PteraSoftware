@@ -39,6 +39,16 @@ ANNOTATION_OVERRIDES = {
     },
 }
 
+# Return annotations to use in place of the source annotation, keyed by the fully
+# qualified property getter where it is defined. Each value is annotation source text,
+# which autodoc evaluates in the getter's module like the annotation it replaces, so the
+# API reference links it to the type's page. The base unsteady solver's unsteady_problem
+# property returns the shared parent problem type so the derived solvers can narrow it
+# to their own problem types. The docs show the type the base solver actually returns.
+RETURN_ANNOTATION_OVERRIDES = {
+    "pterasoftware._unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver.unsteady_problem": "_problems.UnsteadyProblem",
+}
+
 # Mock all runtime dependencies so autodoc can import pterasoftware without them
 # installed. Each documented object's annotations still render as written in the source
 # (for example, np.ndarray), since autodoc falls back to the source text for the types
@@ -377,6 +387,11 @@ for target_id, overrides in ANNOTATION_OVERRIDES.items():
                 f"Annotation override target {target_id} has no parameter "
                 f"{parameter}."
             )
+for target_id in RETURN_ANNOTATION_OVERRIDES:
+    if target_id not in PARAMETER_NAMES:
+        raise ValueError(
+            f"Return annotation override target {target_id} does not exist."
+        )
 
 
 def get_object_id(obj: Any) -> str:
@@ -387,6 +402,23 @@ def get_object_id(obj: Any) -> str:
     """
     target = obj.fget if isinstance(obj, property) else obj
     return f"{getattr(target, '__module__', '')}.{getattr(target, '__qualname__', '')}"
+
+
+def override_return_annotations(
+    app: Any, what: str, name: str, obj: Any, skip: bool, options: Any
+) -> None:
+    """Apply a property's return annotation override before autodoc reads its type.
+
+    Autodoc reads a property's type from its getter's return annotation when it loads
+    the property, and has no event for changing the type it read. It asks whether to
+    skip each member before it loads that member, so this handler replaces the getter's
+    return annotation then. It returns None, which leaves the decision to skip the
+    member to autodoc and to the other handlers.
+    """
+    if isinstance(obj, property) and obj.fget is not None:
+        annotation = RETURN_ANNOTATION_OVERRIDES.get(get_object_id(obj))
+        if annotation is not None:
+            obj.fget.__annotations__["return"] = annotation
 
 
 def skip_deprecated_members(
@@ -529,6 +561,9 @@ def setup(app: Any) -> None:
     app.connect("source-read", rewrite_repo_root_links)
     app.connect("autodoc-process-signature", rewrite_signature)
     app.connect("autodoc-process-docstring", process_docstring)
+    # The return annotation overrides are connected first, since autodoc stops calling
+    # the handlers of this event once one of them returns a decision.
+    app.connect("autodoc-skip-member", override_return_annotations)
     app.connect("autodoc-skip-member", skip_deprecated_members)
 
     # Copy extra assets to the site root after build

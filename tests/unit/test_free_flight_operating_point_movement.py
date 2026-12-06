@@ -37,39 +37,6 @@ class TestFreeFlightOperatingPointMovement(unittest.TestCase):
             ps.FreeFlightOperatingPointMovement,
         )
 
-    def test_operating_points_initialized_with_base_operating_point(self) -> None:
-        """Test that operating_points starts as a list holding only the base
-        OperatingPoint."""
-        base_operating_point = (
-            operating_point_fixtures.make_basic_operating_point_fixture()
-        )
-        free_flight_operating_point_movement = ps.FreeFlightOperatingPointMovement(
-            base_operating_point=base_operating_point,
-        )
-        self.assertEqual(len(free_flight_operating_point_movement.operating_points), 1)
-        self.assertIs(
-            free_flight_operating_point_movement.operating_points[0],
-            base_operating_point,
-        )
-
-    def test_operating_points_is_mutable(self) -> None:
-        """Test that operating_points supports the solver appending new
-        OperatingPoints."""
-        free_flight_operating_point_movement = (
-            free_flight_operating_point_movement_fixtures.make_basic_free_flight_operating_point_movement_fixture()
-        )
-        new_operating_point = (
-            operating_point_fixtures.make_high_speed_operating_point_fixture()
-        )
-        free_flight_operating_point_movement.operating_points.append(
-            new_operating_point
-        )
-        self.assertEqual(len(free_flight_operating_point_movement.operating_points), 2)
-        self.assertIs(
-            free_flight_operating_point_movement.operating_points[1],
-            new_operating_point,
-        )
-
     def test_generate_operating_points_returns_operating_points(self) -> None:
         """Test that _generate_operating_points returns OperatingPoints when called
         through the public class."""

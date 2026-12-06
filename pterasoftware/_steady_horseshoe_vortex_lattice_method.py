@@ -45,16 +45,16 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
 
     __slots__ = (
         "_steady_problem",
-        "airplanes",
-        "operating_point",
-        "reynolds_numbers",
-        "num_airplanes",
-        "num_panels",
+        "_airplanes",
+        "_operating_point",
+        "_reynolds_numbers",
+        "_num_airplanes",
+        "_num_panels",
         "_gridWingWingInfluences__E",
-        "vInf_GP1__E",
-        "stackFreestreamWingInfluences__E",
+        "_vInf_GP1__E",
+        "_stackFreestreamWingInfluences__E",
         "_vortex_strengths",
-        "stackUnitNormals_GP1",
+        "_stackUnitNormals_GP1",
         "_panel_areas",
         "_stackCpp_GP1_CgP1",
         "_stackBrhvp_GP1_CgP1",
@@ -65,8 +65,8 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
         "_stackBoundVortexCenters_GP1_CgP1",
         "_stackBoundVortexVectors_GP1",
         "_r_c0s",
-        "stackSeedPoints_GP1_CgP1",
-        "gridStreamlinePoints_GP1_CgP1",
+        "_stackSeedPoints_GP1_CgP1",
+        "_gridStreamlinePoints_GP1_CgP1",
         "_ran",
     )
 
@@ -81,61 +81,69 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
             raise TypeError("steady_problem must be a SteadyProblem.")
         self._steady_problem: _problems.SteadyProblem = steady_problem
 
-        self.airplanes = self._steady_problem.airplanes
-        self.operating_point: _operating_point.OperatingPoint = (
+        self._airplanes = self._steady_problem.airplanes
+        self._operating_point: _operating_point.OperatingPoint = (
             self._steady_problem.operating_point
         )
-        if np.any(self.operating_point.omegas_BP1__E != 0.0):
+        if np.any(self._operating_point.omegas_BP1__E != 0.0):
             raise ValueError(
                 "operating_point.omegas_BP1__E must be all zeros for the steady "
                 "horseshoe vortex lattice method solver."
             )
-        self.reynolds_numbers = self._steady_problem.reynolds_numbers
-        self.num_airplanes = len(self.airplanes)
+        self._reynolds_numbers = self._steady_problem.reynolds_numbers
+        self._num_airplanes = len(self._airplanes)
 
         # Calculate the total number of Panels for all of this SteadyProblem's
         # Airplanes.
-        self.num_panels = 0
+        self._num_panels = 0
         airplane: _geometry.airplane.Airplane
-        for airplane in self.airplanes:
-            self.num_panels += airplane.num_panels
+        for airplane in self._airplanes:
+            self._num_panels += airplane.num_panels
 
         # Initialize attributes to hold aerodynamic data that pertains to this
         # SteadyProblem.
         self._gridWingWingInfluences__E = np.zeros(
-            (self.num_panels, self.num_panels), dtype=float
+            (self._num_panels, self._num_panels), dtype=float
         )
-        self.vInf_GP1__E = self.operating_point.vInf_GP1__E
-        self.stackFreestreamWingInfluences__E = np.zeros(self.num_panels, dtype=float)
+        self._vInf_GP1__E = self._operating_point.vInf_GP1__E
+        self._stackFreestreamWingInfluences__E = np.zeros(self._num_panels, dtype=float)
 
         # Initialize the vortex strengths to ones so that they can be passed in to find
         # the normalized wing wing influence coefficients.
-        self._vortex_strengths = np.ones(self.num_panels, dtype=float)
+        self._vortex_strengths = np.ones(self._num_panels, dtype=float)
 
-        self.stackUnitNormals_GP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._panel_areas = np.zeros(self.num_panels, dtype=float)
-        self._stackCpp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackUnitNormals_GP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._panel_areas = np.zeros(self._num_panels, dtype=float)
+        self._stackCpp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
-        self._stackBrhvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._stackFrhvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._stackFlhvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
-        self._stackBlhvp_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackBrhvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFrhvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackFlhvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackBlhvp_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
-        self._panels = np.empty(self.num_panels, dtype=object)
+        self._panels = np.empty(self._num_panels, dtype=object)
         self._stackBoundVortexCenters_GP1_CgP1 = np.zeros(
-            (self.num_panels, 3), dtype=float
+            (self._num_panels, 3), dtype=float
         )
-        self._stackBoundVortexVectors_GP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._stackBoundVortexVectors_GP1 = np.zeros((self._num_panels, 3), dtype=float)
 
         # Initial core radii of the horseshoe vortices' right, front, and left legs. The
         # front legs' are zero so they take the kernels' numerical floor, and the right
         # and left legs' take the wake's value.
-        self._r_c0s = np.zeros((self.num_panels, 3), dtype=float)
+        self._r_c0s = np.zeros((self._num_panels, 3), dtype=float)
 
-        self.stackSeedPoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
-        self.gridStreamlinePoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
+        self._stackSeedPoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
+        self._gridStreamlinePoints_GP1_CgP1 = np.empty((0, 3), dtype=float)
 
         self._ran: bool = False
+
+    @property
+    def steady_problem(self) -> _problems.SteadyProblem:
+        """The SteadyProblem this solver solves.
+
+        :return: The SteadyProblem passed to this solver's constructor.
+        """
+        return self._steady_problem
 
     @property
     def ran(self) -> bool:
@@ -166,7 +174,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
         _aerodynamics_functions.report_thread_settings()
 
         # Run the solve with the BLAS threading appropriate for this run's size.
-        with _functions.solve_loop_thread_limits(self.num_panels):
+        with _functions.solve_loop_thread_limits(self._num_panels):
             # Compute the horseshoe vortex geometries and collapse them, along with each
             # Panel's per Panel scalars, into 1D ndarrays of attributes.
             logger.debug(_logging.indent() + "Collapsing the geometry")
@@ -376,11 +384,11 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
             stackFlhvp_D_Do=self._stackFlhvp_GP1_CgP1,
             stackBlhvp_D_Do=self._stackBlhvp_GP1_CgP1,
             stackBrhvp_D_Do=self._stackBrhvp_GP1_CgP1,
-            stackHorseshoeUnitNormals_D=self.stackUnitNormals_GP1,
+            stackHorseshoeUnitNormals_D=self._stackUnitNormals_GP1,
             horseshoe_vortices_are_wake=False,
             largest_chord=max(
                 wing_cross_section.chord
-                for airplane in self.airplanes
+                for airplane in self._airplanes
                 for wing in airplane.wings
                 for wing_cross_section in wing.wing_cross_sections
             ),
@@ -403,7 +411,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
         """
         # Find the freestream direction (in the first Airplane's geometry axes, observed
         # from the Earth frame).
-        vInfHat_GP1__E = self.operating_point.vInfHat_GP1__E
+        vInfHat_GP1__E = self._operating_point.vInfHat_GP1__E
 
         # Initialize a variable to hold the global position of the current Panel as we
         # iterate through them.
@@ -411,7 +419,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
 
         # Iterate through each Airplane's Wings.
         airplane: _geometry.airplane.Airplane
-        for airplane in self.airplanes:
+        for airplane in self._airplanes:
             wing: _geometry.wing.Wing
             for wing in airplane.wings:
                 _span = wing.span
@@ -450,7 +458,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                     # attributes (in the first Airplane's geometry axes, relative to the
                     # first Airplane's CG).
                     self._panels[global_panel_position] = panel
-                    self.stackUnitNormals_GP1[global_panel_position, :] = (
+                    self._stackUnitNormals_GP1[global_panel_position, :] = (
                         panel.unitNormal_GP1
                     )
                     self._panel_areas[global_panel_position] = panel.area
@@ -483,9 +491,9 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                         # Calculate this Panel's streamline seed point (in the first
                         # Airplane's geometry axes, relative to the first Airplane's
                         # CG). Add it to the solver's 1D ndarray of seed points.
-                        self.stackSeedPoints_GP1_CgP1 = np.vstack(
+                        self._stackSeedPoints_GP1_CgP1 = np.vstack(
                             (
-                                self.stackSeedPoints_GP1_CgP1,
+                                self._stackSeedPoints_GP1_CgP1,
                                 _Blpp_GP1_CgP1
                                 + 0.5 * (_Brpp_GP1_CgP1 - _Blpp_GP1_CgP1),
                             )
@@ -518,13 +526,13 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                 strengths=self._vortex_strengths,
                 r_c0s=self._r_c0s,
                 singularity_counts=singularity_counts,
-                nu=self.operating_point.nu,
+                nu=self._operating_point.nu,
             )
         )
 
         # Add the image contribution if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedCpp_GP1_CgP1 = _transformations.apply_T_to_vectors(
@@ -542,7 +550,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                     strengths=self._vortex_strengths,
                     r_c0s=self._r_c0s,
                     singularity_counts=singularity_counts,
-                    nu=self.operating_point.nu,
+                    nu=self._operating_point.nu,
                 )
             )
             gridNormVIndCpp_GP1__E += _transformations.apply_T_to_vectors(
@@ -568,7 +576,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
         self._gridWingWingInfluences__E = np.einsum(
             "...k,...k->...",
             gridNormVIndCpp_GP1__E,
-            np.expand_dims(self.stackUnitNormals_GP1, axis=1),
+            np.expand_dims(self._stackUnitNormals_GP1, axis=1),
         )
 
     def _calculate_vortex_strengths(self) -> None:
@@ -577,7 +585,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
         :return: None
         """
         self._vortex_strengths = np.linalg.solve(
-            self._gridWingWingInfluences__E, -self.stackFreestreamWingInfluences__E
+            self._gridWingWingInfluences__E, -self._stackFreestreamWingInfluences__E
         )
 
     def _calculate_solution_velocity(
@@ -629,13 +637,13 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                 strengths=self._vortex_strengths,
                 r_c0s=self._r_c0s,
                 singularity_counts=bound_singularity_counts,
-                nu=self.operating_point.nu,
+                nu=self._operating_point.nu,
             )
         )
 
         # Add the image contribution if an image surface is defined.
         surfaceReflect_T_act_GP1_CgP1 = (
-            self.operating_point.surfaceReflect_T_act_GP1_CgP1
+            self._operating_point.surfaceReflect_T_act_GP1_CgP1
         )
         if surfaceReflect_T_act_GP1_CgP1 is not None:
             stackReflectedP_GP1_CgP1 = _transformations.apply_T_to_vectors(
@@ -653,7 +661,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                     strengths=self._vortex_strengths,
                     r_c0s=self._r_c0s,
                     singularity_counts=bound_singularity_counts,
-                    nu=self.operating_point.nu,
+                    nu=self._operating_point.nu,
                 )
             )
             stackVInd_GP1__E += _transformations.apply_T_to_vectors(
@@ -662,7 +670,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
                 is_position=False,
             )
 
-        return cast(np.ndarray, stackVInd_GP1__E + self.vInf_GP1__E)
+        return cast(np.ndarray, stackVInd_GP1__E + self._vInf_GP1__E)
 
     def _calculate_loads(self) -> None:
         """Calculates the forces (in the first Airplane's geometry axes) and moments (in
@@ -697,7 +705,7 @@ class SteadyHorseshoeVortexLatticeMethodSolver:
         # Calculate the force (in the first Airplane's geometry axes) on each Panel's
         # horseshoe vortex's finite leg using the Kutta-Joukowski theorem.
         forces_GP1 = (
-            self.operating_point.rho
+            self._operating_point.rho
             * np.expand_dims(self._vortex_strengths, axis=1)
             * np.cross(
                 stackVelocityBoundVortexCenters_GP1__E,

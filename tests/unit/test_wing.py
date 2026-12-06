@@ -1323,45 +1323,92 @@ class TestWingDeepCopy(unittest.TestCase):
             copied.gridWrvp_GP1_CgP1.shape[1], original.num_spanwise_panels + 1
         )
 
-    def test_deepcopy_independence_modifying_copy_mutable_attrs(self) -> None:
-        """Test that modifying mutable attributes on the copy does not affect the
-        original."""
+    def test_symmetry_attributes_are_read_only(self) -> None:
+        """Test that the symmetry attributes of a Wing and of its deep copy cannot be
+        modified."""
         original = self.type_4_wing
-        original._generate_mesh(4)
-        original_symmetric = original.symmetric
-        assert original.symmetryNormal_G is not None
-        original_symmetryNormal = original.symmetryNormal_G.copy()
-
         copied = copy.deepcopy(original)
 
-        # Modify mutable attributes on the copy.
-        copied.symmetric = not original_symmetric
-        assert copied.symmetryNormal_G is not None
-        copied.symmetryNormal_G[0] = 999.0
+        for wing in (original, copied):
+            # Test that setting the symmetry attributes raises AttributeError.
+            with self.assertRaises(AttributeError):
+                setattr(wing, "symmetric", False)
 
-        # Verify the original is unchanged.
-        self.assertEqual(original.symmetric, original_symmetric)
-        npt.assert_array_equal(original.symmetryNormal_G, original_symmetryNormal)
+            with self.assertRaises(AttributeError):
+                setattr(wing, "mirror_only", True)
 
-    def test_deepcopy_independence_modifying_original_mutable_attrs(self) -> None:
-        """Test that modifying mutable attributes on the original does not affect the
-        copy."""
-        original = self.type_4_wing
-        original._generate_mesh(4)
+            with self.assertRaises(AttributeError):
+                setattr(wing, "symmetryNormal_G", None)
 
-        copied = copy.deepcopy(original)
-        copied_symmetric = copied.symmetric
-        assert copied.symmetryNormal_G is not None
-        copied_symmetryNormal = copied.symmetryNormal_G.copy()
+            with self.assertRaises(AttributeError):
+                setattr(wing, "symmetryPoint_G_Cg", None)
 
-        # Modify mutable attributes on the original.
-        original.symmetric = not copied_symmetric
-        assert original.symmetryNormal_G is not None
-        original.symmetryNormal_G[0] = 999.0
+            # Test that the numpy arrays are read-only (raises ValueError on in-place
+            # mutation).
+            assert wing.symmetryNormal_G is not None
+            with self.assertRaises(ValueError):
+                wing.symmetryNormal_G[0] = 999.0
 
-        # Verify the copy is unchanged.
-        self.assertEqual(copied.symmetric, copied_symmetric)
-        npt.assert_array_equal(copied.symmetryNormal_G, copied_symmetryNormal)
+            assert wing.symmetryPoint_G_Cg is not None
+            with self.assertRaises(ValueError):
+                wing.symmetryPoint_G_Cg[0] = 999.0
+
+    def test_clear_symmetry(self) -> None:
+        """Test that _clear_symmetry clears the symmetry attributes and can only be
+        called before meshing."""
+        wing = geometry_fixtures.make_type_5_wing_fixture()
+        wing._clear_symmetry()
+
+        self.assertFalse(wing.symmetric)
+        self.assertFalse(wing.mirror_only)
+        self.assertIsNone(wing.symmetryNormal_G)
+        self.assertIsNone(wing.symmetryPoint_G_Cg)
+        for wing_cross_section in wing.wing_cross_sections:
+            self.assertIsNone(wing_cross_section.control_surface_symmetry_type)
+
+        # Test that clearing the symmetry of a meshed Wing raises AttributeError.
+        wing._generate_mesh(1)
+        with self.assertRaises(AttributeError):
+            wing._clear_symmetry()
+
+    def test_wake_points_are_read_only(self) -> None:
+        """Test that gridWrvp_GP1_CgP1 cannot be reassigned or modified in place."""
+        wing = self.type_1_wing
+        wing._generate_mesh(1)
+        assert wing.num_spanwise_panels is not None
+
+        with self.assertRaises(AttributeError):
+            setattr(wing, "gridWrvp_GP1_CgP1", None)
+
+        gridWrvp_GP1_CgP1 = np.zeros((2, wing.num_spanwise_panels + 1, 3), dtype=float)
+        wing._record_wake_points(gridWrvp_GP1_CgP1)
+
+        # The recorded ndarray is read only.
+        recordedGridWrvp_GP1_CgP1 = wing.gridWrvp_GP1_CgP1
+        assert recordedGridWrvp_GP1_CgP1 is not None
+        with self.assertRaises(ValueError):
+            recordedGridWrvp_GP1_CgP1[0, 0, 0] = 999.0
+
+        # The recorded ndarray shares no memory with the ndarray passed in.
+        gridWrvp_GP1_CgP1[0, 0, 0] = 999.0
+        self.assertEqual(recordedGridWrvp_GP1_CgP1[0, 0, 0], 0.0)
+
+    def test_record_wake_points_replaces(self) -> None:
+        """Test that _record_wake_points replaces the grid recorded before."""
+        wing = self.type_1_wing
+        wing._generate_mesh(1)
+        assert wing.num_spanwise_panels is not None
+
+        firstGridWrvp_GP1_CgP1 = np.zeros(
+            (2, wing.num_spanwise_panels + 1, 3), dtype=float
+        )
+        secondGridWrvp_GP1_CgP1 = np.ones(
+            (3, wing.num_spanwise_panels + 1, 3), dtype=float
+        )
+        wing._record_wake_points(firstGridWrvp_GP1_CgP1)
+        wing._record_wake_points(secondGridWrvp_GP1_CgP1)
+
+        npt.assert_array_equal(wing.gridWrvp_GP1_CgP1, secondGridWrvp_GP1_CgP1)
 
     def test_immutable_attributes_are_read_only(self) -> None:
         """Test that immutable Wing attributes cannot be modified."""
@@ -1672,10 +1719,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
-        list2 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
+        tuple1 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
+        tuple2 = wing.children_T_pas_Wn_Ler_to_Wcs_Lp
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_children_T_pas_Wcs_Lp_to_Wn_Ler_returns_same_object_on_repeated_access(
         self,
@@ -1684,10 +1731,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
-        list2 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
+        tuple1 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
+        tuple2 = wing.children_T_pas_Wcs_Lp_to_Wn_Ler
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_children_T_pas_G_Cg_to_Wcs_Lp_returns_same_object_on_repeated_access(
         self,
@@ -1696,10 +1743,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_G_Cg_to_Wcs_Lp
-        list2 = wing.children_T_pas_G_Cg_to_Wcs_Lp
+        tuple1 = wing.children_T_pas_G_Cg_to_Wcs_Lp
+        tuple2 = wing.children_T_pas_G_Cg_to_Wcs_Lp
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_children_T_pas_Wcs_Lp_to_G_Cg_returns_same_object_on_repeated_access(
         self,
@@ -1708,10 +1755,10 @@ class TestWingTransformationMatrixCaching(unittest.TestCase):
         wing = geometry_fixtures.make_type_1_wing_fixture()
         wing._generate_mesh(1)
 
-        list1 = wing.children_T_pas_Wcs_Lp_to_G_Cg
-        list2 = wing.children_T_pas_Wcs_Lp_to_G_Cg
+        tuple1 = wing.children_T_pas_Wcs_Lp_to_G_Cg
+        tuple2 = wing.children_T_pas_Wcs_Lp_to_G_Cg
 
-        self.assertIs(list1, list2)
+        self.assertIs(tuple1, tuple2)
 
     def test_transformation_matrices_are_read_only(self) -> None:
         """Test that transformation matrices are read only."""

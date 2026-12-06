@@ -670,7 +670,7 @@ class TestProcessSolverLoads(unittest.TestCase):
         # Populate the solver's Panels in the same order as its geometry collapsing
         # step: each Airplane's Wings' Panels, unraveled.
         global_panel_position = 0
-        for airplane in solver.airplanes:
+        for airplane in solver._airplanes:
             for wing in airplane.wings:
                 assert wing._panels is not None
                 for panel in np.ravel(wing._panels):

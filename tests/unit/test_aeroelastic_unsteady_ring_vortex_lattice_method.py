@@ -44,23 +44,10 @@ class TestAeroelasticUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
             ps.AeroelasticUnsteadyProblem,
         )
 
-    def test_aeroelastic_unsteady_problem_property_narrows_unsteady_problem(
-        self,
-    ) -> None:
-        """Test that the _aeroelastic_unsteady_problem property returns the same object
-        as unsteady_problem, narrowed to AeroelasticUnsteadyProblem."""
-        self.assertIs(
-            self.solver._aeroelastic_unsteady_problem, self.solver.unsteady_problem
-        )
-        self.assertIsInstance(
-            self.solver._aeroelastic_unsteady_problem,
-            ps.AeroelasticUnsteadyProblem,
-        )
-
     def test_num_panels_positive(self) -> None:
         """Test that num_panels is a positive integer."""
-        self.assertIsInstance(self.solver.num_panels, int)
-        self.assertGreater(self.solver.num_panels, 0)
+        self.assertIsInstance(self.solver._num_panels, int)
+        self.assertGreater(self.solver._num_panels, 0)
 
     def test_slep_point_indices_is_ndarray(self) -> None:
         """Test that _slep_point_indices is a numpy ndarray."""
@@ -84,7 +71,7 @@ class TestAeroelasticUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
 
     def test_moments_gp1_slep_initial_empty(self) -> None:
         """Test that moments_GP1_Slep is initially empty before any step."""
-        self.assertEqual(self.solver.moments_GP1_Slep.size, 0)
+        self.assertEqual(self.solver._moments_GP1_Slep.size, 0)
 
     def test_stack_slep_initial_empty(self) -> None:
         """Test that _stackSlep_GP1_CgP1 is initially empty before any step."""
@@ -94,7 +81,7 @@ class TestAeroelasticUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
         """Test that _reinitialize_step_arrays_hook fills all SLEP arrays with zeros."""
         self.solver._reinitialize_step_arrays_hook()
         arrays_to_check = [
-            self.solver.moments_GP1_Slep,
+            self.solver._moments_GP1_Slep,
             self.solver._stackSlep_GP1_CgP1,
         ]
         for arr in arrays_to_check:
@@ -105,9 +92,9 @@ class TestAeroelasticUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
         """Test that _reinitialize_step_arrays_hook creates arrays of shape (num_panels,
         3)."""
         self.solver._reinitialize_step_arrays_hook()
-        expected_shape = (self.solver.num_panels, 3)
+        expected_shape = (self.solver._num_panels, 3)
         arrays_to_check = [
-            self.solver.moments_GP1_Slep,
+            self.solver._moments_GP1_Slep,
             self.solver._stackSlep_GP1_CgP1,
         ]
         for arr in arrays_to_check:
@@ -116,13 +103,13 @@ class TestAeroelasticUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
 
     def test_slep_point_indices_length_equals_panel_count(self) -> None:
         """Test that _slep_point_indices has one entry per panel."""
-        self.assertEqual(len(self.solver._slep_point_indices), self.solver.num_panels)
+        self.assertEqual(len(self.solver._slep_point_indices), self.solver._num_panels)
 
     def test_slep_outboard_is_left_matches_wing_meshing(self) -> None:
         """Test that _slep_outboard_is_left has one boolean entry per panel and marks
         exactly the panels of mirror-meshed Wings."""
         self.assertEqual(
-            len(self.solver._slep_outboard_is_left), self.solver.num_panels
+            len(self.solver._slep_outboard_is_left), self.solver._num_panels
         )
         self.assertEqual(self.solver._slep_outboard_is_left.dtype, np.bool)
         expected = []

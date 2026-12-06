@@ -98,17 +98,15 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
         super().__init__(unsteady_problem=free_flight_unsteady_problem)
 
     @property
-    def _free_flight_unsteady_problem(self) -> _problems.FreeFlightUnsteadyProblem:
-        """The solver's FreeFlightUnsteadyProblem, narrowed from the inherited
-        unsteady_problem.
+    def unsteady_problem(self) -> _problems.FreeFlightUnsteadyProblem:
+        """The FreeFlightUnsteadyProblem this solver solves.
 
-        The inherited unsteady_problem slot is typed as the base CoreUnsteadyProblem so
-        the parent solver can hold any coupled problem. This solver's constructor only
-        accepts a FreeFlightUnsteadyProblem, so the cast here is safe.
-
-        :return: This solver's FreeFlightUnsteadyProblem.
+        :return: The FreeFlightUnsteadyProblem passed to this solver's constructor.
         """
-        return cast(_problems.FreeFlightUnsteadyProblem, self.unsteady_problem)
+        # The inherited _unsteady_problem slot is typed as the base CoreUnsteadyProblem
+        # so the parent solver can hold any coupled problem. This solver's constructor
+        # only accepts a FreeFlightUnsteadyProblem, so the cast is safe.
+        return cast(_problems.FreeFlightUnsteadyProblem, self._unsteady_problem)
 
     def _get_steady_problem_at(self, step: int) -> _problems.SteadyProblem:
         """Gets the SteadyProblem at a given time step.
@@ -160,7 +158,7 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
             first Airplane's geometry axes, observed from the Earth frame). Its units
             are in radians per second.
         """
-        omegas_GP1__E = self.current_operating_point.omegas_BP1__E * BP1_TO_GP1_FLIP
+        omegas_GP1__E = self._current_operating_point.omegas_BP1__E * BP1_TO_GP1_FLIP
         return cast(np.ndarray, np.deg2rad(omegas_GP1__E))
 
     def _convectionOmegasRad_GP1__E(self) -> np.ndarray:
@@ -198,12 +196,12 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
         of the step being solved, as they are when the run loop invokes the step solve.
 
         The wake-grid induced velocity is recomputed by the official wake build after
-        the solve accepts, so its singularity events are logged there; the throwaway
+        the solve accepts, so its singularity events are logged there. The throwaway
         counters here are not logged.
 
         :param next_steady_problem: The transient SteadyProblem for the next step, built
             over a scratch copy of the prescribed next-step Airplane. Its OperatingPoint
-            is a placeholder; the trial OperatingPoint is supplied per trial to
+            is a placeholder. The trial OperatingPoint is supplied per trial to
             _evaluate_trial_aero_loads.
         :return: None
         """
@@ -272,9 +270,9 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
         # induced transport is the frozen precompute from _freeze_substep.
         current_problem = self._get_steady_problem_at(step)
         self._current_step = step
-        self.current_airplanes = current_problem.airplanes
-        self.current_operating_point = current_problem.operating_point
-        self._currentVInf_GP1__E = self.current_operating_point.vInf_GP1__E
+        self._current_airplanes = current_problem.airplanes
+        self._current_operating_point = current_problem.operating_point
+        self._currentVInf_GP1__E = self._current_operating_point.vInf_GP1__E
         self._current_bound_vortex_strengths = self._substep_gamma_n
         self._populate_next_airplanes_wake_vortex_points(
             self._substepStackVIndGridWrvp_GP1__E
@@ -286,13 +284,13 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
         # and the current OperatingPoint is the trial. The unsteady load term
         # differences the solved strengths against the snapshot strengths.
         self._current_step = next_step
-        self.current_airplanes = self._get_steady_problem_at(next_step).airplanes
-        self.current_operating_point = trial_operating_point
-        self._currentVInf_GP1__E = self.current_operating_point.vInf_GP1__E
+        self._current_airplanes = self._get_steady_problem_at(next_step).airplanes
+        self._current_operating_point = trial_operating_point
+        self._currentVInf_GP1__E = self._current_operating_point.vInf_GP1__E
         self._last_bound_vortex_strengths = self._substep_gamma_n
         self._evaluate_step_aerodynamics()
 
-        return self.current_airplanes[0]
+        return self._current_airplanes[0]
 
     def _restore_substep(self, step: int) -> None:
         """Restores the solver's current-step state after a strongly coupled step solve.
@@ -314,9 +312,9 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
 
         current_problem = self._get_steady_problem_at(step)
         self._current_step = step
-        self.current_airplanes = current_problem.airplanes
-        self.current_operating_point = current_problem.operating_point
-        self._currentVInf_GP1__E = self.current_operating_point.vInf_GP1__E
+        self._current_airplanes = current_problem.airplanes
+        self._current_operating_point = current_problem.operating_point
+        self._currentVInf_GP1__E = self._current_operating_point.vInf_GP1__E
         self._last_bound_vortex_strengths = self._substep_gamma_n_minus_1
         self._evaluate_step_aerodynamics()
 

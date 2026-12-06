@@ -1827,14 +1827,14 @@ class AeroelasticUnsteadyProblem(CoupledUnsteadyProblem):
         :param num_chordwise_panels: Number of chordwise panel rows.
         :param num_spanwise_panels: Number of spanwise panel rows.
         :param num_panels: Total number of panels (num_chordwise * num_spanwise).
-        :param panel_offset: The flat panel index offset into solver.moments_GP1_Slep at
-            which this Wing's data begins.
+        :param panel_offset: The flat panel index offset into solver._moments_GP1_Slep
+            at which this Wing's data begins.
         :return: A (num_chordwise_panels, num_spanwise_panels, 3) ndarray of aerodynamic
             moments (in the first Airplane's geometry axes, each relative to its strip's
             leading edge point).
         """
         aeroMoments_GP1_Slep = np.array(
-            solver.moments_GP1_Slep[panel_offset : panel_offset + num_panels]
+            solver._moments_GP1_Slep[panel_offset : panel_offset + num_panels]
         ).reshape(num_chordwise_panels, num_spanwise_panels, 3)
         return aeroMoments_GP1_Slep
 

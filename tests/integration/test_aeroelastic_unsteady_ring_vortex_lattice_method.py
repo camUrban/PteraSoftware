@@ -339,7 +339,7 @@ class TestAeroelasticUnsteadySolverKatzForceMethod(unittest.TestCase):
             expected_time_series_length,
         )
 
-        slep_moment_magnitude = float(np.max(np.abs(self.solver.moments_GP1_Slep)))
+        slep_moment_magnitude = float(np.max(np.abs(self.solver._moments_GP1_Slep)))
         self.assertGreater(slep_moment_magnitude, 0.0)
 
         deformation_magnitude = float(

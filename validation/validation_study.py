@@ -436,12 +436,13 @@ GREEN_LEADING_AREA = 0.071 * 0.015
 # experimental results directly. It was run with only final results, so it holds loads
 # only for the time steps in the final flap, from its first results step onward. That is
 # the only flap the comparison uses.
-first_results_step = converged_solver.first_results_step
+converged_problem = converged_solver.unsteady_problem
+first_results_step = converged_problem.first_results_step
 
 # Create a variable to hold the time in seconds at each of the time steps with results.
 times = (
-    np.arange(first_results_step, converged_solver.num_steps)
-    * converged_solver.delta_time
+    np.arange(first_results_step, converged_problem.num_steps)
+    * converged_problem.delta_time
 )
 
 # Discretize the time period of the final flap analyzed into 100 steps. Store this to a

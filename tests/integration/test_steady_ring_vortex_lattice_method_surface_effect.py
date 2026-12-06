@@ -47,8 +47,8 @@ class TestSteadyRingVortexLatticeMethodSurfaceEffect(unittest.TestCase):
 
         :return: None
         """
-        surface_effect_airplane = self.surface_effect_solver.airplanes[0]
-        free_air_airplane = self.free_air_solver.airplanes[0]
+        surface_effect_airplane = self.surface_effect_solver._airplanes[0]
+        free_air_airplane = self.free_air_solver._airplanes[0]
         assert surface_effect_airplane.forceCoefficients_W is not None
         assert free_air_airplane.forceCoefficients_W is not None
 
@@ -68,8 +68,8 @@ class TestSteadyRingVortexLatticeMethodSurfaceEffect(unittest.TestCase):
 
         :return: None
         """
-        surface_effect_airplane = self.surface_effect_solver.airplanes[0]
-        free_air_airplane = self.free_air_solver.airplanes[0]
+        surface_effect_airplane = self.surface_effect_solver._airplanes[0]
+        free_air_airplane = self.free_air_solver._airplanes[0]
         assert surface_effect_airplane.forceCoefficients_W is not None
         assert free_air_airplane.forceCoefficients_W is not None
 

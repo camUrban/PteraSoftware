@@ -116,7 +116,7 @@ class TestUnsteadyRingVortexLatticeMethodStaticGeometry(unittest.TestCase):
         :return: None
         """
         this_solver = self.unsteady_ring_vortex_lattice_method_validation_solver
-        self.assertGreater(len(this_solver.listStackFrwrvp_GP1_CgP1[2]), 0)
+        self.assertGreater(len(this_solver._listStackFrwrvp_GP1_CgP1[2]), 0)
 
         with patch.object(pv.Plotter, "show") as mock_show:
             this_solver.diagram(step=2, simplify_vortices=True)
@@ -163,7 +163,9 @@ class TestUnsteadyRingVortexLatticeMethodStaticGeometry(unittest.TestCase):
 
         :return: None
         """
-        num_steps = self.unsteady_ring_vortex_lattice_method_validation_solver.num_steps
+        num_steps = (
+            self.unsteady_ring_vortex_lattice_method_validation_solver._num_steps
+        )
         for step in [num_steps, -num_steps - 1]:
             with self.subTest(step=step):
                 with self.assertRaises(ValueError):

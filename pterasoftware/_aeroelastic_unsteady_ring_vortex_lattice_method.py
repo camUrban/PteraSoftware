@@ -32,18 +32,18 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
 
     **Structural coupling output:**
 
-    moments_GP1_Slep is the solver's one public SLEP attribute: a (num_panels, 3)
-    ndarray of floats representing the moments (in the first Airplane's geometry axes,
-    each relative to its panel's strip leading edge point) on every Panel at the current
-    time step, which the AeroelasticUnsteadyProblem's structural solve reads as its
-    aerodynamic forcing. The SLEP index mapping and the relative-position arrays that
-    produce it are private working state.
+    The solver computes a (num_panels, 3) ndarray of floats representing the moments (in
+    the first Airplane's geometry axes, each relative to its panel's strip leading edge
+    point) on every Panel at the current time step, which the
+    AeroelasticUnsteadyProblem's structural solve reads as its aerodynamic forcing. That
+    ndarray, the SLEP index mapping, and the relative-position arrays that produce it
+    are internal working state.
     """
 
     __slots__ = (
         "_slep_point_indices",
         "_slep_outboard_is_left",
-        "moments_GP1_Slep",
+        "_moments_GP1_Slep",
         "_stackSlep_GP1_CgP1",
     )
 
@@ -108,29 +108,37 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
         # its panel's strip leading edge point) on every Panel, and each Panel's own
         # strip's leading edge point (in the first Airplane's geometry axes, relative to
         # the first Airplane's CG).
-        self.moments_GP1_Slep: np.ndarray = np.empty(0, dtype=float)
+        self._moments_GP1_Slep: np.ndarray = np.empty(0, dtype=float)
         self._stackSlep_GP1_CgP1: np.ndarray = np.empty(0, dtype=float)
+
+    @property
+    def unsteady_problem(self) -> _problems.AeroelasticUnsteadyProblem:
+        """The AeroelasticUnsteadyProblem this solver solves.
+
+        :return: The AeroelasticUnsteadyProblem passed to this solver's constructor.
+        """
+        return self._aeroelastic_unsteady_problem
 
     @property
     def _aeroelastic_unsteady_problem(self) -> _problems.AeroelasticUnsteadyProblem:
         """The solver's AeroelasticUnsteadyProblem, narrowed from the inherited
-        unsteady_problem.
+        _unsteady_problem slot.
 
-        The inherited unsteady_problem slot is typed as the base CoreUnsteadyProblem so
+        The inherited _unsteady_problem slot is typed as the base CoreUnsteadyProblem so
         the parent solver can hold any coupled problem. This solver's constructor only
         accepts an AeroelasticUnsteadyProblem, so the cast here is safe.
 
         :return: This solver's AeroelasticUnsteadyProblem.
         """
-        return cast(_problems.AeroelasticUnsteadyProblem, self.unsteady_problem)
+        return cast(_problems.AeroelasticUnsteadyProblem, self._unsteady_problem)
 
     def _reinitialize_step_arrays_hook(self) -> None:
         """Reinitialize SLEP arrays at the start of each time step.
 
         :return: None
         """
-        self.moments_GP1_Slep = np.zeros((self.num_panels, 3), dtype=float)
-        self._stackSlep_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        self._moments_GP1_Slep = np.zeros((self._num_panels, 3), dtype=float)
+        self._stackSlep_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
 
     def _process_panel_loads_hook(
         self,
@@ -142,7 +150,7 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
 
         This hook extends the parent class's load processing by computing the moments
         (in the first Airplane's geometry axes, each relative to its panel's strip
-        leading edge point) on every Panel and storing them in self.moments_GP1_Slep,
+        leading edge point) on every Panel and storing them in self._moments_GP1_Slep,
         which the AeroelasticUnsteadyProblem's structural solve reads as its aerodynamic
         forcing.
 
@@ -163,7 +171,7 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
         """
         self._populate_slep_positions()
 
-        self.moments_GP1_Slep = moments_GP1_CgP1 - _functions.numba_1d_explicit_cross(
+        self._moments_GP1_Slep = moments_GP1_CgP1 - _functions.numba_1d_explicit_cross(
             self._stackSlep_GP1_CgP1, forces_GP1
         )
 
@@ -182,7 +190,7 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
         # Stage each Panel's outboard front point. Only the first-chordwise-row entries
         # are consumed by the gather below, since every strip's SLEP is a first-row
         # Panel's corner.
-        outboardFrontPoints_GP1_CgP1 = np.zeros((self.num_panels, 3), dtype=float)
+        outboardFrontPoints_GP1_CgP1 = np.zeros((self._num_panels, 3), dtype=float)
         for panel_num, panel in enumerate(self._panels):
             if self._slep_outboard_is_left[panel_num]:
                 outboardFrontPoints_GP1_CgP1[panel_num] = panel.Flpp_GP1_CgP1

@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, NamedTuple, cast
+from typing import TYPE_CHECKING, Literal, NamedTuple
 
 import matplotlib.colors
 import matplotlib.font_manager
@@ -323,8 +323,8 @@ def resolve_playback(
         one frame per second of playback, or so fast that it would save fewer than two
         frames in total.
     """
-    delta_time = unsteady_solver.delta_time
-    num_steps = unsteady_solver.num_steps
+    delta_time = unsteady_solver._delta_time
+    num_steps = unsteady_solver._num_steps
     if speed is None:
         speed = min(1.0, MAX_FRAME_RATE * delta_time)
 
@@ -2898,14 +2898,8 @@ def get_mujoco_render_geometry(
         the body geoms, whose meshes are in the first Airplane's body axes, relative to
         the first Airplane's CG.
     """
-    # The solver stores its problem widened to the core type, and its initialization
-    # validates that the problem is a FreeFlightUnsteadyProblem, so the cast narrows
-    # without a runtime check.
-    free_flight_unsteady_problem = cast(
-        "_problems.FreeFlightUnsteadyProblem", free_flight_solver.unsteady_problem
-    )
     extracted_render_geoms = (
-        free_flight_unsteady_problem._mujoco_model.get_render_geometry()
+        free_flight_solver.unsteady_problem._mujoco_model.get_render_geometry()
     )
 
     # Compute each geom's shading normals here, once, splitting the sharp edges so the
@@ -3108,10 +3102,10 @@ def get_wake_ring_vortex_surfaces(
     :return: The PolyData representation of the wake ring vortices.
     """
     num_wake_ring_vortices = solver._list_num_wake_vortices[step]
-    stackFrwrvp_GP1_CgP1 = solver.listStackFrwrvp_GP1_CgP1[step]
-    stackFlwrvp_GP1_CgP1 = solver.listStackFlwrvp_GP1_CgP1[step]
-    stackBlwrvp_GP1_CgP1 = solver.listStackBlwrvp_GP1_CgP1[step]
-    stackBrwrvp_GP1_CgP1 = solver.listStackBrwrvp_GP1_CgP1[step]
+    stackFrwrvp_GP1_CgP1 = solver._listStackFrwrvp_GP1_CgP1[step]
+    stackFlwrvp_GP1_CgP1 = solver._listStackFlwrvp_GP1_CgP1[step]
+    stackBlwrvp_GP1_CgP1 = solver._listStackBlwrvp_GP1_CgP1[step]
+    stackBrwrvp_GP1_CgP1 = solver._listStackBrwrvp_GP1_CgP1[step]
 
     # Interleave the four corner stacks so each wake ring vortex's vertices are wound
     # front left, front right, back right, and back left. Every corner stack is a

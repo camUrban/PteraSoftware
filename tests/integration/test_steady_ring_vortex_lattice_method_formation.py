@@ -42,7 +42,7 @@ class TestSteadyRingVortexLatticeMethodFormation(unittest.TestCase):
         :return: None
         """
         first_airplane, second_airplane = (
-            self.steady_ring_vortex_lattice_method_formation_solver.airplanes
+            self.steady_ring_vortex_lattice_method_formation_solver._airplanes
         )
 
         for attribute_name in ("forces_G", "moments_G_Cg", "moments_W_Cg"):
@@ -76,10 +76,10 @@ class TestSteadyRingVortexLatticeMethodFormation(unittest.TestCase):
         :return: None
         """
         second_airplane = (
-            self.steady_ring_vortex_lattice_method_formation_solver.airplanes[1]
+            self.steady_ring_vortex_lattice_method_formation_solver._airplanes[1]
         )
         operating_point = (
-            self.steady_ring_vortex_lattice_method_formation_solver.operating_point
+            self.steady_ring_vortex_lattice_method_formation_solver._operating_point
         )
 
         assert second_airplane.forces_G is not None
@@ -104,7 +104,7 @@ class TestSteadyRingVortexLatticeMethodFormation(unittest.TestCase):
         :return: None
         """
         first_airplane = (
-            self.steady_ring_vortex_lattice_method_formation_solver.airplanes[0]
+            self.steady_ring_vortex_lattice_method_formation_solver._airplanes[0]
         )
 
         assert first_airplane.moments_W_Cg is not None

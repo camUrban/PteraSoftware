@@ -187,10 +187,10 @@ CHUNKED_SLOTS: tuple[tuple[type, tuple[str, ...]], ...] = (
             "_list_num_wake_vortices",
             "_list_wake_vortex_strengths",
             "_list_wake_r_c0s",
-            "listStackBrwrvp_GP1_CgP1",
-            "listStackFrwrvp_GP1_CgP1",
-            "listStackFlwrvp_GP1_CgP1",
-            "listStackBlwrvp_GP1_CgP1",
+            "_listStackBrwrvp_GP1_CgP1",
+            "_listStackFrwrvp_GP1_CgP1",
+            "_listStackFlwrvp_GP1_CgP1",
+            "_listStackBlwrvp_GP1_CgP1",
         ),
     ),
     (UnsteadyProblem, ("_steady_problems",)),
@@ -661,7 +661,7 @@ def collect_chunked_sequences(obj: object) -> list[tuple[str, object, str]]:
     """
     owners: list[tuple[str, object]] = [("", obj)]
     if isinstance(obj, UnsteadyRingVortexLatticeMethodSolver):
-        owners.append(("unsteady_problem", obj.unsteady_problem))
+        owners.append(("_unsteady_problem", obj._unsteady_problem))
 
     sequences: list[tuple[str, object, str]] = []
     for owner_path, owner in owners:

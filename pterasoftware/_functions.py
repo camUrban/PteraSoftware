@@ -192,7 +192,7 @@ def calculate_streamlines(
     # Initialize a ndarray to hold this solver's grid of streamline points (in the first
     # Airplane's geometry axes, relative to the first Airplane's CG).
     assert solver._stackSeedPoints_GP1_CgP1 is not None
-    solver.gridStreamlinePoints_GP1_CgP1 = np.expand_dims(
+    solver._gridStreamlinePoints_GP1_CgP1 = np.expand_dims(
         solver._stackSeedPoints_GP1_CgP1, axis=0
     )
 
@@ -202,7 +202,7 @@ def calculate_streamlines(
     for step in range(num_steps):
         # Get the previous row of streamline points (in the first Airplane's geometry
         # axes, relative to the first Airplane's CG).
-        lastRowStackStreamlinePoints_GP1_CgP1 = solver.gridStreamlinePoints_GP1_CgP1[
+        lastRowStackStreamlinePoints_GP1_CgP1 = solver._gridStreamlinePoints_GP1_CgP1[
             -1, :, :
         ]
 
@@ -223,9 +223,9 @@ def calculate_streamlines(
 
         # Stack the new row of streamline points to the bottom of the ndarray of
         # streamline points.
-        solver.gridStreamlinePoints_GP1_CgP1 = np.vstack(
+        solver._gridStreamlinePoints_GP1_CgP1 = np.vstack(
             (
-                solver.gridStreamlinePoints_GP1_CgP1,
+                solver._gridStreamlinePoints_GP1_CgP1,
                 np.expand_dims(newRowStackStreamlinePoints_GP1_CgP1, axis=0),
             )
         )
@@ -284,10 +284,10 @@ def process_solver_loads(
             _steady_ring_vortex_lattice_method.SteadyRingVortexLatticeMethodSolver,
         ),
     ):
-        assert solver.airplanes is not None
-        these_airplanes = solver.airplanes
-        assert solver.operating_point is not None
-        this_operating_point = solver.operating_point
+        assert solver._airplanes is not None
+        these_airplanes = solver._airplanes
+        assert solver._operating_point is not None
+        this_operating_point = solver._operating_point
     elif isinstance(
         solver,
         _unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver,
@@ -303,17 +303,17 @@ def process_solver_loads(
             f"UnsteadyRingVortexLatticeMethodSolver."
         )
 
-    if stackPanelForces_GP1.shape[0] != solver.num_panels:
+    if stackPanelForces_GP1.shape[0] != solver._num_panels:
         raise ValueError(
             f"The first dimension of stackPanelForces_GP1 must equal "
-            f"solver.num_panels ({solver.num_panels}), "
+            f"solver._num_panels ({solver._num_panels}), "
             f"got {stackPanelForces_GP1.shape[0]}."
         )
 
-    if stackPanelMoments_GP1_CgP1.shape[0] != solver.num_panels:
+    if stackPanelMoments_GP1_CgP1.shape[0] != solver._num_panels:
         raise ValueError(
             f"The first dimension of stackPanelMoments_GP1_CgP1 must equal "
-            f"solver.num_panels ({solver.num_panels}), "
+            f"solver._num_panels ({solver._num_panels}), "
             f"got {stackPanelMoments_GP1_CgP1.shape[0]}."
         )
 
@@ -340,8 +340,8 @@ def process_solver_loads(
         panel.moments_W_CgP1 = theseMoments_W_CgP1
 
     # Initialize ndarrays to hold each Airplane's loads.
-    stackAirplaneForces_GP1 = np.zeros((solver.num_airplanes, 3), dtype=float)
-    stackAirplaneMoments_GP1_CgP1 = np.zeros((solver.num_airplanes, 3), dtype=float)
+    stackAirplaneForces_GP1 = np.zeros((solver._num_airplanes, 3), dtype=float)
+    stackAirplaneMoments_GP1_CgP1 = np.zeros((solver._num_airplanes, 3), dtype=float)
 
     # Iterate through each Airplane and find the total loads on each by summing up the
     # contributions from its Panels.
@@ -506,43 +506,43 @@ def update_ring_vortex_solvers_panel_attributes(
     # Bound ring vortex corner points. The right leg goes from the back right corner to
     # the front right corner, the front leg from front right to front left, the left leg
     # from front left to back left, and the back leg from back left to back right.
-    assert ring_vortex_solver.stackBrbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackBrbrvp_GP1_CgP1[global_panel_position, :] = Brrvp_GP1_CgP1
-    assert ring_vortex_solver.stackFrbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackFrbrvp_GP1_CgP1[global_panel_position, :] = Frrvp_GP1_CgP1
-    assert ring_vortex_solver.stackFlbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackFlbrvp_GP1_CgP1[global_panel_position, :] = Flrvp_GP1_CgP1
-    assert ring_vortex_solver.stackBlbrvp_GP1_CgP1 is not None
-    ring_vortex_solver.stackBlbrvp_GP1_CgP1[global_panel_position, :] = Blrvp_GP1_CgP1
+    assert ring_vortex_solver._stackBrbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackBrbrvp_GP1_CgP1[global_panel_position, :] = Brrvp_GP1_CgP1
+    assert ring_vortex_solver._stackFrbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackFrbrvp_GP1_CgP1[global_panel_position, :] = Frrvp_GP1_CgP1
+    assert ring_vortex_solver._stackFlbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackFlbrvp_GP1_CgP1[global_panel_position, :] = Flrvp_GP1_CgP1
+    assert ring_vortex_solver._stackBlbrvp_GP1_CgP1 is not None
+    ring_vortex_solver._stackBlbrvp_GP1_CgP1[global_panel_position, :] = Blrvp_GP1_CgP1
 
     # Bound line vortex leg center points and direction vectors, derived from the corner
     # points.
-    assert ring_vortex_solver.stackCblvpr_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpr_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpr_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpr_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Brrvp_GP1_CgP1 + Frrvp_GP1_CgP1
     )
     assert ring_vortex_solver._stackRbrv_GP1 is not None
     ring_vortex_solver._stackRbrv_GP1[global_panel_position, :] = (
         Frrvp_GP1_CgP1 - Brrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackCblvpf_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpf_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpf_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpf_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Frrvp_GP1_CgP1 + Flrvp_GP1_CgP1
     )
     assert ring_vortex_solver._stackFbrv_GP1 is not None
     ring_vortex_solver._stackFbrv_GP1[global_panel_position, :] = (
         Flrvp_GP1_CgP1 - Frrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackCblvpl_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpl_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpl_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpl_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Flrvp_GP1_CgP1 + Blrvp_GP1_CgP1
     )
     assert ring_vortex_solver._stackLbrv_GP1 is not None
     ring_vortex_solver._stackLbrv_GP1[global_panel_position, :] = (
         Blrvp_GP1_CgP1 - Flrvp_GP1_CgP1
     )
-    assert ring_vortex_solver.stackCblvpb_GP1_CgP1 is not None
-    ring_vortex_solver.stackCblvpb_GP1_CgP1[global_panel_position, :] = 0.5 * (
+    assert ring_vortex_solver._stackCblvpb_GP1_CgP1 is not None
+    ring_vortex_solver._stackCblvpb_GP1_CgP1[global_panel_position, :] = 0.5 * (
         Blrvp_GP1_CgP1 + Brrvp_GP1_CgP1
     )
     assert ring_vortex_solver._stackBbrv_GP1 is not None

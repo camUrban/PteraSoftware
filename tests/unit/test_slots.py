@@ -1621,21 +1621,21 @@ class TestSteadyHorseshoeSolverSlots(unittest.TestCase):
 
     def test_property_access(self) -> None:
         """Test that all attributes remain accessible after adding __slots__."""
-        self.assertIsInstance(self.solver.airplanes, tuple)
-        self.assertGreaterEqual(len(self.solver.airplanes), 1)
+        self.assertIsInstance(self.solver._airplanes, tuple)
+        self.assertGreaterEqual(len(self.solver._airplanes), 1)
         self.assertIsInstance(
-            self.solver.operating_point,
+            self.solver._operating_point,
             ps.OperatingPoint,
         )
-        self.assertIsInstance(self.solver.reynolds_numbers, tuple)
-        self.assertIsInstance(self.solver.num_airplanes, int)
-        self.assertIsInstance(self.solver.num_panels, int)
+        self.assertIsInstance(self.solver._reynolds_numbers, tuple)
+        self.assertIsInstance(self.solver._num_airplanes, int)
+        self.assertIsInstance(self.solver._num_panels, int)
         self.assertIsInstance(self.solver._vInf_GP1__E, np.ndarray)
         self.assertIsInstance(self.solver._stackFreestreamWingInfluences__E, np.ndarray)
         self.assertIsInstance(self.solver._stackUnitNormals_GP1, np.ndarray)
         self.assertIsInstance(self.solver._panels, np.ndarray)
         self.assertIsInstance(self.solver._stackSeedPoints_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.gridStreamlinePoints_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._gridStreamlinePoints_GP1_CgP1, np.ndarray)
         self.assertFalse(self.solver.ran)
 
     def test_deepcopy(self) -> None:
@@ -1646,8 +1646,8 @@ class TestSteadyHorseshoeSolverSlots(unittest.TestCase):
         self.assertIsNot(copied, self.solver)
 
         # Verify attribute values match.
-        self.assertEqual(copied.num_panels, self.solver.num_panels)
-        self.assertEqual(copied.num_airplanes, self.solver.num_airplanes)
+        self.assertEqual(copied._num_panels, self.solver._num_panels)
+        self.assertEqual(copied._num_airplanes, self.solver._num_airplanes)
         self.assertEqual(copied.ran, self.solver.ran)
         npt.assert_array_equal(copied._vInf_GP1__E, self.solver._vInf_GP1__E)
 
@@ -1683,31 +1683,31 @@ class TestSteadyRingSolverSlots(unittest.TestCase):
 
     def test_property_access(self) -> None:
         """Test that all attributes remain accessible after adding __slots__."""
-        self.assertIsInstance(self.solver.airplanes, tuple)
-        self.assertGreaterEqual(len(self.solver.airplanes), 1)
+        self.assertIsInstance(self.solver._airplanes, tuple)
+        self.assertGreaterEqual(len(self.solver._airplanes), 1)
         self.assertIsInstance(
-            self.solver.operating_point,
+            self.solver._operating_point,
             ps.OperatingPoint,
         )
-        self.assertIsInstance(self.solver.reynolds_numbers, tuple)
-        self.assertIsInstance(self.solver.num_airplanes, int)
-        self.assertIsInstance(self.solver.num_panels, int)
+        self.assertIsInstance(self.solver._reynolds_numbers, tuple)
+        self.assertIsInstance(self.solver._num_airplanes, int)
+        self.assertIsInstance(self.solver._num_panels, int)
         self.assertIsInstance(self.solver._vInf_GP1__E, np.ndarray)
         self.assertIsInstance(self.solver._stackFreestreamWingInfluences__E, np.ndarray)
         self.assertIsInstance(self.solver._stackUnitNormals_GP1, np.ndarray)
         self.assertIsInstance(self.solver._panels, np.ndarray)
         self.assertIsInstance(self.solver._panel_areas, np.ndarray)
         self.assertIsInstance(self.solver._stackCpp_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.stackBrbrvp_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.stackFrbrvp_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.stackFlbrvp_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.stackBlbrvp_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._stackBrbrvp_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._stackFrbrvp_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._stackFlbrvp_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._stackBlbrvp_GP1_CgP1, np.ndarray)
         self.assertIsInstance(self.solver._panel_is_trailing_edge, np.ndarray)
         self.assertIsInstance(self.solver._panel_is_leading_edge, np.ndarray)
         self.assertIsInstance(self.solver._panel_is_left_edge, np.ndarray)
         self.assertIsInstance(self.solver._panel_is_right_edge, np.ndarray)
         self.assertIsInstance(self.solver._stackSeedPoints_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.gridStreamlinePoints_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._gridStreamlinePoints_GP1_CgP1, np.ndarray)
         self.assertFalse(self.solver.ran)
 
     def test_deepcopy(self) -> None:
@@ -1718,8 +1718,8 @@ class TestSteadyRingSolverSlots(unittest.TestCase):
         self.assertIsNot(copied, self.solver)
 
         # Verify attribute values match.
-        self.assertEqual(copied.num_panels, self.solver.num_panels)
-        self.assertEqual(copied.num_airplanes, self.solver.num_airplanes)
+        self.assertEqual(copied._num_panels, self.solver._num_panels)
+        self.assertEqual(copied._num_airplanes, self.solver._num_airplanes)
         self.assertEqual(copied.ran, self.solver.ran)
         npt.assert_array_equal(copied._vInf_GP1__E, self.solver._vInf_GP1__E)
 
@@ -1761,13 +1761,13 @@ class TestUnsteadyRingSolverSlots(unittest.TestCase):
             self.solver.unsteady_problem,
             ps.UnsteadyProblem,
         )
-        self.assertIsInstance(self.solver.num_steps, int)
-        self.assertIsInstance(self.solver.delta_time, float)
-        self.assertIsInstance(self.solver.first_results_step, int)
-        self.assertIsInstance(self.solver.num_airplanes, int)
-        self.assertIsInstance(self.solver.num_panels, int)
+        self.assertIsInstance(self.solver._num_steps, int)
+        self.assertIsInstance(self.solver._delta_time, float)
+        self.assertIsInstance(self.solver._first_results_step, int)
+        self.assertIsInstance(self.solver._num_airplanes, int)
+        self.assertIsInstance(self.solver._num_panels, int)
         self.assertIsInstance(self.solver.steady_problems, tuple)
-        self.assertEqual(len(self.solver.steady_problems), self.solver.num_steps)
+        self.assertEqual(len(self.solver.steady_problems), self.solver._num_steps)
         self.assertIsInstance(
             self.solver._current_operating_point,
             ps.OperatingPoint,
@@ -1781,12 +1781,12 @@ class TestUnsteadyRingSolverSlots(unittest.TestCase):
         self.assertIsInstance(self.solver._panel_is_left_edge, np.ndarray)
         self.assertIsInstance(self.solver._panel_is_right_edge, np.ndarray)
         self.assertIsInstance(self.solver._list_num_wake_vortices, list)
-        self.assertIsInstance(self.solver.listStackBrwrvp_GP1_CgP1, list)
-        self.assertIsInstance(self.solver.listStackFrwrvp_GP1_CgP1, list)
-        self.assertIsInstance(self.solver.listStackFlwrvp_GP1_CgP1, list)
-        self.assertIsInstance(self.solver.listStackBlwrvp_GP1_CgP1, list)
+        self.assertIsInstance(self.solver._listStackBrwrvp_GP1_CgP1, list)
+        self.assertIsInstance(self.solver._listStackFrwrvp_GP1_CgP1, list)
+        self.assertIsInstance(self.solver._listStackFlwrvp_GP1_CgP1, list)
+        self.assertIsInstance(self.solver._listStackBlwrvp_GP1_CgP1, list)
         self.assertIsInstance(self.solver._stackSeedPoints_GP1_CgP1, np.ndarray)
-        self.assertIsInstance(self.solver.gridStreamlinePoints_GP1_CgP1, np.ndarray)
+        self.assertIsInstance(self.solver._gridStreamlinePoints_GP1_CgP1, np.ndarray)
         self.assertFalse(self.solver.ran)
 
     def test_deepcopy(self) -> None:
@@ -1797,10 +1797,10 @@ class TestUnsteadyRingSolverSlots(unittest.TestCase):
         self.assertIsNot(copied, self.solver)
 
         # Verify attribute values match.
-        self.assertEqual(copied.num_panels, self.solver.num_panels)
-        self.assertEqual(copied.num_airplanes, self.solver.num_airplanes)
-        self.assertEqual(copied.num_steps, self.solver.num_steps)
-        self.assertEqual(copied.delta_time, self.solver.delta_time)
+        self.assertEqual(copied._num_panels, self.solver._num_panels)
+        self.assertEqual(copied._num_airplanes, self.solver._num_airplanes)
+        self.assertEqual(copied._num_steps, self.solver._num_steps)
+        self.assertEqual(copied._delta_time, self.solver._delta_time)
         self.assertEqual(copied.ran, self.solver.ran)
 
         # Verify objects are independent.
@@ -2111,7 +2111,7 @@ class TestAeroelasticUnsteadyRingSolverSlots(unittest.TestCase):
             ps.AeroelasticUnsteadyProblem,
         )
         self.assertIsInstance(self.solver._slep_point_indices, np.ndarray)
-        self.assertIsInstance(self.solver.moments_GP1_Slep, np.ndarray)
+        self.assertIsInstance(self.solver._moments_GP1_Slep, np.ndarray)
         self.assertIsInstance(self.solver._stackSlep_GP1_CgP1, np.ndarray)
 
     def test_deepcopy(self) -> None:

@@ -108,7 +108,7 @@ class TestWakeTruncation(unittest.TestCase):
         """Test that the truncated simulation's wake has exactly max_wake_rows chordwise
         rows at the final time step."""
         solver = self.truncated_solver
-        final_step = solver.num_steps - 1
+        final_step = solver._num_steps - 1
 
         # Total spanwise panel count summed over all wings of all airplanes.
         total_spanwise_panels = 0
@@ -126,8 +126,8 @@ class TestWakeTruncation(unittest.TestCase):
     def test_non_truncated_wake_is_larger(self) -> None:
         """Test that the non truncated simulation's wake has more chordwise rows than
         the truncated simulation's wake at the final time step."""
-        non_truncated_final_step = self.non_truncated_solver.num_steps - 1
-        truncated_final_step = self.truncated_solver.num_steps - 1
+        non_truncated_final_step = self.non_truncated_solver._num_steps - 1
+        truncated_final_step = self.truncated_solver._num_steps - 1
 
         non_truncated_num_wake_vortices = (
             self.non_truncated_solver._list_num_wake_vortices[non_truncated_final_step]
@@ -157,7 +157,7 @@ class TestWakeTruncation(unittest.TestCase):
     def test_pre_allocated_wake_arrays_capped(self) -> None:
         """Test that the truncated solver's pre-allocated wake arrays are correctly
         sized with truncation."""
-        num_steps = self.truncated_solver.num_steps
+        num_steps = self.truncated_solver._num_steps
 
         # After the wake reaches max_wake_rows, the number of wake vortices should
         # plateau.

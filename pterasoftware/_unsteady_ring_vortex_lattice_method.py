@@ -378,7 +378,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         This read-only view always reflects the live state of the underlying
         UnsteadyProblem. For a standard UnsteadyProblem the tuple is fixed over the
-        solver's lifetime; for a coupled problem it grows as each step is initialized
+        solver's lifetime. For a coupled problem it grows as each step is initialized
         during the run, so successive reads can return different-length tuples.
 
         :return: A tuple of the SteadyProblems, one per initialized time step.
@@ -1024,7 +1024,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         Bound ring vortex corner positions for this and the previous step are read from
         the per step list arrays populated by _initialize_panel_vortices_at. Wake ring
         vortex corner positions, strengths, and ages are already stored in the per step
-        list arrays; this method only needs to wire the per Panel scalars and last step
+        list arrays. This method only needs to wire the per Panel scalars and last step
         leg derivatives.
 
         :return: None
@@ -2038,7 +2038,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         the existing wake over the interval ending at the next time step. It reads only
         the current time step's bound geometry, bound strengths, and wake, so it is
         independent of the next time step's body state. The base solver calls it inline
-        once per step; a strongly coupled free-flight sub-iteration instead precomputes
+        once per step. A strongly coupled free-flight sub-iteration instead precomputes
         it once per step and reuses it across trials, adding the next step's freestream
         and body rate (the iterate-dependent frame part) per trial in
         _populate_next_airplanes_wake_vortex_points.
@@ -2743,8 +2743,8 @@ class UnsteadyRingVortexLatticeMethodSolver:
             [airplane_id][wing_id], of (N, 3) ndarrays of floats holding the induced
             velocity (in the first Airplane's geometry axes, observed from the Earth
             frame) at each Wing's aged wake ring vortex point grid, in meters per
-            second. This is the iterate-independent part of the wake transport velocity;
-            a strongly coupled free-flight sub-iteration precomputes it once per step
+            second. This is the iterate-independent part of the wake transport velocity.
+            A strongly coupled free-flight sub-iteration precomputes it once per step
             (via _calculate_wake_grid_induced_velocities) and passes it in to reuse it
             across trials. When None, it is computed here. It is unused on the first
             time step, whose wake is a single freshly shed row rather than an aged grid,

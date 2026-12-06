@@ -196,12 +196,12 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
         of the step being solved, as they are when the run loop invokes the step solve.
 
         The wake-grid induced velocity is recomputed by the official wake build after
-        the solve accepts, so its singularity events are logged there; the throwaway
+        the solve accepts, so its singularity events are logged there. The throwaway
         counters here are not logged.
 
         :param next_steady_problem: The transient SteadyProblem for the next step, built
             over a scratch copy of the prescribed next-step Airplane. Its OperatingPoint
-            is a placeholder; the trial OperatingPoint is supplied per trial to
+            is a placeholder. The trial OperatingPoint is supplied per trial to
             _evaluate_trial_aero_loads.
         :return: None
         """

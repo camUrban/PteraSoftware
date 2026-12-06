@@ -2717,7 +2717,7 @@ def log_results(
         solver,
         _unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver,
     ):
-        these_airplanes = solver.current_airplanes
+        these_airplanes = solver._current_airplanes
         if solver.unsteady_problem.movement._static:
             solver_type = "static geometry unsteady"
         else:

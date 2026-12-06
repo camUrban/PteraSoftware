@@ -1323,45 +1323,53 @@ class TestWingDeepCopy(unittest.TestCase):
             copied.gridWrvp_GP1_CgP1.shape[1], original.num_spanwise_panels + 1
         )
 
-    def test_deepcopy_independence_modifying_copy_mutable_attrs(self) -> None:
-        """Test that modifying mutable attributes on the copy does not affect the
-        original."""
+    def test_symmetry_attributes_are_read_only(self) -> None:
+        """Test that the symmetry attributes of a Wing and of its deep copy cannot be
+        modified."""
         original = self.type_4_wing
-        original._generate_mesh(4)
-        original_symmetric = original.symmetric
-        assert original.symmetryNormal_G is not None
-        original_symmetryNormal = original.symmetryNormal_G.copy()
-
         copied = copy.deepcopy(original)
 
-        # Modify mutable attributes on the copy.
-        copied.symmetric = not original_symmetric
-        assert copied.symmetryNormal_G is not None
-        copied.symmetryNormal_G[0] = 999.0
+        for wing in (original, copied):
+            # Test that setting the symmetry attributes raises AttributeError.
+            with self.assertRaises(AttributeError):
+                setattr(wing, "symmetric", False)
 
-        # Verify the original is unchanged.
-        self.assertEqual(original.symmetric, original_symmetric)
-        npt.assert_array_equal(original.symmetryNormal_G, original_symmetryNormal)
+            with self.assertRaises(AttributeError):
+                setattr(wing, "mirror_only", True)
 
-    def test_deepcopy_independence_modifying_original_mutable_attrs(self) -> None:
-        """Test that modifying mutable attributes on the original does not affect the
-        copy."""
-        original = self.type_4_wing
-        original._generate_mesh(4)
+            with self.assertRaises(AttributeError):
+                setattr(wing, "symmetryNormal_G", None)
 
-        copied = copy.deepcopy(original)
-        copied_symmetric = copied.symmetric
-        assert copied.symmetryNormal_G is not None
-        copied_symmetryNormal = copied.symmetryNormal_G.copy()
+            with self.assertRaises(AttributeError):
+                setattr(wing, "symmetryPoint_G_Cg", None)
 
-        # Modify mutable attributes on the original.
-        original.symmetric = not copied_symmetric
-        assert original.symmetryNormal_G is not None
-        original.symmetryNormal_G[0] = 999.0
+            # Test that the numpy arrays are read-only (raises ValueError on in-place
+            # mutation).
+            assert wing.symmetryNormal_G is not None
+            with self.assertRaises(ValueError):
+                wing.symmetryNormal_G[0] = 999.0
 
-        # Verify the copy is unchanged.
-        self.assertEqual(copied.symmetric, copied_symmetric)
-        npt.assert_array_equal(copied.symmetryNormal_G, copied_symmetryNormal)
+            assert wing.symmetryPoint_G_Cg is not None
+            with self.assertRaises(ValueError):
+                wing.symmetryPoint_G_Cg[0] = 999.0
+
+    def test_clear_symmetry(self) -> None:
+        """Test that _clear_symmetry clears the symmetry attributes and can only be
+        called before meshing."""
+        wing = geometry_fixtures.make_type_5_wing_fixture()
+        wing._clear_symmetry()
+
+        self.assertFalse(wing.symmetric)
+        self.assertFalse(wing.mirror_only)
+        self.assertIsNone(wing.symmetryNormal_G)
+        self.assertIsNone(wing.symmetryPoint_G_Cg)
+        for wing_cross_section in wing.wing_cross_sections:
+            self.assertIsNone(wing_cross_section.control_surface_symmetry_type)
+
+        # Test that clearing the symmetry of a meshed Wing raises AttributeError.
+        wing._generate_mesh(1)
+        with self.assertRaises(AttributeError):
+            wing._clear_symmetry()
 
     def test_immutable_attributes_are_read_only(self) -> None:
         """Test that immutable Wing attributes cannot be modified."""

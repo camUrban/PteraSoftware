@@ -29,8 +29,9 @@ class WingCrossSection:
     The symmetry_type attribute is set once by the parent Wing and cannot be modified
     after being set.
 
-    The control_surface_symmetry_type attribute remains mutable as it may be modified by
-    the parent Airplane for type 5 symmetry handling.
+    The control_surface_symmetry_type attribute is read only. It holds the value passed
+    at initialization unless the parent Airplane finds type 5 symmetry, in which case it
+    clears the attribute before it meshes the parent Wing.
 
     The first WingCrossSection in a Wing's wing_cross_section list is known as the root
     WingCrossSection. The last is known as the tip WingCrossSection.
@@ -64,7 +65,7 @@ class WingCrossSection:
         "_chord",
         "_Lp_Wcsp_Lpp",
         "_angles_Wcsp_to_Wcs_ixyz",
-        "control_surface_symmetry_type",
+        "_control_surface_symmetry_type",
         "_control_surface_hinge_point",
         "_control_surface_deflection",
         "_spanwise_spacing",
@@ -198,8 +199,9 @@ class WingCrossSection:
         self._angles_Wcsp_to_Wcs_ixyz = angles_Wcsp_to_Wcs_ixyz
         self._angles_Wcsp_to_Wcs_ixyz.flags.writeable = False
 
-        # Validate control surface symmetry type (mutable, may be modified by
-        # Airplane._process_wing_symmetry for type 5 symmetry).
+        # Validate control surface symmetry type. The parent Wing clears it through
+        # _clear_control_surface_symmetry_type if the parent Airplane finds type 5
+        # symmetry.
         if control_surface_symmetry_type is not None:
             control_surface_symmetry_type = _parameter_validation.str_return_str(
                 control_surface_symmetry_type, "control_surface_symmetry_type"
@@ -213,7 +215,7 @@ class WingCrossSection:
                     f"control_surface_symmetry_type must be one of "
                     f"{valid_control_surface_symmetry_types} or None."
                 )
-        self.control_surface_symmetry_type = control_surface_symmetry_type
+        self._control_surface_symmetry_type = control_surface_symmetry_type
 
         # Validate control_surface_hinge_point and control_surface_deflection
         # (immutable).
@@ -299,9 +301,9 @@ class WingCrossSection:
         )
         new_wing_cross_section._spanwise_spacing = self._spanwise_spacing
 
-        # Copy mutable attribute.
-        new_wing_cross_section.control_surface_symmetry_type = (
-            self.control_surface_symmetry_type
+        # Copy the control surface symmetry type.
+        new_wing_cross_section._control_surface_symmetry_type = (
+            self._control_surface_symmetry_type
         )
 
         # Copy set once attributes directly to private fields to preserve their state.
@@ -368,6 +370,36 @@ class WingCrossSection:
     @property
     def spanwise_spacing(self) -> str | None:
         return self._spanwise_spacing
+
+    # --- Cleared for type 5 symmetry: read only property ---
+    @property
+    def control_surface_symmetry_type(self) -> str | None:
+        """How this WingCrossSection's control surface behaves when the parent Wing has
+        symmetry.
+
+        It is the value passed at initialization, unless the parent Airplane found type
+        5 symmetry. In that case the Airplane created a separate Wing for the mirrored
+        geometry and cleared the parent Wing's symmetry, so it is None.
+
+        :return: "symmetric", "asymmetric", or None.
+        """
+        return self._control_surface_symmetry_type
+
+    def _clear_control_surface_symmetry_type(self) -> None:
+        """Clears this WingCrossSection's control_surface_symmetry_type by setting it to
+        None.
+
+        It is called by the parent Wing when the parent Airplane finds type 5 symmetry
+        and clears that Wing's symmetry. It can only be called before the parent Wing is
+        meshed.
+
+        :return: None
+        """
+        if self._symmetry_type is not None:
+            raise AttributeError(
+                "control_surface_symmetry_type can only be cleared before meshing"
+            )
+        self._control_surface_symmetry_type = None
 
     # --- Immutable derived: manual lazy caching ---
     @property

@@ -541,16 +541,31 @@ class TestWingCrossSectionImmutability(unittest.TestCase):
         with self.assertRaises(AttributeError):
             setattr(self.basic_wing_cross_section, "spanwise_spacing", "uniform")
 
-    def test_mutable_control_surface_symmetry_type(self) -> None:
-        """Test that control_surface_symmetry_type remains mutable."""
-        # This attribute must remain mutable for type 5 symmetry processing.
-        self.basic_wing_cross_section.control_surface_symmetry_type = "asymmetric"
-        self.assertEqual(
-            self.basic_wing_cross_section.control_surface_symmetry_type, "asymmetric"
+    def test_immutable_control_surface_symmetry_type_property(self) -> None:
+        """Test that control_surface_symmetry_type property is read only."""
+        with self.assertRaises(AttributeError):
+            setattr(
+                self.basic_wing_cross_section,
+                "control_surface_symmetry_type",
+                "asymmetric",
+            )
+
+    def test_clear_control_surface_symmetry_type(self) -> None:
+        """Test that _clear_control_surface_symmetry_type can only be called before
+        meshing."""
+        wing_cross_section = geometry_fixtures.make_root_wing_cross_section_fixture(
+            control_surface_symmetry_type="symmetric"
         )
 
-        self.basic_wing_cross_section.control_surface_symmetry_type = None
-        self.assertIsNone(self.basic_wing_cross_section.control_surface_symmetry_type)
+        # A call before meshing should succeed.
+        wing_cross_section._clear_control_surface_symmetry_type()
+        self.assertIsNone(wing_cross_section.control_surface_symmetry_type)
+
+        # A call after the parent Wing sets the symmetry type should raise
+        # AttributeError.
+        wing_cross_section._set_symmetry_type(1)
+        with self.assertRaises(AttributeError):
+            wing_cross_section._clear_control_surface_symmetry_type()
 
     def test_set_once_validated_property(self) -> None:
         """Test that _mark_validated can only be called once."""

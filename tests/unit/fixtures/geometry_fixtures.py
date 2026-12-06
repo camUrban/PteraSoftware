@@ -52,10 +52,14 @@ def make_basic_wing_cross_section_fixture(
     return basic_wing_cross_section_fixture
 
 
-def make_root_wing_cross_section_fixture() -> ps.WingCrossSection:
+def make_root_wing_cross_section_fixture(
+    control_surface_symmetry_type: str | None = None,
+) -> ps.WingCrossSection:
     """This method makes a fixture that is a root WingCrossSection (with zero vectors as
     required by constraints).
 
+    :param control_surface_symmetry_type: The control_surface_symmetry_type to give the
+        root WingCrossSection. The default is None.
     :return root_wing_cross_section_fixture: WingCrossSection This is the root
         WingCrossSection.
     """
@@ -69,6 +73,7 @@ def make_root_wing_cross_section_fixture() -> ps.WingCrossSection:
         chord=2.0,
         Lp_Wcsp_Lpp=[0.0, 0.0, 0.0],
         angles_Wcsp_to_Wcs_ixyz=[0.0, 0.0, 0.0],
+        control_surface_symmetry_type=control_surface_symmetry_type,
     )
 
     # Return the root WingCrossSection fixture.
@@ -394,8 +399,9 @@ def make_type_4_wing_fixture() -> ps.Wing:
         testing.
     """
     # Create WingCrossSections for the Wing with symmetric control surfaces.
-    root_wing_cross_section = make_root_wing_cross_section_fixture()
-    root_wing_cross_section.control_surface_symmetry_type = "symmetric"
+    root_wing_cross_section = make_root_wing_cross_section_fixture(
+        control_surface_symmetry_type="symmetric"
+    )
 
     # Use the tip fixture with control surface parameters already set.
     tip_wing_cross_section = make_tip_wing_cross_section_with_control_surface_fixture()
@@ -474,8 +480,9 @@ def make_type_5_wing_fixture() -> ps.Wing:
         testing.
     """
     # Create WingCrossSections for the Wing with symmetric control surfaces.
-    root_wing_cross_section = make_root_wing_cross_section_fixture()
-    root_wing_cross_section.control_surface_symmetry_type = "symmetric"
+    root_wing_cross_section = make_root_wing_cross_section_fixture(
+        control_surface_symmetry_type="symmetric"
+    )
 
     # Use the tip fixture with control surface parameters already set.
     tip_wing_cross_section = make_tip_wing_cross_section_with_control_surface_fixture()
@@ -712,8 +719,9 @@ def make_multi_wing_airplane_fixture() -> ps.Airplane:
         Wings.
     """
     # Create WingCrossSections for the main Wing with symmetric control surfaces.
-    main_root_wing_cross_section = make_root_wing_cross_section_fixture()
-    main_root_wing_cross_section.control_surface_symmetry_type = "symmetric"
+    main_root_wing_cross_section = make_root_wing_cross_section_fixture(
+        control_surface_symmetry_type="symmetric"
+    )
     main_tip_wing_cross_section = (
         make_tip_wing_cross_section_with_control_surface_fixture()
     )

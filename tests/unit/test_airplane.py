@@ -577,9 +577,10 @@ class TestAirplane(unittest.TestCase):
         The guard must reject the root case without over-restricting this one.
         """
         root_wing_cross_section = (
-            geometry_fixtures.make_root_wing_cross_section_fixture()
+            geometry_fixtures.make_root_wing_cross_section_fixture(
+                control_surface_symmetry_type="symmetric"
+            )
         )
-        root_wing_cross_section.control_surface_symmetry_type = "symmetric"
         tip_wing_cross_section = (
             geometry_fixtures.make_asymmetric_control_surface_wing_cross_section_fixture()
         )

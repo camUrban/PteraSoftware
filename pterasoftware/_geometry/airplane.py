@@ -1646,14 +1646,9 @@ class Airplane:
                     chordwise_spacing=wing.chordwise_spacing,
                 )
 
-            wing.symmetric = False
-            wing.mirror_only = False
-            wing.symmetryNormal_G = None
-            wing.symmetryPoint_G_Cg = None
-
-            # Reset control_surface_symmetry_type to None for Type 1 symmetry.
-            for wing_cross_section in wing.wing_cross_sections:
-                wing_cross_section.control_surface_symmetry_type = None
+            # Clear the original Wing's symmetry attributes, and its WingCrossSections'
+            # control_surface_symmetry_types, for type 1 symmetry.
+            wing._clear_symmetry()
 
             wing._generate_mesh(symmetry_type=1)
             reflected_wing._generate_mesh(symmetry_type=3)

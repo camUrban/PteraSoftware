@@ -612,16 +612,16 @@ These read-only properties expose the named load components and coefficients def
 
 **Note**: `wetted_area` is deprecated. Its value is the total area of the `Wing`'s `Panel`s, which lie on the mean camber surface, so it is not the `Wing`'s wetted area. Reading it emits a `DeprecationWarning`, and it will be removed in v6.0.0.
 
-#### Mutable (modified by `_process_wing_symmetry` for type 5 symmetry)
+#### Cleared for Type 5 Symmetry (read-only property, backing slot written by `_clear_symmetry`)
 
-| Attribute            | Type                 | Notes                          |
-| -------------------- | -------------------- | ------------------------------ |
-| `symmetric`          | `bool`               | Modified to `False` for type 5 |
-| `mirror_only`        | `bool`               | Modified to `False` for type 5 |
-| `symmetryNormal_G`   | `np.ndarray \| None` | Modified to `None` for type 5  |
-| `symmetryPoint_G_Cg` | `np.ndarray \| None` | Modified to `None` for type 5  |
+| Attribute            | Type                 | Notes                         |
+| -------------------- | -------------------- | ----------------------------- |
+| `symmetric`          | `bool`               | Cleared to `False` for type 5 |
+| `mirror_only`        | `bool`               | Cleared to `False` for type 5 |
+| `symmetryNormal_G`   | `np.ndarray \| None` | Cleared to `None` for type 5  |
+| `symmetryPoint_G_Cg` | `np.ndarray \| None` | Cleared to `None` for type 5  |
 
-**Note**: These are modified by `Airplane._process_wing_symmetry()` when type 5 symmetry is detected. The original `Wing` becomes a type 1 wing and a new reflected `Wing` is created with type 3 symmetry.
+**Note**: Each of these read-only properties reads a `_`-prefixed backing slot of the same name (for example, `symmetric` reads `_symmetric`). `__init__` sets the backing slots and makes the two arrays read-only. When `Airplane._process_wing_symmetry()` detects type 5 symmetry, it creates a new reflected `Wing` with type 3 symmetry and calls `Wing._clear_symmetry` on the original `Wing`, which becomes a type 1 wing. That method keeps every write to the backing slots inside the owning class, and it also clears the `control_surface_symmetry_type` of each of the `Wing`'s `WingCrossSection`s. It raises `AttributeError` if the `Wing` is already meshed, so these attributes cannot change once `_generate_mesh` has run.
 
 #### Mutable (modified during simulation for wake)
 
@@ -667,13 +667,13 @@ The `from_edge_points` classmethod is the third source of the `spanwise_mesh` ma
 | `_validated`    | `bool`        | `Wing.__init__`, via `_mark_validated`          | Internal validation flag          |
 | `symmetry_type` | `int \| None` | `Wing._generate_mesh`, via `_set_symmetry_type` | Read-only inherited symmetry type |
 
-#### Mutable (modified by `_process_wing_symmetry`)
+#### Cleared for Type 5 Symmetry (read-only property, backing slot written by `_clear_control_surface_symmetry_type`)
 
-| Attribute                       | Type          | Notes                             |
-| ------------------------------- | ------------- | --------------------------------- |
-| `control_surface_symmetry_type` | `str \| None` | Set to `None` for type 5 symmetry |
+| Attribute                       | Type          | Notes                                 |
+| ------------------------------- | ------------- | ------------------------------------- |
+| `control_surface_symmetry_type` | `str \| None` | Cleared to `None` for type 5 symmetry |
 
-**Note**: Modified when type 5 symmetry is split into two wings.
+**Note**: This read-only property reads the `_control_surface_symmetry_type` backing slot. When type 5 symmetry is split into two wings, the parent `Wing`'s `_clear_symmetry` method calls `WingCrossSection._clear_control_surface_symmetry_type`, which keeps the write inside the owning class. It raises `AttributeError` if the parent `Wing` has already set this `WingCrossSection`'s `symmetry_type`, so the attribute cannot change once the parent `Wing` is meshed.
 
 ## `Airfoil` Class (`_geometry/airfoil.py`)
 

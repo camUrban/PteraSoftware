@@ -276,7 +276,7 @@ class TestWingCrossSectionSlots(unittest.TestCase):
         self.assertEqual(self.wing_cross_section.control_surface_deflection, 5.0)
         self.assertEqual(self.wing_cross_section.spanwise_spacing, "cosine")
 
-        # This is a mutable attribute.
+        # This property is read only, and is cleared for type 5 symmetry.
         self.assertEqual(
             self.wing_cross_section.control_surface_symmetry_type, "symmetric"
         )
@@ -470,8 +470,8 @@ class TestWingSlots(unittest.TestCase):
         self.assertIsInstance(self.wing.chordwise_spacing, str)
         self.assertIsInstance(self.wing.spanwise_mesh, str)
 
-    def test_property_access_mutable_symmetry(self) -> None:
-        """Test that mutable symmetry attributes are accessible."""
+    def test_property_access_symmetry(self) -> None:
+        """Test that the symmetry properties are accessible."""
         self.assertIsInstance(self.wing.symmetric, bool)
         self.assertIsInstance(self.wing.mirror_only, bool)
 

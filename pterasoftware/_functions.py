@@ -252,12 +252,13 @@ def process_solver_loads(
     """Uses the loads a solver has found on its Panels to find and set the net loads and
     associated coefficients for each Airplane.
 
-    Each Airplane receives two sets of load attributes. The first set holds the total
-    force (in wind axes), the total moment (in wind axes, relative to the first
-    Airplane's CG), and their coefficients. The second set holds the total force (in the
-    Airplane's geometry axes), the total moment (in the Airplane's geometry axes,
-    relative to the Airplane's CG), the total moment (in wind axes, relative to the
-    Airplane's CG), and their coefficients.
+    Each Airplane receives two sets of loads, which it stores through its _record_loads
+    method, so this function never writes an Airplane's load attributes directly. The
+    first set holds the total force (in wind axes), the total moment (in wind axes,
+    relative to the first Airplane's CG), and their coefficients. The second set holds
+    the total force (in the Airplane's geometry axes), the total moment (in the
+    Airplane's geometry axes, relative to the Airplane's CG), the total moment (in wind
+    axes, relative to the Airplane's CG), and their coefficients.
 
     :param solver: The solver whose loads will be processed.
     :param stackPanelForces_GP1: A (N,3) ndarray of floats representing the forces (in
@@ -351,16 +352,18 @@ def process_solver_loads(
                 stackAirplaneForces_GP1[airplane_num, :] += panel.forces_GP1
                 stackAirplaneMoments_GP1_CgP1[airplane_num, :] += panel.moments_GP1_CgP1
 
+    # Iterate through the Airplanes, find each one's total loads and load coefficients,
+    # and record them.
     for airplane_num, airplane in enumerate(these_airplanes):
         theseAirplaneForces_GP1 = stackAirplaneForces_GP1[airplane_num]
         theseAirplaneMoments_GP1_CgP1 = stackAirplaneMoments_GP1_CgP1[airplane_num]
 
-        airplane.forces_W = _transformations.apply_T_to_vectors(
+        theseAirplaneForces_W = _transformations.apply_T_to_vectors(
             T_pas_GP1_CgP1_to_W_CgP1,
             theseAirplaneForces_GP1,
             is_position=False,
         )
-        airplane.moments_W_CgP1 = _transformations.apply_T_to_vectors(
+        theseAirplaneMoments_W_CgP1 = _transformations.apply_T_to_vectors(
             T_pas_GP1_CgP1_to_W_CgP1,
             theseAirplaneMoments_GP1_CgP1,
             is_position=False,
@@ -370,7 +373,7 @@ def process_solver_loads(
         # geometry axes, the total force's components are identical in both, so the
         # total force (in this Airplane's geometry axes) is a relabeling of the total
         # force (in the first Airplane's geometry axes).
-        airplane.forces_G = theseAirplaneForces_GP1.copy()
+        theseAirplaneForces_G = theseAirplaneForces_GP1
 
         # Find the total moment (in this Airplane's geometry axes, relative to this
         # Airplane's CG). Changing a moment's reference point is a physical operation,
@@ -380,7 +383,7 @@ def process_solver_loads(
         # the first Airplane's geometry axes to this Airplane's geometry axes is free
         # because the axes are parallel. For the first Airplane, Cg_GP1_CgP1 is zero, so
         # the two moment variants coincide.
-        airplane.moments_G_Cg = theseAirplaneMoments_GP1_CgP1 - np.cross(
+        theseAirplaneMoments_G_Cg = theseAirplaneMoments_GP1_CgP1 - np.cross(
             airplane.Cg_GP1_CgP1, theseAirplaneForces_GP1
         )
 
@@ -390,53 +393,65 @@ def process_solver_loads(
         # Airplane's geometry axes, it is numerically identical to the matrix mapping in
         # homogeneous coordinates from this Airplane's geometry axes, relative to this
         # Airplane's CG to wind axes, relative to this Airplane's CG.
-        airplane.moments_W_Cg = _transformations.apply_T_to_vectors(
+        theseAirplaneMoments_W_Cg = _transformations.apply_T_to_vectors(
             T_pas_GP1_CgP1_to_W_CgP1,
-            airplane.moments_G_Cg,
+            theseAirplaneMoments_G_Cg,
             is_position=False,
         )
 
-    # Iterate through the Airplanes and calculate each one's load coefficients.
-    for airplane in these_airplanes:
-        assert airplane.forces_W is not None
-        cFX_W = airplane.forces_W[0] / qInf__E / airplane.s_ref
-        cFY_W = airplane.forces_W[1] / qInf__E / airplane.s_ref
-        cFZ_W = airplane.forces_W[2] / qInf__E / airplane.s_ref
+        # Calculate this Airplane's load coefficients.
+        cFX_W = theseAirplaneForces_W[0] / qInf__E / airplane.s_ref
+        cFY_W = theseAirplaneForces_W[1] / qInf__E / airplane.s_ref
+        cFZ_W = theseAirplaneForces_W[2] / qInf__E / airplane.s_ref
 
-        assert airplane.moments_W_CgP1 is not None
         cMX_W_CgP1 = (
-            airplane.moments_W_CgP1[0] / qInf__E / airplane.s_ref / airplane.b_ref
+            theseAirplaneMoments_W_CgP1[0] / qInf__E / airplane.s_ref / airplane.b_ref
         )
         cMY_W_CgP1 = (
-            airplane.moments_W_CgP1[1] / qInf__E / airplane.s_ref / airplane.c_ref
+            theseAirplaneMoments_W_CgP1[1] / qInf__E / airplane.s_ref / airplane.c_ref
         )
         cMZ_W_CgP1 = (
-            airplane.moments_W_CgP1[2] / qInf__E / airplane.s_ref / airplane.b_ref
+            theseAirplaneMoments_W_CgP1[2] / qInf__E / airplane.s_ref / airplane.b_ref
         )
 
-        assert airplane.forces_G is not None
-        cFX_G = airplane.forces_G[0] / qInf__E / airplane.s_ref
-        cFY_G = airplane.forces_G[1] / qInf__E / airplane.s_ref
-        cFZ_G = airplane.forces_G[2] / qInf__E / airplane.s_ref
+        cFX_G = theseAirplaneForces_G[0] / qInf__E / airplane.s_ref
+        cFY_G = theseAirplaneForces_G[1] / qInf__E / airplane.s_ref
+        cFZ_G = theseAirplaneForces_G[2] / qInf__E / airplane.s_ref
 
-        assert airplane.moments_G_Cg is not None
-        cMX_G_Cg = airplane.moments_G_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
-        cMY_G_Cg = airplane.moments_G_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
-        cMZ_G_Cg = airplane.moments_G_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
-
-        assert airplane.moments_W_Cg is not None
-        cMX_W_Cg = airplane.moments_W_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
-        cMY_W_Cg = airplane.moments_W_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
-        cMZ_W_Cg = airplane.moments_W_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
-
-        # Populate this Airplane's load coefficients.
-        airplane.forceCoefficients_W = np.array([cFX_W, cFY_W, cFZ_W])
-        airplane.momentCoefficients_W_CgP1 = np.array(
-            [cMX_W_CgP1, cMY_W_CgP1, cMZ_W_CgP1]
+        cMX_G_Cg = (
+            theseAirplaneMoments_G_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
         )
-        airplane.forceCoefficients_G = np.array([cFX_G, cFY_G, cFZ_G])
-        airplane.momentCoefficients_G_Cg = np.array([cMX_G_Cg, cMY_G_Cg, cMZ_G_Cg])
-        airplane.momentCoefficients_W_Cg = np.array([cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg])
+        cMY_G_Cg = (
+            theseAirplaneMoments_G_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
+        )
+        cMZ_G_Cg = (
+            theseAirplaneMoments_G_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
+        )
+
+        cMX_W_Cg = (
+            theseAirplaneMoments_W_Cg[0] / qInf__E / airplane.s_ref / airplane.b_ref
+        )
+        cMY_W_Cg = (
+            theseAirplaneMoments_W_Cg[1] / qInf__E / airplane.s_ref / airplane.c_ref
+        )
+        cMZ_W_Cg = (
+            theseAirplaneMoments_W_Cg[2] / qInf__E / airplane.s_ref / airplane.b_ref
+        )
+
+        # Record this Airplane's loads and load coefficients. The Airplane copies each
+        # ndarray it is given.
+        airplane._record_loads(
+            forces_W=theseAirplaneForces_W,
+            forceCoefficients_W=np.array([cFX_W, cFY_W, cFZ_W]),
+            moments_W_CgP1=theseAirplaneMoments_W_CgP1,
+            momentCoefficients_W_CgP1=np.array([cMX_W_CgP1, cMY_W_CgP1, cMZ_W_CgP1]),
+            forces_G=theseAirplaneForces_G,
+            forceCoefficients_G=np.array([cFX_G, cFY_G, cFZ_G]),
+            moments_G_Cg=theseAirplaneMoments_G_Cg,
+            momentCoefficients_G_Cg=np.array([cMX_G_Cg, cMY_G_Cg, cMZ_G_Cg]),
+            moments_W_Cg=theseAirplaneMoments_W_Cg,
+            momentCoefficients_W_Cg=np.array([cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg]),
+        )
 
 
 def update_ring_vortex_solvers_panel_attributes(

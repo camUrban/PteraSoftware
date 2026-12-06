@@ -522,7 +522,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 | `num_panels`             | `wings`       | Sum of wing panel counts |
 | `T_pas_G_Cg_to_GP1_CgP1` | `Cg_GP1_CgP1` | Transformation matrix    |
 
-#### Mutable (set by solver)
+#### Solver Populated (read-only property, backing slot written by `_record_loads`)
 
 | Attribute                   | Type                 | Notes                                         |
 | --------------------------- | -------------------- | --------------------------------------------- |
@@ -537,7 +537,9 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 | `moments_W_Cg`              | `np.ndarray \| None` | Wind-axes rotation of `moments_G_Cg`          |
 | `momentCoefficients_W_Cg`   | `np.ndarray \| None` | Moment coefficients                           |
 
-#### Derived from Mutable (read-only property, no backing slot)
+**Note**: Each of these read-only properties reads a `_`-prefixed backing slot of the same name (for example, `forces_W` reads `_forces_W`). The backing slots are initialized as `None`, and both deep copy methods reset them to `None`. A solver populates them by having `process_solver_loads` call `Airplane._record_loads`, which keeps every write to the backing slots inside the owning class. That method copies each (3,) ndarray it is given, sets the copy read-only, and stores it in place of the old one. Unlike a set once attribute, the loads can be recorded more than once: the free flight solver evaluates the loads on the same `Airplane` at each trial body state of a time step, so each call replaces what the last one recorded.
+
+#### Derived from Solver Populated (read-only property, no backing slot)
 
 These read-only properties expose the named load components and coefficients defined in [Axes, Points, and Frames](AXES_POINTS_AND_FRAMES.md). Each returns one signed component of its source array, or `None` while the source is `None`, and stores nothing of its own. They are recomputed on every access, since a cached value would go stale when the solver populates the source arrays.
 

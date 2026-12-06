@@ -80,18 +80,19 @@ class Airplane:
     Derived properties (num_panels and T_pas_G_Cg_to_GP1_CgP1) are lazily evaluated and
     cached since they depend only on immutable attributes.
 
-    The load attributes remain mutable as they are set by the solver during simulation.
-    The forces_W, forceCoefficients_W, moments_W_CgP1, and momentCoefficients_W_CgP1
-    attributes hold the total force (in wind axes), the total moment (in wind axes,
-    relative to the first Airplane's CG), and their coefficients. The forces_G,
-    forceCoefficients_G, moments_G_Cg, momentCoefficients_G_Cg, moments_W_Cg, and
-    momentCoefficients_W_Cg attributes hold the total force (in geometry axes), the
-    total moment (in geometry axes, relative to the CG), the total moment (in wind axes,
-    relative to the CG), and their coefficients. Because every Airplane's geometry axes
-    are parallel to the first Airplane's geometry axes, the components of forces_G equal
-    the components of the total force (in the first Airplane's geometry axes). For the
-    first Airplane, moments_W_Cg equals moments_W_CgP1, and momentCoefficients_W_Cg
-    equals momentCoefficients_W_CgP1.
+    The load attributes are read only. They are None until a solver calculates loads,
+    and the solver replaces them each time it calculates loads again. The ndarrays they
+    return are read only. The forces_W, forceCoefficients_W, moments_W_CgP1, and
+    momentCoefficients_W_CgP1 attributes hold the total force (in wind axes), the total
+    moment (in wind axes, relative to the first Airplane's CG), and their coefficients.
+    The forces_G, forceCoefficients_G, moments_G_Cg, momentCoefficients_G_Cg,
+    moments_W_Cg, and momentCoefficients_W_Cg attributes hold the total force (in
+    geometry axes), the total moment (in geometry axes, relative to the CG), the total
+    moment (in wind axes, relative to the CG), and their coefficients. Because every
+    Airplane's geometry axes are parallel to the first Airplane's geometry axes, the
+    components of forces_G equal the components of the total force (in the first
+    Airplane's geometry axes). For the first Airplane, moments_W_Cg equals
+    moments_W_CgP1, and momentCoefficients_W_Cg equals momentCoefficients_W_CgP1.
 
     **Citations:**
 
@@ -126,16 +127,16 @@ class Airplane:
         "_b_ref",
         "_num_panels",
         "_T_pas_G_Cg_to_GP1_CgP1",
-        "forces_W",
-        "forceCoefficients_W",
-        "moments_W_CgP1",
-        "momentCoefficients_W_CgP1",
-        "forces_G",
-        "forceCoefficients_G",
-        "moments_G_Cg",
-        "momentCoefficients_G_Cg",
-        "moments_W_Cg",
-        "momentCoefficients_W_Cg",
+        "_forces_W",
+        "_forceCoefficients_W",
+        "_moments_W_CgP1",
+        "_momentCoefficients_W_CgP1",
+        "_forces_G",
+        "_forceCoefficients_G",
+        "_moments_G_Cg",
+        "_momentCoefficients_G_Cg",
+        "_moments_W_Cg",
+        "_momentCoefficients_W_Cg",
     )
 
     @_deprecation.keyword_only()
@@ -250,18 +251,19 @@ class Airplane:
         self._num_panels: int | None = None
         self._T_pas_G_Cg_to_GP1_CgP1: np.ndarray | None = None
 
-        # Initialize mutable attributes to hold the loads and load coefficients this
-        # Airplane experiences.
-        self.forces_W: np.ndarray | None = None
-        self.forceCoefficients_W: np.ndarray | None = None
-        self.moments_W_CgP1: np.ndarray | None = None
-        self.momentCoefficients_W_CgP1: np.ndarray | None = None
-        self.forces_G: np.ndarray | None = None
-        self.forceCoefficients_G: np.ndarray | None = None
-        self.moments_G_Cg: np.ndarray | None = None
-        self.momentCoefficients_G_Cg: np.ndarray | None = None
-        self.moments_W_Cg: np.ndarray | None = None
-        self.momentCoefficients_W_Cg: np.ndarray | None = None
+        # Initialize the backing slots for the loads and load coefficients this Airplane
+        # experiences. They hold None until a solver populates them through
+        # _record_loads.
+        self._forces_W: np.ndarray | None = None
+        self._forceCoefficients_W: np.ndarray | None = None
+        self._moments_W_CgP1: np.ndarray | None = None
+        self._momentCoefficients_W_CgP1: np.ndarray | None = None
+        self._forces_G: np.ndarray | None = None
+        self._forceCoefficients_G: np.ndarray | None = None
+        self._moments_G_Cg: np.ndarray | None = None
+        self._momentCoefficients_G_Cg: np.ndarray | None = None
+        self._moments_W_Cg: np.ndarray | None = None
+        self._momentCoefficients_W_Cg: np.ndarray | None = None
 
     # --- Deep copy methods ---
     def __deepcopy__(self, memo: dict) -> Airplane:
@@ -309,16 +311,16 @@ class Airplane:
             new_airplane._T_pas_G_Cg_to_GP1_CgP1 = None
 
         # Reset loads and load coefficients to None (solver will compute these).
-        new_airplane.forces_W = None
-        new_airplane.forceCoefficients_W = None
-        new_airplane.moments_W_CgP1 = None
-        new_airplane.momentCoefficients_W_CgP1 = None
-        new_airplane.forces_G = None
-        new_airplane.forceCoefficients_G = None
-        new_airplane.moments_G_Cg = None
-        new_airplane.momentCoefficients_G_Cg = None
-        new_airplane.moments_W_Cg = None
-        new_airplane.momentCoefficients_W_Cg = None
+        new_airplane._forces_W = None
+        new_airplane._forceCoefficients_W = None
+        new_airplane._moments_W_CgP1 = None
+        new_airplane._momentCoefficients_W_CgP1 = None
+        new_airplane._forces_G = None
+        new_airplane._forceCoefficients_G = None
+        new_airplane._moments_G_Cg = None
+        new_airplane._momentCoefficients_G_Cg = None
+        new_airplane._moments_W_Cg = None
+        new_airplane._momentCoefficients_W_Cg = None
 
         return new_airplane
 
@@ -379,16 +381,16 @@ class Airplane:
         new_airplane._T_pas_G_Cg_to_GP1_CgP1 = None
 
         # Reset loads and load coefficients to None (solver will compute these).
-        new_airplane.forces_W = None
-        new_airplane.forceCoefficients_W = None
-        new_airplane.moments_W_CgP1 = None
-        new_airplane.momentCoefficients_W_CgP1 = None
-        new_airplane.forces_G = None
-        new_airplane.forceCoefficients_G = None
-        new_airplane.moments_G_Cg = None
-        new_airplane.momentCoefficients_G_Cg = None
-        new_airplane.moments_W_Cg = None
-        new_airplane.momentCoefficients_W_Cg = None
+        new_airplane._forces_W = None
+        new_airplane._forceCoefficients_W = None
+        new_airplane._moments_W_CgP1 = None
+        new_airplane._momentCoefficients_W_CgP1 = None
+        new_airplane._forces_G = None
+        new_airplane._forceCoefficients_G = None
+        new_airplane._moments_G_Cg = None
+        new_airplane._momentCoefficients_G_Cg = None
+        new_airplane._moments_W_Cg = None
+        new_airplane._momentCoefficients_W_Cg = None
 
         return new_airplane
 
@@ -464,7 +466,180 @@ class Airplane:
             self._T_pas_G_Cg_to_GP1_CgP1.flags.writeable = False
         return self._T_pas_G_Cg_to_GP1_CgP1
 
-    # --- Mutable derived: read only properties, no backing slots ---
+    # --- Solver populated: read only properties ---
+    @property
+    def forces_W(self) -> np.ndarray | None:
+        """The total force experienced by this Airplane (in wind axes).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            units are in Newtons. The ndarray is read only.
+        """
+        return self._forces_W
+
+    @property
+    def forceCoefficients_W(self) -> np.ndarray | None:
+        """The total force coefficients experienced by this Airplane (in wind axes).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            ndarray is read only.
+        """
+        return self._forceCoefficients_W
+
+    @property
+    def moments_W_CgP1(self) -> np.ndarray | None:
+        """The total moment experienced by this Airplane (in wind axes, relative to the
+        first Airplane's CG).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            units are in Newton-meters. The ndarray is read only.
+        """
+        return self._moments_W_CgP1
+
+    @property
+    def momentCoefficients_W_CgP1(self) -> np.ndarray | None:
+        """The total moment coefficients experienced by this Airplane (in wind axes,
+        relative to the first Airplane's CG).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            ndarray is read only.
+        """
+        return self._momentCoefficients_W_CgP1
+
+    @property
+    def forces_G(self) -> np.ndarray | None:
+        """The total force experienced by this Airplane (in geometry axes).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            units are in Newtons. The ndarray is read only.
+        """
+        return self._forces_G
+
+    @property
+    def forceCoefficients_G(self) -> np.ndarray | None:
+        """The total force coefficients experienced by this Airplane (in geometry axes).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            ndarray is read only.
+        """
+        return self._forceCoefficients_G
+
+    @property
+    def moments_G_Cg(self) -> np.ndarray | None:
+        """The total moment experienced by this Airplane (in geometry axes, relative to
+        the CG).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            units are in Newton-meters. The ndarray is read only.
+        """
+        return self._moments_G_Cg
+
+    @property
+    def momentCoefficients_G_Cg(self) -> np.ndarray | None:
+        """The total moment coefficients experienced by this Airplane (in geometry axes,
+        relative to the CG).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            ndarray is read only.
+        """
+        return self._momentCoefficients_G_Cg
+
+    @property
+    def moments_W_Cg(self) -> np.ndarray | None:
+        """The total moment experienced by this Airplane (in wind axes, relative to the
+        CG).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            units are in Newton-meters. The ndarray is read only.
+        """
+        return self._moments_W_Cg
+
+    @property
+    def momentCoefficients_W_Cg(self) -> np.ndarray | None:
+        """The total moment coefficients experienced by this Airplane (in wind axes,
+        relative to the CG).
+
+        :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
+            ndarray is read only.
+        """
+        return self._momentCoefficients_W_Cg
+
+    def _record_loads(
+        self,
+        *,
+        forces_W: np.ndarray,
+        forceCoefficients_W: np.ndarray,
+        moments_W_CgP1: np.ndarray,
+        momentCoefficients_W_CgP1: np.ndarray,
+        forces_G: np.ndarray,
+        forceCoefficients_G: np.ndarray,
+        moments_G_Cg: np.ndarray,
+        momentCoefficients_G_Cg: np.ndarray,
+        moments_W_Cg: np.ndarray,
+        momentCoefficients_W_Cg: np.ndarray,
+    ) -> None:
+        """Records this Airplane's total loads and load coefficients as read only
+        ndarrays.
+
+        It is called by process_solver_loads each time a solver calculates loads. It
+        replaces whatever loads were recorded before.
+
+        :param forces_W: A (3,) ndarray of floats representing the total force (in wind
+            axes). The units are in Newtons.
+        :param forceCoefficients_W: A (3,) ndarray of floats representing the total
+            force coefficients (in wind axes).
+        :param moments_W_CgP1: A (3,) ndarray of floats representing the total moment
+            (in wind axes, relative to the first Airplane's CG). The units are in
+            Newton-meters.
+        :param momentCoefficients_W_CgP1: A (3,) ndarray of floats representing the
+            total moment coefficients (in wind axes, relative to the first Airplane's
+            CG).
+        :param forces_G: A (3,) ndarray of floats representing the total force (in
+            geometry axes). The units are in Newtons.
+        :param forceCoefficients_G: A (3,) ndarray of floats representing the total
+            force coefficients (in geometry axes).
+        :param moments_G_Cg: A (3,) ndarray of floats representing the total moment (in
+            geometry axes, relative to the CG). The units are in Newton-meters.
+        :param momentCoefficients_G_Cg: A (3,) ndarray of floats representing the total
+            moment coefficients (in geometry axes, relative to the CG).
+        :param moments_W_Cg: A (3,) ndarray of floats representing the total moment (in
+            wind axes, relative to the CG). The units are in Newton-meters.
+        :param momentCoefficients_W_Cg: A (3,) ndarray of floats representing the total
+            moment coefficients (in wind axes, relative to the CG).
+        :return: None
+        """
+        # Copy each load so the recorded loads share no memory with the caller's
+        # ndarrays, and make each copy read only.
+        loads: list[np.ndarray] = []
+        for load in (
+            forces_W,
+            forceCoefficients_W,
+            moments_W_CgP1,
+            momentCoefficients_W_CgP1,
+            forces_G,
+            forceCoefficients_G,
+            moments_G_Cg,
+            momentCoefficients_G_Cg,
+            moments_W_Cg,
+            momentCoefficients_W_Cg,
+        ):
+            load_copy = load.copy()
+            load_copy.flags.writeable = False
+            loads.append(load_copy)
+
+        (
+            self._forces_W,
+            self._forceCoefficients_W,
+            self._moments_W_CgP1,
+            self._momentCoefficients_W_CgP1,
+            self._forces_G,
+            self._forceCoefficients_G,
+            self._moments_G_Cg,
+            self._momentCoefficients_G_Cg,
+            self._moments_W_Cg,
+            self._momentCoefficients_W_Cg,
+        ) = loads
+
+    # --- Solver populated derived: read only properties, no backing slots ---
     @property
     def inducedDrag_W(self) -> float | None:
         """The total induced drag force experienced by this Airplane (in wind axes).
@@ -475,9 +650,9 @@ class Airplane:
         :return: The induced drag force in Newtons, or None if forces_W has not been
             set.
         """
-        if self.forces_W is None:
+        if self._forces_W is None:
             return None
-        return float(-self.forces_W[0])
+        return float(-self._forces_W[0])
 
     @property
     def crosswindForce_W(self) -> float | None:
@@ -488,9 +663,9 @@ class Airplane:
 
         :return: The crosswind force in Newtons, or None if forces_W has not been set.
         """
-        if self.forces_W is None:
+        if self._forces_W is None:
             return None
-        return float(-self.forces_W[1])
+        return float(-self._forces_W[1])
 
     @property
     def lift_W(self) -> float | None:
@@ -501,9 +676,9 @@ class Airplane:
 
         :return: The lift force in Newtons, or None if forces_W has not been set.
         """
-        if self.forces_W is None:
+        if self._forces_W is None:
             return None
-        return float(-self.forces_W[2])
+        return float(-self._forces_W[2])
 
     @property
     def inducedDragCoefficient_W(self) -> float | None:
@@ -516,9 +691,9 @@ class Airplane:
         :return: The induced drag coefficient, or None if forceCoefficients_W has not
             been set.
         """
-        if self.forceCoefficients_W is None:
+        if self._forceCoefficients_W is None:
             return None
-        return float(-self.forceCoefficients_W[0])
+        return float(-self._forceCoefficients_W[0])
 
     @property
     def crosswindForceCoefficient_W(self) -> float | None:
@@ -531,9 +706,9 @@ class Airplane:
         :return: The crosswind force coefficient, or None if forceCoefficients_W has not
             been set.
         """
-        if self.forceCoefficients_W is None:
+        if self._forceCoefficients_W is None:
             return None
-        return float(-self.forceCoefficients_W[1])
+        return float(-self._forceCoefficients_W[1])
 
     @property
     def liftCoefficient_W(self) -> float | None:
@@ -544,9 +719,9 @@ class Airplane:
 
         :return: The lift coefficient, or None if forceCoefficients_W has not been set.
         """
-        if self.forceCoefficients_W is None:
+        if self._forceCoefficients_W is None:
             return None
-        return float(-self.forceCoefficients_W[2])
+        return float(-self._forceCoefficients_W[2])
 
     @property
     def rollingMoment_W_Cg(self) -> float | None:
@@ -559,9 +734,9 @@ class Airplane:
         :return: The rolling moment in Newton-meters, or None if moments_W_Cg has not
             been set.
         """
-        if self.moments_W_Cg is None:
+        if self._moments_W_Cg is None:
             return None
-        return float(self.moments_W_Cg[0])
+        return float(self._moments_W_Cg[0])
 
     @property
     def pitchingMoment_W_Cg(self) -> float | None:
@@ -574,9 +749,9 @@ class Airplane:
         :return: The pitching moment in Newton-meters, or None if moments_W_Cg has not
             been set.
         """
-        if self.moments_W_Cg is None:
+        if self._moments_W_Cg is None:
             return None
-        return float(self.moments_W_Cg[1])
+        return float(self._moments_W_Cg[1])
 
     @property
     def yawingMoment_W_Cg(self) -> float | None:
@@ -589,9 +764,9 @@ class Airplane:
         :return: The yawing moment in Newton-meters, or None if moments_W_Cg has not
             been set.
         """
-        if self.moments_W_Cg is None:
+        if self._moments_W_Cg is None:
             return None
-        return float(self.moments_W_Cg[2])
+        return float(self._moments_W_Cg[2])
 
     @property
     def rollingMomentCoefficient_W_Cg(self) -> float | None:
@@ -604,9 +779,9 @@ class Airplane:
         :return: The rolling moment coefficient, or None if momentCoefficients_W_Cg has
             not been set.
         """
-        if self.momentCoefficients_W_Cg is None:
+        if self._momentCoefficients_W_Cg is None:
             return None
-        return float(self.momentCoefficients_W_Cg[0])
+        return float(self._momentCoefficients_W_Cg[0])
 
     @property
     def pitchingMomentCoefficient_W_Cg(self) -> float | None:
@@ -619,9 +794,9 @@ class Airplane:
         :return: The pitching moment coefficient, or None if momentCoefficients_W_Cg has
             not been set.
         """
-        if self.momentCoefficients_W_Cg is None:
+        if self._momentCoefficients_W_Cg is None:
             return None
-        return float(self.momentCoefficients_W_Cg[1])
+        return float(self._momentCoefficients_W_Cg[1])
 
     @property
     def yawingMomentCoefficient_W_Cg(self) -> float | None:
@@ -634,9 +809,9 @@ class Airplane:
         :return: The yawing moment coefficient, or None if momentCoefficients_W_Cg has
             not been set.
         """
-        if self.momentCoefficients_W_Cg is None:
+        if self._momentCoefficients_W_Cg is None:
             return None
-        return float(self.momentCoefficients_W_Cg[2])
+        return float(self._momentCoefficients_W_Cg[2])
 
     # --- Other methods ---
     def diagram(
@@ -1770,13 +1945,13 @@ def triangulate_strip(
     diagonals gives two triangles that share the strip's sign. Triangles with negligible
     area are dropped.
 
-    :param gridStripPointsXY_G_Cg: A (N, 2, 2) ndarray of floats holding the strip's N
-        stations, where each station holds a leading point and then a trailing point (in
-        geometry axes, projected onto its xy plane, relative to the CG). The units are
-        in meters.
+    :param gridStripPointsXY_G_Cg: A (N, 2, 2) ndarray of floats representing the
+        strip's N stations, where each station holds a leading point and then a trailing
+        point (in geometry axes, projected onto its xy plane, relative to the CG). The
+        units are in meters.
     :param signed_area: The strip's signed projected area. It must not be zero. The
         units are square meters.
-    :return: A (K, 3, 2) ndarray of floats holding the K triangles' points, each in
+    :return: A (K, 3, 2) ndarray of floats representing the K triangles' points, each in
         counterclockwise order when viewed from above the geometry axes' xy plane (in
         geometry axes, projected onto its xy plane, relative to the CG), or None if a
         quadrilateral can't be split into triangles that share the strip's sign, which
@@ -1834,12 +2009,12 @@ def triangulate_strip(
 def get_signed_triangle_areas(stackTrianglePointsXY_G_Cg: np.ndarray) -> np.ndarray:
     """Returns the signed areas of projected triangles.
 
-    :param stackTrianglePointsXY_G_Cg: A (K, 3, 2) ndarray of floats holding the K
+    :param stackTrianglePointsXY_G_Cg: A (K, 3, 2) ndarray of floats representing the K
         triangles' points (in geometry axes, projected onto its xy plane, relative to
         the CG). The units are in meters.
-    :return: A (K,) ndarray of floats holding the triangles' signed areas, which are
-        positive for triangles whose points are in counterclockwise order when viewed
-        from above the geometry axes' xy plane. The units are square meters.
+    :return: A (K,) ndarray of floats representing the triangles' signed areas, which
+        are positive for triangles whose points are in counterclockwise order when
+        viewed from above the geometry axes' xy plane. The units are square meters.
     """
     firstLegsXY_G = stackTrianglePointsXY_G_Cg[:, 1] - stackTrianglePointsXY_G_Cg[:, 0]
     secondLegsXY_G = stackTrianglePointsXY_G_Cg[:, 2] - stackTrianglePointsXY_G_Cg[:, 0]
@@ -1861,7 +2036,7 @@ def triangles_overlap(
     clipping two triangles that only touch along an edge can leave a sliver whose area
     is on the order of round off.
 
-    :param stackTrianglePointsXY_G_Cg: A (K, 3, 2) ndarray of floats holding the K
+    :param stackTrianglePointsXY_G_Cg: A (K, 3, 2) ndarray of floats representing the K
         triangles' points, each in counterclockwise order when viewed from above the
         geometry axes' xy plane (in geometry axes, projected onto its xy plane, relative
         to the CG). The units are in meters.
@@ -1930,12 +2105,12 @@ def get_triangle_intersection_area(
 
     Date of retrieval: 09/23/2026
 
-    :param trianglePointsXY_G_Cg: A (3, 2) ndarray of floats holding the points of the
-        triangle to clip, in counterclockwise order (in geometry axes, projected onto
-        its xy plane, relative to the CG). The units are in meters.
-    :param clipTrianglePointsXY_G_Cg: A (3, 2) ndarray of floats holding the points of
-        the triangle to clip by, in counterclockwise order (in geometry axes, projected
+    :param trianglePointsXY_G_Cg: A (3, 2) ndarray of floats representing the points of
+        the triangle to clip, in counterclockwise order (in geometry axes, projected
         onto its xy plane, relative to the CG). The units are in meters.
+    :param clipTrianglePointsXY_G_Cg: A (3, 2) ndarray of floats representing the points
+        of the triangle to clip by, in counterclockwise order (in geometry axes,
+        projected onto its xy plane, relative to the CG). The units are in meters.
     :return: The intersection's area. The units are square meters.
     """
     polygonPointsXY_G_Cg = trianglePointsXY_G_Cg
@@ -1995,7 +2170,7 @@ def get_chord_squared_integral(stackTrianglePointsXY_G_Cg: np.ndarray) -> float:
     its points, so the chord varies linearly between neighboring y components of all the
     triangles' points. The integral is therefore evaluated exactly, one piece at a time.
 
-    :param stackTrianglePointsXY_G_Cg: A (K, 3, 2) ndarray of floats holding the K
+    :param stackTrianglePointsXY_G_Cg: A (K, 3, 2) ndarray of floats representing the K
         triangles' points (in geometry axes, projected onto its xy plane, relative to
         the CG). Every triangle must have a non zero area. The units are in meters.
     :return: The integral. The units are cubic meters.

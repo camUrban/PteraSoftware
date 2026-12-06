@@ -612,8 +612,8 @@ class TestAirplaneSlots(unittest.TestCase):
         self.assertIsInstance(self.airplane.num_panels, int)
         self.assertEqual(self.airplane.T_pas_G_Cg_to_GP1_CgP1.shape, (4, 4))
 
-    def test_mutable_attributes(self) -> None:
-        """Test that mutable load attributes are accessible and default to None."""
+    def test_property_access_loads(self) -> None:
+        """Test that the load properties are accessible and default to None."""
         self.assertIsNone(self.airplane.forces_W)
         self.assertIsNone(self.airplane.forceCoefficients_W)
         self.assertIsNone(self.airplane.moments_W_CgP1)

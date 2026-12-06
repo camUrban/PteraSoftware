@@ -485,15 +485,20 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
 
         # The solver populates the current Airplane's load attributes via
         # _calculate_loads before invoking _initialize_next_problem, so emulate that
-        # here.
+        # here. The FreeFlightUnsteadyProblem reads only the wind axes loads relative to
+        # the first Airplane's CG, so the geometry axes loads are placeholders.
         self.current_airplane = self.problem.steady_problems[0].airplanes[0]
-        self.current_airplane.forces_W = np.array([1.0, 2.0, 3.0], dtype=float)
-        self.current_airplane.forceCoefficients_W = np.array(
-            [0.1, 0.2, 0.3], dtype=float
-        )
-        self.current_airplane.moments_W_CgP1 = np.array([4.0, 5.0, 6.0], dtype=float)
-        self.current_airplane.momentCoefficients_W_CgP1 = np.array(
-            [0.4, 0.5, 0.6], dtype=float
+        self.current_airplane._record_loads(
+            forces_W=np.array([1.0, 2.0, 3.0], dtype=float),
+            forceCoefficients_W=np.array([0.1, 0.2, 0.3], dtype=float),
+            moments_W_CgP1=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_CgP1=np.array([0.4, 0.5, 0.6], dtype=float),
+            forces_G=np.zeros(3, dtype=float),
+            forceCoefficients_G=np.zeros(3, dtype=float),
+            moments_G_Cg=np.zeros(3, dtype=float),
+            momentCoefficients_G_Cg=np.zeros(3, dtype=float),
+            moments_W_Cg=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_Cg=np.array([0.4, 0.5, 0.6], dtype=float),
         )
         self.current_operating_point = self.problem.steady_problems[0].operating_point
 
@@ -541,10 +546,18 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
             external_loads_fn=external_loads_fn
         )
         airplane = problem.steady_problems[0].airplanes[0]
-        airplane.forces_W = np.array([1.0, 2.0, 3.0], dtype=float)
-        airplane.forceCoefficients_W = np.array([0.1, 0.2, 0.3], dtype=float)
-        airplane.moments_W_CgP1 = np.array([4.0, 5.0, 6.0], dtype=float)
-        airplane.momentCoefficients_W_CgP1 = np.array([0.4, 0.5, 0.6], dtype=float)
+        airplane._record_loads(
+            forces_W=np.array([1.0, 2.0, 3.0], dtype=float),
+            forceCoefficients_W=np.array([0.1, 0.2, 0.3], dtype=float),
+            moments_W_CgP1=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_CgP1=np.array([0.4, 0.5, 0.6], dtype=float),
+            forces_G=np.zeros(3, dtype=float),
+            forceCoefficients_G=np.zeros(3, dtype=float),
+            moments_G_Cg=np.zeros(3, dtype=float),
+            momentCoefficients_G_Cg=np.zeros(3, dtype=float),
+            moments_W_Cg=np.array([4.0, 5.0, 6.0], dtype=float),
+            momentCoefficients_W_Cg=np.array([0.4, 0.5, 0.6], dtype=float),
+        )
 
         solver = MagicMock()
         solver.current_airplanes = [airplane]

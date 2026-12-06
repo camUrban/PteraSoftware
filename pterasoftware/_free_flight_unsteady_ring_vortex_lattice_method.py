@@ -103,19 +103,9 @@ class FreeFlightUnsteadyRingVortexLatticeMethodSolver(
 
         :return: The FreeFlightUnsteadyProblem passed to this solver's constructor.
         """
-        return self._free_flight_unsteady_problem
-
-    @property
-    def _free_flight_unsteady_problem(self) -> _problems.FreeFlightUnsteadyProblem:
-        """The solver's FreeFlightUnsteadyProblem, narrowed from the inherited
-        _unsteady_problem slot.
-
-        The inherited _unsteady_problem slot is typed as the base CoreUnsteadyProblem so
-        the parent solver can hold any coupled problem. This solver's constructor only
-        accepts a FreeFlightUnsteadyProblem, so the cast here is safe.
-
-        :return: This solver's FreeFlightUnsteadyProblem.
-        """
+        # The inherited _unsteady_problem slot is typed as the base CoreUnsteadyProblem
+        # so the parent solver can hold any coupled problem. This solver's constructor
+        # only accepts a FreeFlightUnsteadyProblem, so the cast is safe.
         return cast(_problems.FreeFlightUnsteadyProblem, self._unsteady_problem)
 
     def _get_steady_problem_at(self, step: int) -> _problems.SteadyProblem:

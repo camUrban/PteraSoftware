@@ -2489,9 +2489,7 @@ def plot_results_versus_time(
         unsteady_solver,
         _free_flight_unsteady_ring_vortex_lattice_method.FreeFlightUnsteadyRingVortexLatticeMethodSolver,
     ):
-        operating_points = (
-            unsteady_solver._free_flight_unsteady_problem.operating_points
-        )
+        operating_points = unsteady_solver.unsteady_problem.operating_points
 
         # The state history covers every time step, starting at time step 0, so it uses
         # its own time array rather than the results-averaging window above.
@@ -3063,7 +3061,7 @@ def log_results(
         solver,
         _free_flight_unsteady_ring_vortex_lattice_method.FreeFlightUnsteadyRingVortexLatticeMethodSolver,
     ):
-        operating_points = solver._free_flight_unsteady_problem.operating_points
+        operating_points = solver.unsteady_problem.operating_points
 
         final_time = solver._delta_time * (len(operating_points) - 1)
 

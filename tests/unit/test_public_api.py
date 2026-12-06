@@ -12,7 +12,6 @@ import ast
 import builtins
 import inspect
 import sys
-import textwrap
 import types
 import unittest
 from collections.abc import Callable
@@ -1053,8 +1052,7 @@ PUBLIC_PARAMETERS: dict[str, tuple[str, ...]] = {
 
 # These are the public surfaces allowed to name an internal type. A callable's or
 # property's surface is keyed by its label, as in PUBLIC_PARAMETERS, and the parameter
-# or "return" whose annotation names the type. A slot attribute's surface is keyed by
-# its class's name and the attribute's name. The base unsteady solver's constructor
+# or "return" whose annotation names the type. The base unsteady solver's constructor
 # accepts the shared parent problem type so the derived solvers can pass their own
 # problem types through it, and its unsteady_problem property returns that type so the
 # derived solvers can narrow it to their own problem types, until the core solver split
@@ -1247,40 +1245,15 @@ def find_internal_types(annotation: str, namespace: dict[str, Any]) -> list[str]
     return offending
 
 
-def get_attribute_annotations(klass: type) -> dict[str, list[str]]:
-    """Returns the annotations that a class's source gives its instance attributes.
-
-    These are the annotated assignments to self attributes anywhere in the class's body,
-    such as an annotated assignment in its constructor.
-
-    :param klass: The class.
-    :return: A dict mapping each annotated attribute's name to the source text of each
-        of its annotations.
-    """
-    annotations: dict[str, list[str]] = {}
-    for node in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(klass)))):
-        if (
-            isinstance(node, ast.AnnAssign)
-            and isinstance(node.target, ast.Attribute)
-            and isinstance(node.target.value, ast.Name)
-            and node.target.value.id == "self"
-        ):
-            annotations.setdefault(node.target.attr, []).append(
-                ast.unparse(node.annotation)
-            )
-    return annotations
-
-
 def find_internal_type_uses() -> dict[tuple[str, str], list[str]]:
     """Returns every public surface that names an internal type, ignoring the allowlist.
 
-    The surfaces are the parameter and return annotations of every public callable, the
-    getter and setter annotations of every public property, and the annotations of every
-    public slot attribute, read from the self assignments in the source of the classes
-    that define them. Deprecated parameters are skipped.
+    The surfaces are the parameter and return annotations of every public callable and
+    the getter and setter annotations of every public property. Deprecated parameters
+    are skipped.
 
-    :return: A dict mapping each offending surface's label and its parameter, attribute,
-        or "return" to the offending dotted names.
+    :return: A dict mapping each offending surface's label and its parameter or "return"
+        to the offending dotted names.
     """
     uses: dict[tuple[str, str], list[str]] = {}
 
@@ -1313,28 +1286,12 @@ def find_internal_type_uses() -> dict[tuple[str, str], list[str]]:
             DEPRECATED_PARAMETERS.get(qualified_name, []),
         )
 
-    attribute_annotations: dict[type, dict[str, list[str]]] = {}
     for class_name, public_class in get_public_classes().items():
         for name, (_, value) in get_public_members(public_class).items():
             if isinstance(value, property):
                 for accessor in (value.fget, value.fset):
                     if accessor is not None:
                         check_annotations(f"{class_name}.{name}", accessor, [])
-            elif isinstance(value, types.MemberDescriptorType):
-                offending = []
-                for klass in public_class.__mro__:
-                    if not klass.__module__.startswith("pterasoftware."):
-                        continue
-                    if klass not in attribute_annotations:
-                        attribute_annotations[klass] = get_attribute_annotations(klass)
-                    for annotation in attribute_annotations[klass].get(name, []):
-                        offending.extend(
-                            find_internal_types(
-                                annotation, vars(sys.modules[klass.__module__])
-                            )
-                        )
-                if offending:
-                    uses[(class_name, name)] = offending
     return uses
 
 
@@ -1381,6 +1338,29 @@ class TestPublicMembers(unittest.TestCase):
                         f"The public members of {name} no longer match "
                         "PUBLIC_MEMBERS. If the public API change is intended, update "
                         "the pins in this module."
+                    ),
+                )
+
+    def test_no_public_member_is_a_plain_slot(self) -> None:
+        """Test that no public class has a public member that is a plain slot, since a
+        plain slot can be rebound by users and has no docstring for the API reference.
+
+        :return: None
+        """
+        for name, public_class in get_public_classes().items():
+            with self.subTest(name=name):
+                plain_slots = sorted(
+                    member
+                    for member, (_, value) in get_public_members(public_class).items()
+                    if isinstance(value, types.MemberDescriptorType)
+                )
+                self.assertEqual(
+                    plain_slots,
+                    [],
+                    msg=(
+                        f"{name} has public members that are plain slots. Give each "
+                        "one a leading underscore, and expose it through a property "
+                        "if it belongs in the public API."
                     ),
                 )
 

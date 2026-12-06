@@ -44,19 +44,6 @@ class TestAeroelasticUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
             ps.AeroelasticUnsteadyProblem,
         )
 
-    def test_aeroelastic_unsteady_problem_property_narrows_unsteady_problem(
-        self,
-    ) -> None:
-        """Test that the _aeroelastic_unsteady_problem property returns the same object
-        as unsteady_problem, narrowed to AeroelasticUnsteadyProblem."""
-        self.assertIs(
-            self.solver._aeroelastic_unsteady_problem, self.solver.unsteady_problem
-        )
-        self.assertIsInstance(
-            self.solver._aeroelastic_unsteady_problem,
-            ps.AeroelasticUnsteadyProblem,
-        )
-
     def test_num_panels_positive(self) -> None:
         """Test that num_panels is a positive integer."""
         self.assertIsInstance(self.solver._num_panels, int)

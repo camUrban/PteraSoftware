@@ -117,19 +117,9 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
 
         :return: The AeroelasticUnsteadyProblem passed to this solver's constructor.
         """
-        return self._aeroelastic_unsteady_problem
-
-    @property
-    def _aeroelastic_unsteady_problem(self) -> _problems.AeroelasticUnsteadyProblem:
-        """The solver's AeroelasticUnsteadyProblem, narrowed from the inherited
-        _unsteady_problem slot.
-
-        The inherited _unsteady_problem slot is typed as the base CoreUnsteadyProblem so
-        the parent solver can hold any coupled problem. This solver's constructor only
-        accepts an AeroelasticUnsteadyProblem, so the cast here is safe.
-
-        :return: This solver's AeroelasticUnsteadyProblem.
-        """
+        # The inherited _unsteady_problem slot is typed as the base CoreUnsteadyProblem
+        # so the parent solver can hold any coupled problem. This solver's constructor
+        # only accepts an AeroelasticUnsteadyProblem, so the cast is safe.
         return cast(_problems.AeroelasticUnsteadyProblem, self._unsteady_problem)
 
     def _reinitialize_step_arrays_hook(self) -> None:

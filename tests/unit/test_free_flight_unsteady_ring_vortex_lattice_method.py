@@ -66,19 +66,6 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
                         free_flight_unsteady_problem=invalid
                     )
 
-    def test_free_flight_unsteady_problem_property_narrows_unsteady_problem(
-        self,
-    ) -> None:
-        """Test that the _free_flight_unsteady_problem property returns the same object
-        as unsteady_problem, narrowed to FreeFlightUnsteadyProblem."""
-        self.assertIs(
-            self.solver._free_flight_unsteady_problem, self.solver.unsteady_problem
-        )
-        self.assertIsInstance(
-            self.solver._free_flight_unsteady_problem,
-            ps.FreeFlightUnsteadyProblem,
-        )
-
     def test_models_body_rates_is_true(self) -> None:
         """Test that the free-flight solver declares that it models body rates, so the
         inherited constructor permits a non zero omegas_BP1__E."""

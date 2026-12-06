@@ -287,7 +287,7 @@ class TestAeroelasticUnsteadySolverCompletion(unittest.TestCase):
         self.assertIsInstance(
             self.solver.unsteady_problem, ps.AeroelasticUnsteadyProblem
         )
-        problem = self.solver._aeroelastic_unsteady_problem
+        problem = self.solver.unsteady_problem
         # One seed entry plus one entry for steps 1 through num_steps - 1.
         expected_time_series_length = 20  # 1 + (num_steps - 1) = 1 + (20 - 1)
         self.assertEqual(
@@ -331,7 +331,7 @@ class TestAeroelasticUnsteadySolverKatzForceMethod(unittest.TestCase):
 
         :return: None
         """
-        problem = self.solver._aeroelastic_unsteady_problem
+        problem = self.solver.unsteady_problem
         # One seed entry plus one entry for steps 1 through num_steps - 1.
         expected_time_series_length = 20  # 1 + (num_steps - 1) = 1 + (20 - 1)
         self.assertEqual(
@@ -402,8 +402,8 @@ class TestAeroelasticUnsteadySolverPhysics(unittest.TestCase):
 
         :return: None
         """
-        low_density_problem = self.low_density_solver._aeroelastic_unsteady_problem
-        high_density_problem = self.high_density_solver._aeroelastic_unsteady_problem
+        low_density_problem = self.low_density_solver.unsteady_problem
+        high_density_problem = self.high_density_solver.unsteady_problem
 
         low_density_outermost_thetas = np.array(
             low_density_problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[0]
@@ -472,8 +472,8 @@ class TestAeroelasticUnsteadySolverSpringStiffness(unittest.TestCase):
 
         :return: None
         """
-        soft_spring_problem = self.soft_spring_solver._aeroelastic_unsteady_problem
-        stiff_spring_problem = self.stiff_spring_solver._aeroelastic_unsteady_problem
+        soft_spring_problem = self.soft_spring_solver.unsteady_problem
+        stiff_spring_problem = self.stiff_spring_solver.unsteady_problem
 
         soft_spring_outermost_thetas = np.array(
             soft_spring_problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[0]
@@ -523,7 +523,7 @@ class TestAeroelasticUnsteadySolverMirrorSymmetry(unittest.TestCase):
             calculate_streamlines=False,
             show_progress=False,
         )
-        self.problem = self.solver._aeroelastic_unsteady_problem
+        self.problem = self.solver.unsteady_problem
 
     def test_per_strip_torsional_moments_mirror(self) -> None:
         """The per-strip torsional aerodynamic moments of the two halves match.

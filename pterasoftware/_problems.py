@@ -627,7 +627,7 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         initial_airplane = initial_airplane_movement._generate_airplane_at_time_step(
             step=0, delta_time=movement.delta_time
         )
-        initial_operating_point = movement.operating_point_movement.operating_points[0]
+        initial_operating_point = movement.operating_point_movement.base_operating_point
 
         super().__init__(
             movement=movement,
@@ -840,6 +840,22 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         # The parent stores the Movement as a CoreMovement in _movement. The constructor
         # guarantees it is a FreeFlightMovement, so the cast here is safe.
         return cast(free_flight_movement.FreeFlightMovement, self._movement)
+
+    # --- Populated during the solve derived: read only property, no backing slot ---
+    @property
+    def operating_points(self) -> tuple[operating_point_mod.OperatingPoint, ...]:
+        """The OperatingPoint at each time step that has been reached so far.
+
+        The first entry is the initial OperatingPoint. As the solve advances, the rigid
+        body dynamics produce one new OperatingPoint per time step, so after a completed
+        solve there is one entry per time step. Each entry is the OperatingPoint of the
+        steady_problems entry at the same index.
+
+        :return: A tuple of OperatingPoints, one per time step reached so far.
+        """
+        return tuple(
+            steady_problem.operating_point for steady_problem in self._steady_problems
+        )
 
     @staticmethod
     def _validate_external_loads_return(result: object) -> None:
@@ -1206,21 +1222,17 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         next_operating_point: operating_point_mod.OperatingPoint,
         step: int,
     ) -> None:
-        """Commits the next time step's OperatingPoint and SteadyProblem.
+        """Commits the next time step's SteadyProblem.
 
-        Appends the new OperatingPoint to the operating point movement's history and
-        appends the next SteadyProblem (the prescribed Airplane geometry for the next
-        step paired with the new OperatingPoint) to the problem's steady problems. These
-        are the once-per-time-step side effects of advancing to the next step.
+        Appends the next SteadyProblem (the prescribed Airplane geometry for the next
+        step paired with the new OperatingPoint) to the problem's steady problems, which
+        is also what adds the new OperatingPoint to operating_points. This is the once-
+        per-time-step side effect of advancing to the next step.
 
         :param next_operating_point: The OperatingPoint for the next time step.
         :param step: The current time step index (zero indexed).
         :return: None
         """
-        self.movement.operating_point_movement.operating_points.append(
-            next_operating_point
-        )
-
         next_airplane = self.movement._airplanes[0][step + 1]
 
         next_steady_problem = SteadyProblem(

@@ -308,8 +308,8 @@ example_operating_point = ps.OperatingPoint(
 )
 
 # Define the OperatingPoint's FreeFlightOperatingPointMovement. It holds only the
-# initial OperatingPoint. The solver populates its operating_points list with the body
-# state from the dynamics integration at each time step.
+# initial OperatingPoint. The body state from the dynamics integration at each time step
+# is collected in the FreeFlightUnsteadyProblem's operating_points property.
 operating_point_movement = ps.FreeFlightOperatingPointMovement(
     base_operating_point=example_operating_point,
 )

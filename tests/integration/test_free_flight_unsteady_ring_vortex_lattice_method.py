@@ -62,9 +62,7 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethod(unittest.TestCase):
 
         problem = cls.solver.unsteady_problem
         assert isinstance(problem, ps.FreeFlightUnsteadyProblem)
-        movement = problem.movement
-        assert isinstance(movement, ps.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        operating_points = problem.operating_points
 
         # Extract per-time-step time histories from the dynamically populated
         # OperatingPoints and each time step's solved Airplane.
@@ -253,9 +251,8 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodFlapping(unittest.TestCase):
             solver_logger.removeHandler(collector)
 
         problem = cls.solver.unsteady_problem
-        movement = problem.movement
-        assert isinstance(movement, ps.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        assert isinstance(problem, ps.FreeFlightUnsteadyProblem)
+        operating_points = problem.operating_points
 
         # Extract per-time-step time histories from the dynamically populated
         # OperatingPoints and each time step's solved Airplane.

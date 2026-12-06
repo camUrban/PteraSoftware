@@ -778,9 +778,9 @@ class TestFreeFlightOutput(unittest.TestCase):
 
         :return: None
         """
-        movement = self.free_flight_solver.unsteady_problem.movement
-        assert isinstance(movement, ps.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        problem = self.free_flight_solver.unsteady_problem
+        assert isinstance(problem, ps.FreeFlightUnsteadyProblem)
+        operating_points = problem.operating_points
 
         with tempfile.TemporaryDirectory() as temporary_directory_name:
             temporary_path = Path(temporary_directory_name)

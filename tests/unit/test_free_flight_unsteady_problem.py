@@ -382,6 +382,16 @@ class TestFreeFlightUnsteadyProblem(unittest.TestCase):
             ps.SteadyProblem,
         )
 
+    def test_operating_points_initialization(self) -> None:
+        """Test that operating_points is initialized with the movement's base
+        OperatingPoint."""
+        self.assertIsInstance(self.problem.operating_points, tuple)
+        self.assertEqual(len(self.problem.operating_points), 1)
+        self.assertIs(
+            self.problem.operating_points[0],
+            self.problem.movement.operating_point_movement.base_operating_point,
+        )
+
     def test_I_BP1_CgP1_attribute(self) -> None:
         """Test that I_BP1_CgP1 is stored correctly."""
         self.assertIsInstance(self.problem.I_BP1_CgP1, np.ndarray)
@@ -562,17 +572,18 @@ class TestFreeFlightUnsteadyProblemInitializeNextProblem(unittest.TestCase):
         self.assertIsInstance(self.problem.steady_problems[-1], ps.SteadyProblem)
 
     def test_appends_next_operating_point_on_non_final_step(self) -> None:
-        """Test that a new OperatingPoint is appended to the movement on a non final
+        """Test that a new OperatingPoint is added to operating_points on a non final
         step."""
         self._mock_mujoco_model()
-        operating_points = (
-            self.problem.movement.operating_point_movement.operating_points
-        )
-        before = len(operating_points)
+        before = len(self.problem.operating_points)
 
         self.problem._initialize_next_problem(self.solver, step=0)
 
-        self.assertEqual(len(operating_points), before + 1)
+        self.assertEqual(len(self.problem.operating_points), before + 1)
+        self.assertIs(
+            self.problem.operating_points[-1],
+            self.problem.steady_problems[-1].operating_point,
+        )
 
     def test_steps_dynamics_but_withholds_loads_on_prescribed_step(self) -> None:
         """Test that on a prescribed phase step the MuJoCo model is stepped but no loads
@@ -692,6 +703,11 @@ class TestFreeFlightUnsteadyProblemImmutability(unittest.TestCase):
         """Test that the movement property is read only."""
         with self.assertRaises(AttributeError):
             setattr(self.problem, "movement", None)
+
+    def test_immutable_operating_points_property(self) -> None:
+        """Test that the operating_points property is read only."""
+        with self.assertRaises(AttributeError):
+            setattr(self.problem, "operating_points", ())
 
     def test_immutable_I_BP1_CgP1_property(self) -> None:
         """Test that the I_BP1_CgP1 property is read only."""

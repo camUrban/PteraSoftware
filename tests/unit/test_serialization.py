@@ -3689,8 +3689,8 @@ class TestFreeFlightMovementClassesRoundTrip(unittest.TestCase):
         result = deserialize_value(serialize_value(operating_point_movement))
         assert isinstance(result, FreeFlightOperatingPointMovement)
         self.assertEqual(
-            len(result.operating_points),
-            len(operating_point_movement.operating_points),
+            result.base_operating_point.vCg__E,
+            operating_point_movement.base_operating_point.vCg__E,
         )
 
 

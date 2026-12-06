@@ -12,12 +12,12 @@ class FreeFlightOperatingPointMovement(_core.CoreOperatingPointMovement):
 
     In free flight, OperatingPoints are not prescribed via oscillation parameters. They
     are dynamically determined by the solver as it integrates rigid body dynamics at
-    each time step. FreeFlightOperatingPointMovement holds the initial OperatingPoint
-    and provides a mutable list that the solver populates as dynamics integration
-    produces new states.
+    each time step. FreeFlightOperatingPointMovement holds only the initial
+    OperatingPoint. The OperatingPoints that dynamics integration produces are held by
+    the FreeFlightUnsteadyProblem, in its operating_points property.
     """
 
-    __slots__ = ("operating_points",)
+    __slots__ = ()
 
     @_deprecation.keyword_only()
     def __init__(
@@ -31,10 +31,3 @@ class FreeFlightOperatingPointMovement(_core.CoreOperatingPointMovement):
         :return: None
         """
         super().__init__(base_operating_point=base_operating_point)
-
-        # Mutable list of OperatingPoints. The solver appends new OperatingPoints from
-        # dynamics integration at each time step. Starts with the base OperatingPoint at
-        # step 0.
-        self.operating_points: list[operating_point_mod.OperatingPoint] = [
-            base_operating_point
-        ]

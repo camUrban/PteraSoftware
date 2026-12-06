@@ -270,7 +270,6 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
     "FreeFlightOperatingPointMovement": (
         "ampVCg__E",
         "base_operating_point",
-        "operating_points",
         "periodVCg__E",
         "phaseVCg__E",
         "spacingVCg__E",
@@ -328,6 +327,7 @@ PUBLIC_MEMBERS: dict[str, tuple[str, ...]] = {
         "movement",
         "num_steps",
         "only_final_results",
+        "operating_points",
         "steady_problems",
     ),
     "FreeFlightUnsteadyRingVortexLatticeMethodSolver": (

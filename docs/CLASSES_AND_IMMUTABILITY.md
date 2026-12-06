@@ -252,6 +252,14 @@ The rigid body dynamics engine lives in the private `_mujoco_model` slot (a `MuJ
 | ---------- | ----------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `movement` | `_movement` | Overrides the inherited property, casting the inherited `_movement` slot to `FreeFlightMovement` (recomputed, uncached) |
 
+#### Derived from Populated During the Solve (read-only property, no backing slot)
+
+| Property           | Depends On         | Notes                                                                                                                                          |
+| ------------------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operating_points` | `_steady_problems` | `tuple[OperatingPoint, ...]` holding each `SteadyProblem`'s `OperatingPoint`: the base one at step 0, then one per step (recomputed, uncached) |
+
+**Note on `operating_points`**: The problem stores nothing extra for this property. It reads the `OperatingPoint` of each entry in the `_steady_problems` backing list, so the history has a single source and cannot drift from `steady_problems`. Like `steady_problems`, the returned tuple cannot be changed, but it is longer on later reads as the solve advances.
+
 #### Mutable (populated by solver)
 
 This is allocated in `__init__` (the validation guard as `False`) and updated by the problem's `_initialize_next_problem` on the `external_loads_fn`'s first invocation. It is a plain slot rather than a read-only property because it must change after construction.
@@ -420,11 +428,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 
 #### `FreeFlightOperatingPointMovement` variant additions
 
-`FreeFlightOperatingPointMovement` extends `CoreOperatingPointMovement` directly, as a feature-specific sibling of `OperatingPointMovement`. It inherits every attribute above unchanged and adds the one mutable slot below, since its `OperatingPoint`s are produced by the solver's rigid body dynamics integration rather than prescribed.
-
-| Attribute          | Type                   | Notes                                                                                                                                                                                                                                                |
-| ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `operating_points` | `list[OperatingPoint]` | Mutable `OperatingPoint` history: seeded with the base `OperatingPoint` at step 0, then the solver appends one per step. A plain mutable slot rather than a read-only property, mirroring the mutable-result-list treatment on `CoreUnsteadyProblem` |
+`FreeFlightOperatingPointMovement` extends `CoreOperatingPointMovement` directly, as a feature-specific sibling of `OperatingPointMovement`. It inherits every attribute above unchanged and has empty `__slots__`. Its `OperatingPoint`s are produced by the rigid body dynamics integration rather than prescribed, so it holds only the base `OperatingPoint`. The `OperatingPoint` history is exposed by `FreeFlightUnsteadyProblem.operating_points`.
 
 ## `SteadyProblem` Class (`_problems.py`)
 

@@ -17,8 +17,9 @@ class FreeFlightMovement(_core.CoreMovement):
     In free flight, airplane geometry is prescribed (flapping, CG oscillation, etc.) but
     OperatingPoints are dynamically determined by the solver as it integrates rigid body
     dynamics at each time step. FreeFlightMovement pre generates all Airplanes upfront
-    and provides a FreeFlightOperatingPointMovement whose mutable operating_points list
-    the solver populates during simulation.
+    and provides a FreeFlightOperatingPointMovement that holds the initial
+    OperatingPoint. The FreeFlightUnsteadyProblem holds the OperatingPoints produced
+    during simulation, in its operating_points property.
 
     The simulation is divided into two phases. During the prescribed phase, the solver
     uses the operating conditions from the initial OperatingPoint. During the free
@@ -52,8 +53,7 @@ class FreeFlightMovement(_core.CoreMovement):
         :param airplane_movements: A list of the AirplaneMovements associated with each
             of the FreeFlightUnsteadyProblem's Airplanes.
         :param operating_point_movement: A FreeFlightOperatingPointMovement holding the
-            initial OperatingPoint. The solver populates its mutable operating_points
-            list during simulation.
+            initial OperatingPoint.
         :param delta_time: The time, in seconds, between each time step. It must be a
             positive number (int or float). It will be converted internally to a float.
         :param prescribed_num_steps: The number of prescribed flight time steps to

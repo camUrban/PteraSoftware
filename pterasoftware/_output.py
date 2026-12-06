@@ -31,7 +31,6 @@ from . import (
     _transformations,
     _unsteady_ring_vortex_lattice_method,
 )
-from ._movements import free_flight_movement as free_flight_movement_mod
 
 logger = _logging.get_logger("output")
 
@@ -2490,11 +2489,9 @@ def plot_results_versus_time(
         unsteady_solver,
         _free_flight_unsteady_ring_vortex_lattice_method.FreeFlightUnsteadyRingVortexLatticeMethodSolver,
     ):
-        # Narrow the movement to a FreeFlightMovement so its operating point history is
-        # typed. The solver type guarantees this, so the assert documents the invariant.
-        movement = unsteady_solver.unsteady_problem.movement
-        assert isinstance(movement, free_flight_movement_mod.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        operating_points = (
+            unsteady_solver._free_flight_unsteady_problem.operating_points
+        )
 
         # The state history covers every time step, starting at time step 0, so it uses
         # its own time array rather than the results-averaging window above.
@@ -3066,11 +3063,7 @@ def log_results(
         solver,
         _free_flight_unsteady_ring_vortex_lattice_method.FreeFlightUnsteadyRingVortexLatticeMethodSolver,
     ):
-        # Narrow the movement to a FreeFlightMovement so its operating point history is
-        # typed. The solver type guarantees this, so the assert documents the invariant.
-        movement = solver.unsteady_problem.movement
-        assert isinstance(movement, free_flight_movement_mod.FreeFlightMovement)
-        operating_points = movement.operating_point_movement.operating_points
+        operating_points = solver._free_flight_unsteady_problem.operating_points
 
         final_time = solver.delta_time * (len(operating_points) - 1)
 

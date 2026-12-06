@@ -623,12 +623,13 @@ These read-only properties expose the named load components and coefficients def
 
 **Note**: Each of these read-only properties reads a `_`-prefixed backing slot of the same name (for example, `symmetric` reads `_symmetric`). `__init__` sets the backing slots and makes the two arrays read-only. When `Airplane._process_wing_symmetry()` detects type 5 symmetry, it creates a new reflected `Wing` with type 3 symmetry and calls `Wing._clear_symmetry` on the original `Wing`, which becomes a type 1 wing. That method keeps every write to the backing slots inside the owning class, and it also clears the `control_surface_symmetry_type` of each of the `Wing`'s `WingCrossSection`s. It raises `AttributeError` if the `Wing` is already meshed, so these attributes cannot change once `_generate_mesh` has run.
 
-#### Mutable (modified during simulation for wake)
+#### Solver Populated (read-only property, backing slot written by `_record_wake_points`)
 
-| Attribute            | Type                 | Notes                        |
-| -------------------- | -------------------- | ---------------------------- |
-| `wake_ring_vortices` | `np.ndarray \| None` | Wake vortex array, grows     |
-| `gridWrvp_GP1_CgP1`  | `np.ndarray \| None` | Wake vortex positions, grows |
+| Attribute           | Type                 | Notes                           |
+| ------------------- | -------------------- | ------------------------------- |
+| `gridWrvp_GP1_CgP1` | `np.ndarray \| None` | Grid of wake ring vortex points |
+
+**Note**: This read-only property reads the `_gridWrvp_GP1_CgP1` backing slot. The slot is `None` until `_generate_mesh` sets it to a read-only grid with no rows, and `__deepcopy__` resets it to that state. The unsteady solver builds each `Wing`'s grid for the next time step in a local variable and then calls `Wing._record_wake_points`, which keeps every write to the backing slot inside the owning class. That method copies the grid it is given, sets the copy read-only, and stores it in place of the old one. The grid can be recorded more than once, because the free flight solver rebuilds the next time step's wake on the same `Wing` at each trial body state.
 
 #### Construction-only parameters
 

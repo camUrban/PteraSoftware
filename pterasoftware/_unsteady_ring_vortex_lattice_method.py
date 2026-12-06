@@ -2842,10 +2842,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                     next_stackBr[te_global_idx]
                                 )
 
-                        # Set the next time step's Wing's grid of wake ring vortex
-                        # points to a copy of the row of new wake ring vortex points.
+                        # Start the next time step's Wing's grid of wake ring vortex
+                        # points as a copy of the row of new wake ring vortex points.
                         # This is correct because it is currently the first time step.
-                        next_wing.gridWrvp_GP1_CgP1 = np.copy(newRowWrvp_GP1_CgP1)
+                        nextGridWrvp_GP1_CgP1 = np.copy(newRowWrvp_GP1_CgP1)
 
                         # If the wake is prescribed, the velocity at every point is the
                         # freestream velocity (in the first Airplane's geometry axes,
@@ -2854,9 +2854,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         if self._prescribed_wake:
                             vRowWrvp_GP1__E = convectionVInf_GP1__E
                         else:
-                            stackRowWrvp_GP1_CgP1 = next_wing.gridWrvp_GP1_CgP1.reshape(
-                                -1, 3
-                            )
+                            stackRowWrvp_GP1_CgP1 = nextGridWrvp_GP1_CgP1.reshape(-1, 3)
                             # Take the induced velocity at the current step and add the
                             # next step's freestream (the interval's end frame), rather
                             # than the current step's freestream that
@@ -2870,7 +2868,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                 + convectionVInf_GP1__E
                             )
                             vRowWrvp_GP1__E = stackVRowWrvp_GP1__E.reshape(
-                                next_wing.gridWrvp_GP1_CgP1.shape
+                                nextGridWrvp_GP1_CgP1.shape
                             )
 
                         # The wake points are stored in the first Airplane's geometry
@@ -2883,22 +2881,21 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         # the Earth frame. When the solver does not model body rotation,
                         # this is a no-op.
                         vRowWrvp_GP1__E = self._apply_body_rate(
-                            next_wing.gridWrvp_GP1_CgP1,
+                            nextGridWrvp_GP1_CgP1,
                             vRowWrvp_GP1__E,
                             convectionOmegasRad_GP1__E,
                         )
 
                         # Build the second new row by advecting the first row.
                         secondNewRowWrvp_GP1_CgP1 = (
-                            next_wing.gridWrvp_GP1_CgP1
-                            + vRowWrvp_GP1__E * self.delta_time
+                            nextGridWrvp_GP1_CgP1 + vRowWrvp_GP1__E * self.delta_time
                         )
 
-                        # Update the next time step's Wing's grid of wake ring vortex
+                        # Finish the next time step's Wing's grid of wake ring vortex
                         # points by vertically stacking the new second row below it.
-                        next_wing.gridWrvp_GP1_CgP1 = np.vstack(
+                        nextGridWrvp_GP1_CgP1 = np.vstack(
                             (
-                                next_wing.gridWrvp_GP1_CgP1,
+                                nextGridWrvp_GP1_CgP1,
                                 secondNewRowWrvp_GP1_CgP1,
                             )
                         )
@@ -2908,10 +2905,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         _thisGridWrvp_GP1_CgP1 = this_wing.gridWrvp_GP1_CgP1
                         assert _thisGridWrvp_GP1_CgP1 is not None
 
-                        # Set the next time step's Wing's grid of wake ring vortex
-                        # points to a copy of this time step's Wing's grid of wake ring
+                        # Start the next time step's Wing's grid of wake ring vortex
+                        # points as a copy of this time step's Wing's grid of wake ring
                         # vortex points.
-                        next_wing.gridWrvp_GP1_CgP1 = np.copy(_thisGridWrvp_GP1_CgP1)
+                        nextGridWrvp_GP1_CgP1 = np.copy(_thisGridWrvp_GP1_CgP1)
 
                         # If the wake is prescribed, the velocity at every point is the
                         # freestream velocity (in the first Airplane's geometry axes,
@@ -2930,7 +2927,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                                 + convectionVInf_GP1__E
                             )
                             vGridWrvp_GP1__E = stackVGridWrvp_GP1__E.reshape(
-                                next_wing.gridWrvp_GP1_CgP1.shape
+                                nextGridWrvp_GP1_CgP1.shape
                             )
 
                         # The wake points are stored in the first Airplane's geometry
@@ -2943,15 +2940,14 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         # the Earth frame. When the solver does not model body rotation,
                         # this is a no-op.
                         vGridWrvp_GP1__E = self._apply_body_rate(
-                            next_wing.gridWrvp_GP1_CgP1,
+                            nextGridWrvp_GP1_CgP1,
                             vGridWrvp_GP1__E,
                             convectionOmegasRad_GP1__E,
                         )
 
                         # Advect the entire aged grid in one vector add.
-                        next_wing.gridWrvp_GP1_CgP1 = (
-                            next_wing.gridWrvp_GP1_CgP1
-                            + vGridWrvp_GP1__E * self.delta_time
+                        nextGridWrvp_GP1_CgP1 = (
+                            nextGridWrvp_GP1_CgP1 + vGridWrvp_GP1__E * self.delta_time
                         )
 
                         # Find the chordwise position of the Wing's trailing edge.
@@ -2997,10 +2993,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
                         # Stack the new row of wake ring vortex points above the Wing's
                         # grid of wake ring vortex points.
-                        next_wing.gridWrvp_GP1_CgP1 = np.vstack(
+                        nextGridWrvp_GP1_CgP1 = np.vstack(
                             (
                                 newRowWrvp_GP1_CgP1,
-                                next_wing.gridWrvp_GP1_CgP1,
+                                nextGridWrvp_GP1_CgP1,
                             )
                         )
 
@@ -3010,12 +3006,15 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         # vortices form cells.
                         if (
                             self._max_wake_rows is not None
-                            and next_wing.gridWrvp_GP1_CgP1.shape[0]
-                            > self._max_wake_rows + 1
+                            and nextGridWrvp_GP1_CgP1.shape[0] > self._max_wake_rows + 1
                         ):
-                            next_wing.gridWrvp_GP1_CgP1 = next_wing.gridWrvp_GP1_CgP1[
+                            nextGridWrvp_GP1_CgP1 = nextGridWrvp_GP1_CgP1[
                                 : self._max_wake_rows + 1
                             ]
+
+                    # Record the next time step's Wing's grid of wake ring vortex
+                    # points. The Wing copies the grid it is given.
+                    next_wing._record_wake_points(nextGridWrvp_GP1_CgP1)
 
             unexpected_bound_singularity_counts = np.copy(bound_singularity_counts)
             unexpected_wake_singularity_counts = np.copy(wake_singularity_counts)

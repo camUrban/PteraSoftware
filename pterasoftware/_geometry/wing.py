@@ -51,8 +51,9 @@ class Wing:
     read only. They hold the values passed at initialization unless the parent Airplane
     finds type 5 symmetry, in which case it clears them before it meshes this Wing. The
     numpy arrays symmetryNormal_G and symmetryPoint_G_Cg are made read only to prevent
-    in place mutation. The gridWrvp_GP1_CgP1 attribute is mutable as it is modified
-    during simulation.
+    in place mutation. The gridWrvp_GP1_CgP1 attribute is also read only. It holds this
+    Wing's grid of wake ring vortex points as a read only numpy array, which the
+    unsteady solver replaces each time it builds this Wing's wake.
 
     Every Wing has its own axis system, known as wing axes. The user sets the
     relationship between these axes and geometry axes with the Ler_Gs_Cgs and
@@ -102,8 +103,8 @@ class Wing:
         "_num_spanwise_panels",
         "_num_panels",
         "_panels",
-        # Mutable (wake)
-        "gridWrvp_GP1_CgP1",
+        # Solver populated (wake)
+        "_gridWrvp_GP1_CgP1",
         # Caches from immutable
         "_T_pas_G_Cg_to_Wn_Ler",
         "_T_pas_Wn_Ler_to_G_Cg",
@@ -361,8 +362,10 @@ class Wing:
         self._num_panels: int | None = None
         self._panels: np.ndarray | None = None
 
-        # This attribute holds mutable wake state.
-        self.gridWrvp_GP1_CgP1: np.ndarray | None = None
+        # Initialize the backing slot for this Wing's grid of wake ring vortex points.
+        # _generate_mesh sets it to a grid with no rows, and the unsteady solver
+        # replaces it through _record_wake_points.
+        self._gridWrvp_GP1_CgP1: np.ndarray | None = None
 
         # Caches for properties derived from immutable attributes. These are populated
         # on first access and preserved in deepcopy.
@@ -697,13 +700,14 @@ class Wing:
         else:
             new_wing._panels = None
 
-        # Reset wake state to empty arrays with correct shape (if meshed).
+        # Reset wake state to a read-only empty array with correct shape (if meshed).
         if self._num_spanwise_panels is not None:
-            new_wing.gridWrvp_GP1_CgP1 = np.empty(
+            new_wing._gridWrvp_GP1_CgP1 = np.empty(
                 (0, self._num_spanwise_panels + 1, 3), dtype=float
             )
+            new_wing._gridWrvp_GP1_CgP1.flags.writeable = False
         else:
-            new_wing.gridWrvp_GP1_CgP1 = None
+            new_wing._gridWrvp_GP1_CgP1 = None
 
         # Preserve caches for properties derived from immutable attributes. Copy numpy
         # arrays and make them read-only.
@@ -1274,6 +1278,41 @@ class Wing:
         panels.flags.writeable = False
         self._panels = panels
 
+    # --- Solver populated: read only property ---
+    @property
+    def gridWrvp_GP1_CgP1(self) -> np.ndarray | None:
+        """This Wing's grid of wake ring vortex points (in the first Airplane's geometry
+        axes, relative to the first Airplane's CG).
+
+        It is None until this Wing is meshed. After that, it has no rows unless an
+        unsteady solver has recorded this Wing's wake. Its rows are ordered from the
+        most recently shed row of points to the oldest.
+
+        :return: A read-only (M, N, 3) ndarray of floats, or None. M is one more than
+            the number of chordwise rows of wake ring vortices, or zero if there is no
+            wake, and N is one more than this Wing's number of spanwise Panels. The
+            units are in meters.
+        """
+        return self._gridWrvp_GP1_CgP1
+
+    def _record_wake_points(self, gridWrvp_GP1_CgP1: np.ndarray) -> None:
+        """Records this Wing's grid of wake ring vortex points as a read only ndarray.
+
+        It is called by the unsteady solver each time it builds this Wing's wake. It
+        replaces whatever grid was recorded before.
+
+        :param gridWrvp_GP1_CgP1: A (M, N, 3) ndarray of floats representing this Wing's
+            wake ring vortex points (in the first Airplane's geometry axes, relative to
+            the first Airplane's CG), with its rows ordered from the most recently shed
+            row of points to the oldest. The units are in meters.
+        :return: None
+        """
+        # Copy the grid so the recorded grid shares no memory with the caller's ndarray,
+        # and make the copy read only.
+        grid_copy = gridWrvp_GP1_CgP1.copy()
+        grid_copy.flags.writeable = False
+        self._gridWrvp_GP1_CgP1 = grid_copy
+
     # --- Set once derived: manual lazy caching ---
     @property
     def projected_area(self) -> None | float:
@@ -1629,10 +1668,12 @@ class Wing:
             raise AttributeError("num_panels can only be set once")
         self._num_panels = computed_num_spanwise_panels * self.num_chordwise_panels
 
-        # Initialize an empty array to hold this Wing's wake ring vortex points.
-        self.gridWrvp_GP1_CgP1 = np.empty(
+        # Initialize a read-only empty array as this Wing's grid of wake ring vortex
+        # points.
+        self._gridWrvp_GP1_CgP1 = np.empty(
             (0, computed_num_spanwise_panels + 1, 3), dtype=float
         )
+        self._gridWrvp_GP1_CgP1.flags.writeable = False
 
         # Generate the Wing's mesh, which populates the Panels attribute.
         meshing.mesh_wing(self)

@@ -387,7 +387,10 @@ class TestUnsteadyRingVortexLatticeMethodSolverFinalizeLoads(unittest.TestCase):
         values = np.array([-2.0, 0.0, 4.0], dtype=float)
         histories = values[np.newaxis, :, np.newaxis]
 
-        self._finalize_with_histories(histories)
+        # A single time step window logs a warning. It is expected here, so capture it
+        # to keep it out of the test output.
+        with self.assertLogs(self._LOGGER_NAME, level="WARNING"):
+            self._finalize_with_histories(histories)
 
         self._assert_averages(values[np.newaxis, :])
 
@@ -425,7 +428,13 @@ class TestUnsteadyRingVortexLatticeMethodSolverSingleStepAveragingWindow(
         self.solver = ps.UnsteadyRingVortexLatticeMethodSolver(
             unsteady_problem=self.problem
         )
-        self.solver.run(show_progress=False)
+
+        # A single time step window logs a warning. It is expected here, so capture it
+        # to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(show_progress=False)
 
         final_airplane = self.problem.steady_problems[-1].airplanes[0]
         assert final_airplane.forces_W is not None

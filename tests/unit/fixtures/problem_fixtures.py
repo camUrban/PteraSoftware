@@ -224,6 +224,33 @@ def make_pitching_tip_unsteady_problem_fixture() -> ps.UnsteadyProblem:
     return ps.UnsteadyProblem(movement=movement)
 
 
+def make_single_step_averaging_window_unsteady_problem_fixture() -> ps.UnsteadyProblem:
+    """This method makes a fixture that is an UnsteadyProblem with variable geometry
+    whose averaging window holds a single time step, for testing the mean loads in that
+    limiting case.
+
+    The basic AirplaneMovement's LCM period is 2.0 s. An explicit delta_time is not
+    clamped against the LCM period, so a delta_time of 3.0 s leaves only the final time
+    step in the averaging window.
+
+    :return single_step_averaging_window_unsteady_problem_fixture: UnsteadyProblem This
+        is the UnsteadyProblem with variable geometry, 3 time steps, and an averaging
+        window of 1 time step.
+    """
+    operating_point_movement = ps.OperatingPointMovement(
+        base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture(),
+    )
+    movement = ps.Movement(
+        airplane_movements=[
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ],
+        operating_point_movement=operating_point_movement,
+        num_steps=3,
+        delta_time=3.0,
+    )
+    return ps.UnsteadyProblem(movement=movement)
+
+
 def make_with_body_rates_steady_problem_fixture() -> ps.SteadyProblem:
     """This method makes a fixture that is a SteadyProblem with a non zero omegas_BP1__E
     for testing that the steady solvers reject body rotation.

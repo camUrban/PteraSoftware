@@ -188,6 +188,7 @@ Before contributing, make sure to read through the [Contributing Guidelines](CON
 * Shaziya Hussain ([ShaziyaHussain](https://github.com/ShaziyaHussain))
 * Sarvesh Mohite ([CyberSarvesh](https://github.com/CyberSarvesh))
 * TianHeng Zhuang ([TianHengZhuang](https://github.com/TianHengZhuang))
+* Selim Ben Turkia ([SelimSBE](https://github.com/SelimSBE))
 
 ### Supporters
 

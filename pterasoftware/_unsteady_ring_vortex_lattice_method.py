@@ -30,8 +30,6 @@ from . import (
 logger = _logging.get_logger("unsteady_ring_vortex_lattice_method")
 
 
-# TODO: Add unit tests for trapezoid-rule-based averages for the mean loads and load
-#  coefficients.
 # TEST: Assess how comprehensive this function's integration tests are and update or
 #  extend them if needed.
 class UnsteadyRingVortexLatticeMethodSolver:
@@ -3265,11 +3263,27 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # time-averaged mean over the final cycle. The number of intervals for the
         # trapezoidal rule is one less than the number of samples.
         num_intervals = num_steps_to_average - 1
+
+        # The averaging window of a variable geometry case holds a single time step if
+        # there is only one time step, or if delta_time is at least the LCM period.
+        # There is then no interval to integrate over, so use that time step's loads as
+        # the mean, which is the limit of the trapezoidal rule average as the window
+        # shrinks to one sample.
+        single_step_window = not static and num_intervals == 0
+        if single_step_window:
+            logger.warning(
+                _logging.indent()
+                + "The averaging window holds a single time step, so the mean loads "
+                "are that time step's loads"
+            )
+
         final_loads: dict[str, np.ndarray] = {}
         for name in load_names:
             history = load_histories[name]
             if static:
                 final_loads[name] = history[:, :, -1]
+            elif single_step_window:
+                final_loads[name] = history[:, :, 0]
             else:
                 final_loads[name] = np.trapezoid(history, axis=-1) / num_intervals
 

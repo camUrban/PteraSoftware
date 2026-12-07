@@ -1,6 +1,7 @@
 """This module contains classes to test UnsteadyRingVortexLatticeMethodSolvers."""
 
 import unittest
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -241,4 +242,219 @@ class TestUnsteadyRingVortexLatticeMethodSolverHookDefaults(unittest.TestCase):
         base_velocity = np.array([[7.0, 8.0, 9.0], [10.0, 11.0, 12.0]])
         self.assertIs(
             self.solver._apply_body_rate(points, base_velocity), base_velocity
+        )
+
+
+class TestUnsteadyRingVortexLatticeMethodSolverFinalizeLoads(unittest.TestCase):
+    """Tests that _finalize_loads computes the mean loads and load coefficients of
+    variable geometry cases with the trapezoidal rule, by feeding it load histories
+    whose trapezoidal rule averages have closed form values."""
+
+    # Each row names an Airplane attribute that holds a load quantity at each time step,
+    # followed by the UnsteadyProblem tuple that receives its final mean value.
+    _LOAD_NAMES = (
+        ("forces_W", "finalMeanForces_W"),
+        ("forceCoefficients_W", "finalMeanForceCoefficients_W"),
+        ("forces_G", "finalMeanForces_G"),
+        ("forceCoefficients_G", "finalMeanForceCoefficients_G"),
+        ("moments_G_Cg", "finalMeanMoments_G_Cg"),
+        ("momentCoefficients_G_Cg", "finalMeanMomentCoefficients_G_Cg"),
+        ("moments_W_Cg", "finalMeanMoments_W_Cg"),
+        ("momentCoefficients_W_Cg", "finalMeanMomentCoefficients_W_Cg"),
+    )
+
+    _LOGGER_NAME = "pterasoftware.unsteady_ring_vortex_lattice_method"
+
+    def setUp(self) -> None:
+        """Set up a fresh solver whose Movement has variable geometry, which is the case
+        that averages the loads over the final cycle."""
+        self.solver = solver_fixtures.make_unsteady_ring_solver_fixture()
+        self.unsteady_problem = self.solver.unsteady_problem
+        self.assertFalse(self.unsteady_problem.movement._static)
+
+    def _finalize_with_histories(self, histories: np.ndarray) -> None:
+        """Runs _finalize_loads with an averaging window that holds the given load
+        histories.
+
+        Every load quantity of an Airplane gets that Airplane's history, scaled by one
+        more than the quantity's row index in _LOAD_NAMES, so that a mix up between load
+        quantities changes the results.
+
+        :param histories: A (N, 3, M) ndarray of floats, where N is the number of
+            Airplanes and M is the number of time steps in the averaging window. It
+            holds each Airplane's load vector at each of those time steps.
+        :return: None
+        """
+        num_airplanes, _, num_steps = histories.shape
+        steady_problems = [
+            SimpleNamespace(
+                airplanes=[
+                    SimpleNamespace(
+                        **{
+                            name: (row + 1) * histories[airplane_id, :, step]
+                            for row, (name, _) in enumerate(self._LOAD_NAMES)
+                        }
+                    )
+                    for airplane_id in range(num_airplanes)
+                ]
+            )
+            for step in range(num_steps)
+        ]
+
+        self.solver._num_steps = num_steps
+        self.solver._num_airplanes = num_airplanes
+        self.solver._first_averaging_step = 0
+
+        with patch.object(
+            type(self.solver),
+            "_get_steady_problem_at",
+            autospec=True,
+            side_effect=lambda _solver, step: steady_problems[step],
+        ):
+            self.solver._finalize_loads()
+
+    def _assert_averages(self, expected_means: np.ndarray) -> None:
+        """Asserts that every mean load and load coefficient tuple holds the expected
+        values, scaled the same way as in _finalize_with_histories.
+
+        :param expected_means: A (N, 3) ndarray of floats with each Airplane's expected
+            mean load vector, where N is the number of Airplanes.
+        :return: None
+        """
+        num_airplanes = expected_means.shape[0]
+        for row, (_, mean_name) in enumerate(self._LOAD_NAMES):
+            means = getattr(self.unsteady_problem, mean_name)
+            self.assertEqual(len(means), num_airplanes)
+            for airplane_id in range(num_airplanes):
+                with self.subTest(quantity=mean_name, airplane_id=airplane_id):
+                    np.testing.assert_allclose(
+                        means[airplane_id],
+                        (row + 1) * expected_means[airplane_id],
+                        rtol=1e-12,
+                        atol=1e-12,
+                    )
+
+    def test_constant_history(self) -> None:
+        """Test that a constant load history has its value as its mean."""
+        values = np.array([2.0, -3.0, 0.0], dtype=float)
+        histories = np.repeat(values[np.newaxis, :, np.newaxis], 5, axis=2)
+
+        self._finalize_with_histories(histories)
+
+        self._assert_averages(values[np.newaxis, :])
+
+    def test_linear_history(self) -> None:
+        """Test the mean of a linear load history against the trapezoidal rule's closed
+        form value.
+
+        For samples a + b * k, with k = 0, 1, ..., n, the trapezoidal rule integrates
+        the samples exactly, so the mean is a + b * n / 2.
+        """
+        num_intervals = 8
+        a = np.array([1.0, 0.0, -4.0], dtype=float)
+        b = np.array([0.5, -2.0, 1.0], dtype=float)
+        k = np.arange(num_intervals + 1, dtype=float)
+        histories = (a[:, np.newaxis] + b[:, np.newaxis] * k)[np.newaxis]
+
+        self._finalize_with_histories(histories)
+
+        expected_means = a + b * num_intervals / 2
+        self._assert_averages(expected_means[np.newaxis, :])
+
+    def test_sinusoidal_history_over_one_cycle(self) -> None:
+        """Test the mean of sinusoidal load histories sampled over exactly one cycle,
+        for two Airplanes with different histories.
+
+        For samples c + A * sin(2 * pi * k / n + phi), with k = 0, 1, ..., n and n >= 2,
+        the trapezoidal rule integrates the sinusoid exactly, so the mean is c.
+        """
+        num_intervals = 12
+        offsets = np.array([[3.0, -1.0, 0.0], [0.5, 0.0, -2.0]], dtype=float)
+        amplitudes = np.array([[7.0, 2.0, 1.5], [1.0, 4.0, 0.25]], dtype=float)
+        phases_rad = np.array([[0.0, 0.3, np.pi / 2], [1.0, -0.7, 2.5]], dtype=float)
+        k = np.arange(num_intervals + 1, dtype=float)
+        histories = offsets[:, :, np.newaxis] + amplitudes[:, :, np.newaxis] * np.sin(
+            2 * np.pi * k / num_intervals + phases_rad[:, :, np.newaxis]
+        )
+
+        self._finalize_with_histories(histories)
+
+        self._assert_averages(offsets)
+
+    def test_single_step_window(self) -> None:
+        """Test that an averaging window that holds a single time step has that time
+        step's loads as its mean, instead of dividing by zero intervals."""
+        values = np.array([-2.0, 0.0, 4.0], dtype=float)
+        histories = values[np.newaxis, :, np.newaxis]
+
+        # A single time step window logs a warning. It is expected here, so capture it
+        # to keep it out of the test output.
+        with self.assertLogs(self._LOGGER_NAME, level="WARNING"):
+            self._finalize_with_histories(histories)
+
+        self._assert_averages(values[np.newaxis, :])
+
+    def test_single_step_window_warns(self) -> None:
+        """Test that an averaging window that holds a single time step logs a warning
+        that names the problem."""
+        histories = np.ones((1, 3, 1), dtype=float)
+
+        with self.assertLogs(self._LOGGER_NAME, level="WARNING") as caught:
+            self._finalize_with_histories(histories)
+
+        self.assertTrue(any("single time step" in message for message in caught.output))
+
+    def test_multiple_step_window_does_not_warn(self) -> None:
+        """Test that an averaging window that holds more than one time step does not log
+        a warning."""
+        histories = np.ones((1, 3, 2), dtype=float)
+
+        with self.assertNoLogs(self._LOGGER_NAME, level="WARNING"):
+            self._finalize_with_histories(histories)
+
+
+class TestUnsteadyRingVortexLatticeMethodSolverSingleStepAveragingWindow(
+    unittest.TestCase
+):
+    """Tests that solving a variable geometry UnsteadyProblem whose averaging window
+    holds a single time step gives finite mean loads."""
+
+    def setUp(self) -> None:
+        """Solve an UnsteadyProblem whose delta_time is longer than its Movement's LCM
+        period."""
+        self.problem = (
+            problem_fixtures.make_single_step_averaging_window_unsteady_problem_fixture()
+        )
+        self.solver = ps.UnsteadyRingVortexLatticeMethodSolver(
+            unsteady_problem=self.problem
+        )
+
+        # A single time step window logs a warning. It is expected here, so capture it
+        # to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(show_progress=False)
+
+        final_airplane = self.problem.steady_problems[-1].airplanes[0]
+        assert final_airplane.forces_W is not None
+        assert final_airplane.moments_W_Cg is not None
+        self.final_forces_W = final_airplane.forces_W
+        self.final_moments_W_Cg = final_airplane.moments_W_Cg
+
+    def test_fixture_window_holds_one_step(self) -> None:
+        """Test that the fixture has variable geometry and an averaging window of one
+        time step, so the other tests in this class exercise that case."""
+        self.assertFalse(self.problem.movement._static)
+        self.assertEqual(self.problem.first_averaging_step, self.solver._num_steps - 1)
+
+    def test_mean_forces_are_final_step_forces(self) -> None:
+        """Test that the mean forces and moments are the final time step's forces and
+        moments."""
+        np.testing.assert_array_equal(
+            self.problem.finalMeanForces_W[0], self.final_forces_W
+        )
+        np.testing.assert_array_equal(
+            self.problem.finalMeanMoments_W_Cg[0],
+            self.final_moments_W_Cg,
         )

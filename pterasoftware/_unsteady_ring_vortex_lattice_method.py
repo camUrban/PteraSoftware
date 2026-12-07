@@ -3264,11 +3264,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # trapezoidal rule is one less than the number of samples.
         num_intervals = num_steps_to_average - 1
 
-        # The averaging window of a variable geometry case holds a single time step if
-        # there is only one time step, or if delta_time is at least the LCM period.
-        # There is then no interval to integrate over, so use that time step's loads as
-        # the mean, which is the limit of the trapezoidal rule average as the window
-        # shrinks to one sample.
+        # The averaging window of a variable geometry case holds a single time step only
+        # if there is only one time step. There is then no interval to integrate over,
+        # so use that time step's loads as the mean, which is the limit of the
+        # trapezoidal rule average as the window shrinks to one sample.
         single_step_window = not static and num_intervals == 0
         if single_step_window:
             logger.warning(

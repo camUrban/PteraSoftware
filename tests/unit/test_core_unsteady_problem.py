@@ -82,8 +82,8 @@ class TestCoreUnsteadyProblem(unittest.TestCase):
             max_wake_rows=None,
             lcm_period=2.0,
         )
-        # Expected: max(0, floor(300 - 2.0 / 0.01)) = max(0, floor(100)) = 100.
-        expected = max(0, math.floor(300 - (2.0 / 0.01)))
+        # Expected: max(0, floor(300 - 1 - 2.0 / 0.01)) = max(0, floor(99)) = 99.
+        expected = max(0, math.floor(300 - 1 - (2.0 / 0.01)))
         self.assertEqual(core_unsteady_problem.first_averaging_step, expected)
 
     def test_first_averaging_step_cyclic_period_exceeds_duration(self) -> None:
@@ -95,7 +95,7 @@ class TestCoreUnsteadyProblem(unittest.TestCase):
             max_wake_rows=None,
             lcm_period=5.0,
         )
-        # Expected: max(0, floor(100 - 5.0 / 0.01)) = max(0, -400) = 0.
+        # Expected: max(0, floor(100 - 1 - 5.0 / 0.01)) = max(0, -401) = 0.
         self.assertEqual(core_unsteady_problem.first_averaging_step, 0)
 
     def test_first_results_step_only_final_results_false(self) -> None:

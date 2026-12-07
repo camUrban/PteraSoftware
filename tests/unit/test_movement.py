@@ -447,10 +447,11 @@ class TestMovement(unittest.TestCase):
             num_chords=5,
         )
 
-        # num_steps should be at least num_chords * c_ref / (delta_time * vCg__E). Since
-        # we use math.ceil, it should be an integer.
+        # The wake needs to span num_chords * c_ref / (delta_time * vCg__E) intervals,
+        # which is 5 * 1.48 / (0.1 * 10.0) ~ 7.4. That rounds up to 8 intervals, and
+        # spanning 8 intervals takes 9 time steps.
         self.assertIsInstance(movement.num_steps, int)
-        self.assertGreater(movement.num_steps, 0)
+        self.assertEqual(movement.num_steps, 9)
 
     def test_num_steps_calculation_uses_ceil_for_non_static(self) -> None:
         """Test that num_steps calculation uses math.ceil for non static Movement."""
@@ -468,10 +469,10 @@ class TestMovement(unittest.TestCase):
             num_cycles=3,
         )
 
-        # num_steps should be at least num_cycles * max_period / delta_time. Since we
-        # use math.ceil, it should be an integer.
+        # The simulation needs to span num_cycles * lcm_period / delta_time intervals,
+        # which is 3 * 2.0 / 0.1 = 60. Spanning 60 intervals takes 61 time steps.
         self.assertIsInstance(movement.num_steps, int)
-        self.assertGreater(movement.num_steps, 0)
+        self.assertEqual(movement.num_steps, 61)
 
     def test_type_4_to_5_transition_raises_error(self) -> None:
         """Test that a Wing transitioning from type 4 to type 5 symmetry raises an

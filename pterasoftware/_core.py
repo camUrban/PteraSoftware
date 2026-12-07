@@ -2334,14 +2334,16 @@ class CoreUnsteadyProblem:
         # convergence, will be the most accurate. For CoreUnsteadyProblems with cyclic
         # movement (e.g., flapping wings), we are typically interested in the forces and
         # moments averaged over the last cycle simulated. Use the LCM of all motion
-        # periods to ensure we average over a complete cycle of all motions.
+        # periods to ensure we average over a complete cycle of all motions. The final
+        # time step is num_steps - 1, and a cycle spans lcm_period / delta_time
+        # intervals, so the averaging window starts that many time steps before it.
         self._first_averaging_step: int
         if lcm_period == 0:
             self._first_averaging_step = self._num_steps - 1
         else:
             self._first_averaging_step = max(
                 0,
-                math.floor(self._num_steps - (lcm_period / self._delta_time)),
+                math.floor(self._num_steps - 1 - (lcm_period / self._delta_time)),
             )
 
         # If we only want to calculate forces and moments for the final cycle (for

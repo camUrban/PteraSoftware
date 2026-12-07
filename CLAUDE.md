@@ -52,6 +52,7 @@ Requires Python 3.11, but active development is done in 3.15
     - `CLASSES_AND_IMMUTABILITY.md`: Description of class structure and attribute immutability
     - `CODE_STYLE.md`: Code style guidelines: **READ BEFORE CONTRIBUTING ANY CODE**
     - `MUJOCO_CONVENTIONS.md`: Definitive interpretation of MuJoCo state variables and their mapping to Ptera Software's axes, points, frames, and transformations
+    - `PUBLIC_API.md`: What the public API is, the naming and access rules for internal names, the parameter rules, and how they are enforced: **READ BEFORE ADDING, RENAMING, OR REMOVING ANYTHING A USER CAN REACH**
     - `RUNNING_TESTS_AND_TYPE_CHECKS.md`: Instructions for running tests and type checks **READ BEFORE RUNNING TESTS OR TYPE CHECKS LOCALLY**
     - `STRONG_COUPLING.md`: Mathematical framework for the strongly coupled free-flight UVLM-MuJoCo solver: the fixed-point sub-iteration, Aitken relaxation, the weighting matrix, and the convergence tolerances
     - `TYPE_HINT_AND_DOCSTRING_STYLE.md`: Guidelines for type hinting and docstring formatting: **READ BEFORE CONTRIBUTING ANY CODE OR WRITING ANY DOCSTRINGS**

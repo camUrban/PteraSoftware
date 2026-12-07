@@ -152,6 +152,7 @@ Ptera Software uses GitHub Flow to manage code contributions. If this is new to 
 
     - [Type Hint and Docstring Style](docs/TYPE_HINT_AND_DOCSTRING_STYLE.md): if you're adding or modifying type hints or docstrings.
     - [Classes and Immutability](docs/CLASSES_AND_IMMUTABILITY.md): if you're adding or modifying classes or their attributes.
+    - [Public API](docs/PUBLIC_API.md): if you're adding, renaming, or removing anything a user can reach, or deciding whether a name needs a leading underscore.
     - [Angle Vectors and Transformations](docs/ANGLE_VECTORS_AND_TRANSFORMATIONS.md): if you're working with rotation matrices, angle vectors, or coordinate transformations.
     - [Axes, Points, and Frames](docs/AXES_POINTS_AND_FRAMES.md): if you're working with vector-valued quantities such as positions, velocities, forces, or moments.
 

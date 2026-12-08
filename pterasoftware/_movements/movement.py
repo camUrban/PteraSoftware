@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import math
 from typing import cast
 
 import numpy as np
@@ -518,8 +517,9 @@ def compute_wake_area_mismatch(
 
     The number of time steps checked is picked to capture the full range of differences
     in areas for the wake and bound ring vortex child parent pairs. For static cases,
-    this is two time steps, which give one comparison. For non static cases, it is
-    enough time steps to cover one full maximum length period of motion.
+    this is two time steps, which give one comparison. For non static cases, it is one
+    more than the number of time intervals that cover one full maximum length period of
+    motion, so that every pair of consecutive time steps in the period is compared.
 
     Bound trailing edge ring vortex back vertices are computed exactly as
     UnsteadyRingVortexLatticeMethodSolver._initialize_panel_vortices_at would: at step
@@ -536,11 +536,13 @@ def compute_wake_area_mismatch(
         units are in seconds.
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
-    :param num_steps: The number of time steps to simulate. If None (the default),
-        derived from ceil(max_period / delta_time). Callers that already know the
-        intended integer step count should pass it explicitly to match the semantics of
-        the cached non-static evaluator and avoid floating point rounding in the
-        inferred step count.
+    :param num_steps: The number of time steps to simulate. It must be a positive int or
+        None. If None, it is two for static cases. For non static cases, it is one more
+        than the smallest whole number of delta_time intervals that covers the maximum
+        period, found within a tolerance so that float rounding can't add an interval.
+        This counts time steps, while the cached non static evaluator's num_steps counts
+        the time intervals in one LCM period, so n intervals there correspond to n + 1
+        time steps here. The default is None.
     :return: The average area mismatch. The absolute percent error between the area of
         shed wake ring vortices and the area of their parent bound ring vortices (at the
         time step where they were shed). Averaged across all time steps and all pairs of
@@ -561,10 +563,13 @@ def compute_wake_area_mismatch(
         )
 
         # Calculate the number of time steps to traverse the max period (or just two
-        # time steps, which give one comparison, if there is no movement).
+        # time steps, which give one comparison, if there is no movement). The intervals
+        # that cover the max period take one more time step than there are intervals.
+        # Round the interval count up within a tolerance so that float rounding can't
+        # add an interval.
         num_steps = 2
         if max_period > 0.0:
-            num_steps = math.ceil(max_period / delta_time)
+            num_steps = _core.ceil_within_tolerance(max_period / delta_time) + 1
 
     temp_movement = Movement(
         airplane_movements=airplane_movements_copy,
@@ -876,9 +881,9 @@ def evaluate_cached_wake_area_mismatch(
 ) -> float:
     """Evaluates wake area mismatch at one candidate num_steps using a shared cache.
 
-    Maps each candidate step k in [0, num_steps - 1] to a fractional high resolution
-    index k * high_res_num_intervals / num_steps and linearly interpolates the cached
-    panel corners and freestream between adjacent high resolution samples. Linear
+    Maps each candidate step k in [0, num_steps] to a fractional high resolution index k
+    * high_res_num_intervals / num_steps and linearly interpolates the cached panel
+    corners and freestream between adjacent high resolution samples. Linear
     interpolation has O(dt^2) error in panel position for smooth motion, which is small
     enough at the oversampling factors used here that the integer num_steps picked by
     the optimizer matches the result obtained from a fresh per candidate Movement and
@@ -900,29 +905,36 @@ def evaluate_cached_wake_area_mismatch(
     :param high_res_num_intervals: The number of high resolution intervals covering one
         LCM period. The cached arrays have high_res_num_intervals + 1 samples along
         their leading axis.
-    :param num_steps: The candidate integer number of steps per LCM period to score.
-        Must be a positive int. Returns 0.0 immediately for num_steps < 2 since at least
-        one step pair is needed for a comparison.
+    :param num_steps: The candidate number of time intervals per LCM period to score,
+        which sets the candidate delta_time to lcm_period / num_steps. It must be a
+        positive int. One LCM period then has num_steps pairs of consecutive time steps,
+        which take num_steps + 1 samples, and every pair is compared. Returns inf
+        immediately for num_steps < 1, since there is then no step pair to compare and
+        the candidate must never win a search for the lowest mismatch.
     :return: The average area mismatch at this candidate. The absolute percent error
         between the area of shed wake RingVortices and the area of their parent bound
         RingVortices (at the time step where they were shed). Averaged across all time
         steps and all pairs of child and parent RingVortices. A lower value indicates
         better matching.
     """
-    if num_steps < 2:
-        return 0.0
+    if num_steps < 1:
+        return float("inf")
 
     delta_time = lcm_period / num_steps
 
     # Linear interpolation mapping from candidate steps to high resolution samples. The
-    # floor index gives the lower bracketing sample; the fractional part is the
-    # interpolation weight on the next sample. Only num_steps candidate samples are
-    # generated since the comparison loop reads indices [0, num_steps - 1]; the t =
-    # lcm_period sample would be dead.
-    fractional_indices = np.arange(num_steps) * high_res_num_intervals / num_steps
+    # floor index gives the lower bracketing sample, and the fractional part is the
+    # interpolation weight on the next sample. One LCM period has num_steps step pairs,
+    # so num_steps + 1 candidate samples are generated, the last of which is the sample
+    # at t = lcm_period that closes the period.
+    fractional_indices = np.arange(num_steps + 1) * high_res_num_intervals / num_steps
     floor_indices = np.floor(fractional_indices).astype(int)
     weights_next = fractional_indices - floor_indices
-    next_indices = floor_indices + 1
+
+    # The sample at t = lcm_period is the last high resolution sample, so it has no next
+    # sample. Its weight on the next sample is zero, so reuse the last sample there to
+    # keep the index in range.
+    next_indices = np.minimum(floor_indices + 1, high_res_num_intervals)
     weights_floor = 1.0 - weights_next
     # Reshape weights for broadcasting against (num_samples, num_spanwise, 3) Panel
     # arrays.
@@ -937,8 +949,8 @@ def evaluate_cached_wake_area_mismatch(
 
     for cache in cache_per_wing:
         # Sample and linearly interpolate the cached Panel attribute arrays at the
-        # candidate step times. Each result has shape (num_steps, num_spanwise_panels,
-        # 3). v_inf has shape (num_steps, 3).
+        # candidate step times. Each result has shape (num_steps + 1,
+        # num_spanwise_panels, 3). v_inf has shape (num_steps + 1, 3).
         Flpp = (
             weights_floor_b * cache["Flpp"][floor_indices]
             + weights_next_b * cache["Flpp"][next_indices]
@@ -960,17 +972,17 @@ def evaluate_cached_wake_area_mismatch(
             + weights_next_v * v_inf_high_res[next_indices]
         )
 
-        # Comparison axis: index i in [0, num_steps - 2] maps to step = i + 1, prev_step
+        # Comparison axis: index i in [0, num_steps - 1] maps to step = i + 1, prev_step
         # = i. Slice the panel arrays accordingly so bound and wake area calculations
         # can run as one vectorized batch rather than a Python step loop.
-        Flpp_prev_arr = Flpp[: num_steps - 1]
-        Frpp_prev_arr = Frpp[: num_steps - 1]
-        Blpp_prev_arr = Blpp[: num_steps - 1]
-        Brpp_prev_arr = Brpp[: num_steps - 1]
-        Blpp_curr_arr = Blpp[1:num_steps]
-        Brpp_curr_arr = Brpp[1:num_steps]
-        v_inf_prev_arr = v_inf[: num_steps - 1, None, :]
-        v_inf_curr_arr = v_inf[1:num_steps, None, :]
+        Flpp_prev_arr = Flpp[:num_steps]
+        Frpp_prev_arr = Frpp[:num_steps]
+        Blpp_prev_arr = Blpp[:num_steps]
+        Brpp_prev_arr = Brpp[:num_steps]
+        Blpp_curr_arr = Blpp[1 : num_steps + 1]
+        Brpp_curr_arr = Brpp[1 : num_steps + 1]
+        v_inf_prev_arr = v_inf[:num_steps, None, :]
+        v_inf_curr_arr = v_inf[1 : num_steps + 1, None, :]
 
         # Bound RingVortex front vertices at the previous step (Panel quarter chord, no
         # derivative term).
@@ -1000,7 +1012,7 @@ def evaluate_cached_wake_area_mismatch(
             + 0.25 * v_inf_prev_arr * delta_time
         )
 
-        # Bound areas across all comparison steps. Shape: (num_steps - 1,
+        # Bound areas across all comparison steps. Shape: (num_steps,
         # num_spanwise_panels).
         bound_diag1 = Frrvp_prev - Blrvp_prev
         bound_diag2 = Flrvp_prev - Brrvp_prev
@@ -1269,12 +1281,23 @@ def optimize_delta_time_non_static(
         units are in seconds.
     :return: The optimized delta_time value. Its units are in seconds.
     """
-    # Convert initial_delta_time to num_steps_per_lcm_cycle.
+    # Convert initial_delta_time to num_steps_per_lcm_cycle. If float rounding alone
+    # separates it from a whole number, use that whole number, so that rounding half of
+    # it down below can't shift the lower search bound by one.
     initial_num_steps = lcm_period / initial_delta_time
+    nearest_initial_num_steps = round(initial_num_steps)
+    if (
+        abs(initial_num_steps - nearest_initial_num_steps)
+        <= _core.WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_initial_num_steps
+    ):
+        initial_num_steps = float(nearest_initial_num_steps)
 
-    # Search from 0.5x to 2x the initial estimate.
+    # Search from 0.5x to 2x the initial estimate. Round the lower bound down and the
+    # upper bound up, so that the bounds are whole numbers that cover that range. Round
+    # the upper bound up within a tolerance so that float rounding can't shift it by
+    # one.
     min_num_steps = max(1, int(initial_num_steps / 2))
-    max_num_steps = int(initial_num_steps * 2) + 1
+    max_num_steps = _core.ceil_within_tolerance(initial_num_steps * 2)
 
     logger.info(_logging.indent(1) + "Searching:")
     logger.info(

@@ -5,7 +5,11 @@ from typing import Any
 from unittest.mock import patch
 
 import pterasoftware as ps
-from pterasoftware._movements.movement import mean_trailing_edge_panel_chord
+from pterasoftware._movements.movement import (
+    compute_wake_area_mismatch,
+    mean_trailing_edge_panel_chord,
+    optimize_delta_time_non_static,
+)
 from tests.unit.fixtures import (
     airplane_movement_fixtures,
     geometry_fixtures,
@@ -1823,6 +1827,49 @@ class TestOptimizeDeltaTimeNonStatic(unittest.TestCase):
         num_steps = lcm_period / optimized_delta_time
         self.assertAlmostEqual(num_steps, round(num_steps), places=10)
 
+    def test_search_bounds_absorb_float_rounding(self) -> None:
+        """Test that the search bounds don't shift when the initial number of steps per
+        LCM period is a whole number that float rounding lands just below."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # These values give 6 steps per LCM period. In floats, the ratio lands just
+        # below 6, and half of it would round down to a lower bound of 2.
+        lcm_period = 0.6
+        initial_delta_time = 0.1
+        self.assertLess(lcm_period / initial_delta_time, 6)
+
+        # Mock the cached batch evaluator to record the candidates it is given. Its
+        # mismatches are lowest inside the bounds so that no bound warning is logged.
+        searched_candidates: list[int] = []
+
+        def mock_cached_mismatches(
+            airplane_movements: list[ps.AirplaneMovement],
+            operating_point_movement: ps.OperatingPointMovement,
+            lcm_period: float,
+            num_steps_candidates: list[int],
+        ) -> dict[int, float]:
+            searched_candidates.extend(num_steps_candidates)
+            return {n: float(abs(n - 6)) for n in num_steps_candidates}
+
+        with patch(
+            "pterasoftware._movements.movement.compute_wake_area_mismatches_cached_non_static",
+            side_effect=mock_cached_mismatches,
+        ):
+            optimize_delta_time_non_static(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                initial_delta_time=initial_delta_time,
+                lcm_period=lcm_period,
+            )
+
+        # The bounds are half of 6 and twice 6.
+        self.assertEqual(searched_candidates, list(range(3, 13)))
+
 
 class TestOptimizeDeltaTime(unittest.TestCase):
     """This is a class with functions to test the optimize_delta_time function."""
@@ -2455,7 +2502,8 @@ class TestComputeWakeAreaMismatchEdgeCases(unittest.TestCase):
         )
 
         # Use a delta_time that results in multiple time steps over the max period. The
-        # basic fixture has period 2.0 s. With delta_time=0.5, we get 4 steps.
+        # basic fixture has period 2.0 s. With delta_time=0.5, we get 4 intervals, which
+        # take 5 time steps.
         delta_time = 0.5
 
         mismatch = compute_wake_area_mismatch(
@@ -2467,6 +2515,64 @@ class TestComputeWakeAreaMismatchEdgeCases(unittest.TestCase):
         # The mismatch should be computed (not zero) since we have multiple steps.
         self.assertIsInstance(mismatch, float)
         self.assertGreaterEqual(mismatch, 0.0)
+
+    def test_default_num_steps_covers_full_period(self) -> None:
+        """Test that the default number of time steps for non static movement is one
+        more than the number of intervals in the max period, so that every pair of
+        consecutive time steps in the period is compared."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # The basic fixture has period 2.0 s. With delta_time=0.5, the period has 4
+        # intervals, which take 5 time steps.
+        delta_time = 0.5
+
+        default_mismatch = compute_wake_area_mismatch(
+            delta_time=delta_time,
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+        )
+        explicit_mismatch = compute_wake_area_mismatch(
+            delta_time=delta_time,
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            num_steps=5,
+        )
+
+        self.assertEqual(default_mismatch, explicit_mismatch)
+
+    def test_default_num_steps_absorbs_float_rounding(self) -> None:
+        """Test that float rounding in the number of intervals in the max period doesn't
+        add a time step to the default."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # This delta_time divides the basic fixture's 2.0 s period into 49 intervals,
+        # which take 50 time steps. In floats, the ratio lands just above 49.
+        delta_time = 2.0 / 49
+        self.assertGreater(2.0 / delta_time, 49)
+
+        default_mismatch = compute_wake_area_mismatch(
+            delta_time=delta_time,
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+        )
+        explicit_mismatch = compute_wake_area_mismatch(
+            delta_time=delta_time,
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            num_steps=50,
+        )
+
+        self.assertEqual(default_mismatch, explicit_mismatch)
 
 
 class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
@@ -2540,6 +2646,10 @@ class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
         cached evaluator's interpolation weights collapse to a direct lookup.
         Under that condition the cached result must equal the uncached result
         at the same delta_time to within floating-point round-off.
+
+        A candidate counts the time intervals in one LCM period, while the uncached
+        function's num_steps counts time steps, so a candidate of n intervals is
+        compared against n + 1 time steps.
         """
         from pterasoftware._movements.movement import (
             compute_wake_area_mismatch,
@@ -2569,7 +2679,7 @@ class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
                 delta_time=delta_time,
                 airplane_movements=airplane_movements,
                 operating_point_movement=operating_point_movement,
-                num_steps=num_steps,
+                num_steps=num_steps + 1,
             )
             self.assertAlmostEqual(
                 cached_results[num_steps], uncached_result, places=10
@@ -2579,9 +2689,10 @@ class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
 class TestEvaluateCachedWakeAreaMismatch(unittest.TestCase):
     """Tests for the evaluate_cached_wake_area_mismatch function."""
 
-    def test_returns_zero_for_num_steps_below_two(self) -> None:
-        """Test that the evaluator returns 0.0 when num_steps is less than 2, since at
-        least one step pair is needed for a comparison."""
+    def test_returns_inf_for_num_steps_below_one(self) -> None:
+        """Test that the evaluator returns inf when num_steps is less than 1, since
+        there is then no step pair to compare and the candidate must never win a search
+        for the lowest mismatch."""
         import numpy as np
 
         from pterasoftware._movements.movement import evaluate_cached_wake_area_mismatch
@@ -2593,10 +2704,10 @@ class TestEvaluateCachedWakeAreaMismatch(unittest.TestCase):
             v_inf_high_res=np.zeros((1, 3)),
             lcm_period=1.0,
             high_res_num_intervals=1,
-            num_steps=1,
+            num_steps=0,
         )
 
-        self.assertEqual(result, 0.0)
+        self.assertEqual(result, float("inf"))
 
 
 class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
@@ -2623,7 +2734,7 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         )
 
         lcm_period = 2.0  # Fixture has period 2.0.
-        initial_delta_time = 0.1  # Results in ~20 steps, search range ~10 to ~41.
+        initial_delta_time = 0.1  # Results in ~20 steps, search range ~10 to ~40.
 
         # Mock the cached batch evaluator to return mismatches that increase with
         # num_steps, so the best is at min_num_steps (lower bound = largest delta_time).
@@ -2683,7 +2794,7 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         )
 
         lcm_period = 2.0  # Fixture has period 2.0.
-        initial_delta_time = 0.1  # Results in ~20 steps, search range ~10 to ~41.
+        initial_delta_time = 0.1  # Results in ~20 steps, search range ~10 to ~40.
 
         # Mock the cached batch evaluator to return mismatches that decrease with
         # num_steps, so the best is at max_num_steps (upper bound = smallest

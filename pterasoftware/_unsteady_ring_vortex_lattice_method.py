@@ -3270,6 +3270,14 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # trapezoidal rule average as the window shrinks to one sample.
         single_step_window = not static and num_intervals == 0
 
+        # Find how many intervals one cycle spans, which is a whole number only if
+        # delta_time divides the LCM period, and the smallest whole number of intervals
+        # that covers it.
+        intervals_per_cycle = (
+            self._unsteady_problem.movement._lcm_period / self._delta_time
+        )
+        num_cycle_intervals = _core.ceil_within_tolerance(intervals_per_cycle)
+
         # The averaging window of a variable geometry case has fewer intervals than one
         # cycle spans only if the simulation is shorter than one cycle. The window then
         # covers the whole simulation. A simulation of exactly one cycle also starts its
@@ -3278,11 +3286,22 @@ class UnsteadyRingVortexLatticeMethodSolver:
         short_window = (
             not static
             and not single_step_window
-            and num_intervals
-            < _core.ceil_within_tolerance(
-                self._unsteady_problem.movement._lcm_period / self._delta_time
-            )
+            and num_intervals < num_cycle_intervals
         )
+
+        # If delta_time doesn't divide the LCM period, the final cycle starts between
+        # the averaging window's first two time steps, so only part of the window's
+        # first interval lies in the final cycle. Float rounding alone doesn't count as
+        # not dividing.
+        partial_first_interval = (
+            not static
+            and num_intervals == num_cycle_intervals
+            and num_cycle_intervals - intervals_per_cycle
+            > _core.WHOLE_NUMBER_RELATIVE_TOLERANCE * num_cycle_intervals
+        )
+
+        # Find the fraction of the window's first interval that lies in the final cycle.
+        first_interval_fraction = intervals_per_cycle - (num_cycle_intervals - 1)
 
         if single_step_window:
             logger.warning(
@@ -3304,6 +3323,21 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 final_loads[name] = history[:, :, -1]
             elif single_step_window:
                 final_loads[name] = history[:, :, 0]
+            elif partial_first_interval:
+                # Linearly interpolate the loads at the start of the final cycle, which
+                # is consistent with the trapezoidal rule. Then, integrate over the part
+                # of the first interval that lies in the final cycle and over the
+                # remaining whole intervals, and divide by the cycle's span.
+                cycle_start_loads = (
+                    first_interval_fraction * history[:, :, 0]
+                    + (1 - first_interval_fraction) * history[:, :, 1]
+                )
+                first_interval_integral = (
+                    first_interval_fraction * (cycle_start_loads + history[:, :, 1]) / 2
+                )
+                final_loads[name] = (
+                    first_interval_integral + np.trapezoid(history[:, :, 1:], axis=-1)
+                ) / intervals_per_cycle
             else:
                 final_loads[name] = np.trapezoid(history, axis=-1) / num_intervals
 

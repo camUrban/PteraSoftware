@@ -670,7 +670,7 @@ class TestCoreAirplaneMovementVariableGeometryOptimization(unittest.TestCase):
         """Test that variable geometry optimization applies for periodic motion."""
         airplane_movement = self.periodic_geometry_airplane_movement
 
-        # Use delta_time = 0.01 and period = 0.1, so steps_per_period = 10. With 30
+        # Use delta_time = 0.01 and period = 0.1, so intervals_per_period = 10. With 30
         # steps, we get 3 periods, so optimization should apply.
         num_steps = 30
         delta_time = 0.01
@@ -690,10 +690,10 @@ class TestCoreAirplaneMovementVariableGeometryOptimization(unittest.TestCase):
         """Test that variable geometry produces periodic results."""
         airplane_movement = self.periodic_geometry_airplane_movement
 
-        # Use delta_time = 0.01 and period = 0.1, so steps_per_period = 10.
+        # Use delta_time = 0.01 and period = 0.1, so intervals_per_period = 10.
         num_steps = 30
         delta_time = 0.01
-        steps_per_period = 10
+        intervals_per_period = 10
 
         airplanes = airplane_movement._generate_airplanes(
             num_steps=num_steps, delta_time=delta_time
@@ -703,7 +703,7 @@ class TestCoreAirplaneMovementVariableGeometryOptimization(unittest.TestCase):
         # step 20.
         for period_num in range(1, 3):
             base_step = 0
-            compare_step = period_num * steps_per_period
+            compare_step = period_num * intervals_per_period
 
             base_airplane = airplanes[base_step]
             compare_airplane = airplanes[compare_step]
@@ -784,10 +784,11 @@ class TestCoreAirplaneMovementVariableGeometryOptimization(unittest.TestCase):
         self.assertEqual(len(airplanes), num_steps)
 
     def test_no_optimization_when_single_period(self) -> None:
-        """Test that optimization doesn't apply when num_steps <= steps_per_period."""
+        """Test that optimization doesn't apply when num_steps <=
+        intervals_per_period."""
         airplane_movement = self.periodic_geometry_airplane_movement
 
-        # Period = 0.1, delta_time = 0.01, so steps_per_period = 10.
+        # Period = 0.1, delta_time = 0.01, so intervals_per_period = 10.
         # Use num_steps = 10 (exactly one period). No benefit from optimization.
         num_steps = 10
         delta_time = 0.01
@@ -943,8 +944,8 @@ class TestVariableGeometryFallback(unittest.TestCase):
         )
 
         # Use parameters that would normally trigger optimization.
-        # Period = 0.1s, delta_time = 0.01s -> steps_per_period = 10
-        # num_steps = 30 > steps_per_period, so optimization would apply.
+        # Period = 0.1s, delta_time = 0.01s -> intervals_per_period = 10
+        # num_steps = 30 > intervals_per_period, so optimization would apply.
         num_steps = 30
         delta_time = 0.01
 

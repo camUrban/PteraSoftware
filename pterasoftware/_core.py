@@ -19,40 +19,66 @@ if TYPE_CHECKING:
 
 logger = _logging.get_logger("core")
 
+# The relative tolerance within which a period must divide the LCM period into a whole
+# number of cycles. It sits four orders of magnitude above float64 epsilon (1e-16), so
+# it absorbs the rounding in periods computed through a few arithmetic operations. A
+# mismatch this small cannot come from periods that truly differ, so the periods are
+# otherwise taken exactly as given.
+LCM_PERIOD_RELATIVE_TOLERANCE: float = 1e-12
 
-def lcm(a: float, b: float) -> float:
-    """Calculates the least common multiple of two numbers.
-
-    :param a: First number (period in seconds).
-    :param b: Second number (period in seconds).
-    :return: LCM of a and b. Returns 0.0 if either input is 0.0.
-    """
-    if a == 0.0 or b == 0.0:
-        return 0.0
-    # Convert to integers (periods are typically whole multiples of delta_time). Use
-    # sufficiently large multiplier to preserve precision.
-    multiplier = 1000000
-    a_int = int(round(a * multiplier))
-    b_int = int(round(b * multiplier))
-    lcm_int = abs(a_int * b_int) // math.gcd(a_int, b_int)
-    return lcm_int / multiplier
+# The maximum number of cycles that any one motion may complete in one LCM period.
+# Periods whose only common multiples lie beyond this are treated as incommensurate.
+MAX_CYCLES_PER_LCM_PERIOD: int = 1000
 
 
 def lcm_multiple(periods: list[float]) -> float:
     """Calculates the least common multiple of multiple periods.
 
-    :param periods: A list of periods in seconds.
-    :return: LCM of all periods. Returns 0.0 if all periods are 0.0.
+    The LCM period is the smallest whole multiple of the longest period that holds a
+    whole number of cycles of every other period. A span holds a whole number of cycles
+    of a period if their ratio differs from a whole number by at most
+    LCM_PERIOD_RELATIVE_TOLERANCE times that whole number, which itself is at most
+    MAX_CYCLES_PER_LCM_PERIOD. The tolerance only absorbs float rounding, so equal
+    periods return that period unchanged. Periods with no such multiple are
+    incommensurate, and raise a ValueError.
+
+    :param periods: A list of periods in seconds. Periods of 0.0 are ignored.
+    :return: The LCM of all the non zero periods in seconds. Returns 0.0 if there are no
+        non zero periods.
     """
-    if not periods or all(p == 0.0 for p in periods):
+    unique_periods = sorted({period for period in periods if period != 0.0})
+    if not unique_periods:
         return 0.0
-    non_zero_periods = [p for p in periods if p != 0.0]
-    if not non_zero_periods:
-        return 0.0
-    result = non_zero_periods[0]
-    for period in non_zero_periods[1:]:
-        result = lcm(result, period)
-    return result
+
+    # The LCM period is a whole multiple of every period, including the longest one, so
+    # test each whole multiple of the longest period in ascending order.
+    max_period = unique_periods[-1]
+    for multiple in range(1, MAX_CYCLES_PER_LCM_PERIOD + 1):
+        candidate_period = multiple * max_period
+
+        is_lcm_period = True
+        for period in unique_periods:
+            num_cycles = candidate_period / period
+            nearest_num_cycles = round(num_cycles)
+            if (
+                nearest_num_cycles > MAX_CYCLES_PER_LCM_PERIOD
+                or abs(num_cycles - nearest_num_cycles)
+                > LCM_PERIOD_RELATIVE_TOLERANCE * nearest_num_cycles
+            ):
+                is_lcm_period = False
+                break
+
+        if is_lcm_period:
+            return candidate_period
+
+    raise ValueError(
+        f"The motion periods {unique_periods} (in seconds) are incommensurate. No "
+        "span of time holds a whole number of cycles of every period, with at most "
+        f"{MAX_CYCLES_PER_LCM_PERIOD} cycles of any one period, so the motion never "
+        "repeats and has no cycle to average over. Check for periods that are rounded "
+        "approximations of each other's multiples (for example, 0.333333 and 0.666667 "
+        "in place of 1 / 3 and 2 / 3)."
+    )
 
 
 class CoreOperatingPointMovement:

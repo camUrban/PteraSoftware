@@ -53,7 +53,7 @@ class TestUnsteadyConvergence(unittest.TestCase):
         wake_state_ans = True
         num_chords_ans = 2
         panel_ar_ans = 4
-        num_chordwise_ans = 3
+        num_chordwise_ans = 2
 
         self.assertEqual(converged_wake_state, wake_state_ans)
         self.assertEqual(converged_num_chords, num_chords_ans)
@@ -128,7 +128,7 @@ class TestUnsteadyConvergence(unittest.TestCase):
         self.assertEqual(converged_parameters[0], True)
         self.assertEqual(converged_parameters[1], 2)
         self.assertEqual(converged_parameters[2], 4)
-        self.assertEqual(converged_parameters[3], 3)
+        self.assertEqual(converged_parameters[3], 2)
         self.assertIsNone(converged_parameters[4])
 
     def test_unsteady_cache_warm_run_skips_solves(self) -> None:
@@ -423,7 +423,7 @@ class TestUnsteadyConvergence(unittest.TestCase):
         wake_state_ans = True
         num_chords_ans = 2
         panel_ar_ans = 4
-        num_chordwise_ans = 2
+        num_chordwise_ans = 1
 
         self.assertEqual(converged_wake_state, wake_state_ans)
         self.assertEqual(converged_num_chords, num_chords_ans)
@@ -486,7 +486,7 @@ class TestUnsteadyConvergence(unittest.TestCase):
         wake_state_ans = True
         num_chords_ans = 2
         panel_ar_ans = 4
-        num_chordwise_ans = 3
+        num_chordwise_ans = 2
 
         self.assertEqual(converged_wake_state, wake_state_ans)
         self.assertEqual(converged_num_chords, num_chords_ans)

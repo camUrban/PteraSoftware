@@ -16,18 +16,19 @@ from . import operating_point_movement as operating_point_movement_mod
 
 logger = _logging.get_logger("movements.movement")
 
-# The minimum number of time steps per LCM period that the default delta_time estimate
-# must provide. The analytical estimate matches the wake ring vortex and bound ring
-# vortex chord lengths, which does not by itself guarantee that the motion is resolved
-# in time: a coarse chordwise discretization or a slow motion can produce a delta_time
-# too large to sample the motion adequately. The estimate is clamped to this temporal
-# resolution to guard against that.
-MIN_TIME_STEPS_PER_LCM_PERIOD: int = 30
+# The minimum number of time intervals per LCM period that the default delta_time
+# estimate must provide. The analytical estimate matches the wake ring vortex and bound
+# ring vortex chord lengths, which does not by itself guarantee that the motion is
+# resolved in time: a coarse chordwise discretization or a slow motion can produce a
+# delta_time too large to sample the motion adequately. The estimate is clamped to this
+# temporal resolution to guard against that.
+MIN_INTERVALS_PER_LCM_PERIOD: int = 30
 
 # Oversampling factor for the non static cached path. The high resolution Movement is
-# built with NON_STATIC_CACHE_OVERSAMPLE * max_num_steps intervals (and therefore one
-# more snapshot) so the maximum and half maximum candidates have integer strides and
-# other candidates stay within roughly half a high resolution step of the nominal time.
+# built with NON_STATIC_CACHE_OVERSAMPLE * max_num_intervals intervals (and therefore
+# one more snapshot) so the maximum and half maximum candidates have integer strides and
+# other candidates stay within roughly half a high resolution interval of the nominal
+# time.
 NON_STATIC_CACHE_OVERSAMPLE: int = 2
 
 
@@ -72,14 +73,14 @@ class Movement(_core.CoreMovement):
             ring vortices with roughly the same chord length as the bound trailing edge
             ring vortices, accounting for both freestream and geometry motion
             velocities. For non static Movements, the estimate is then clamped so that
-            there are at least 30 time steps per LCM period of the motion. This provides
-            good results across all Strouhal numbers. "optimize": Movement first runs
-            the analytical estimation (including the clamp), then uses that result as an
-            initial guess for an iterative optimization that minimizes the area mismatch
-            between wake ring vortices and their parent bound trailing edge ring
-            vortices. This is slower but may produce slightly more accurate results.
-            Positive number (int or float): Use the specified value directly. All values
-            are converted internally to floats. The units are in seconds.
+            there are at least 30 time intervals per LCM period of the motion. This
+            provides good results across all Strouhal numbers. "optimize": Movement
+            first runs the analytical estimation (including the clamp), then uses that
+            result as an initial guess for an iterative optimization that minimizes the
+            area mismatch between wake ring vortices and their parent bound trailing
+            edge ring vortices. This is slower but may produce slightly more accurate
+            results. Positive number (int or float): Use the specified value directly.
+            All values are converted internally to floats. The units are in seconds.
         :param num_cycles: The number of cycles of the maximum period motion used to
             calculate a num_steps parameter initialized as None if Movement isn't
             static. If num_steps is not None or if Movement is static, this must be
@@ -208,13 +209,11 @@ class Movement(_core.CoreMovement):
                 initial_delta_time=fast_estimate,
             )
 
-            # Clamp the estimate so that there are at least
-            # MIN_TIME_STEPS_PER_LCM_PERIOD time steps per LCM period, which the wake
-            # sizing criterion alone does not guarantee.
+            # Clamp the estimate so that there are at least MIN_INTERVALS_PER_LCM_PERIOD
+            # time intervals per LCM period, which the wake sizing criterion alone does
+            # not guarantee.
             if _lcm_period > 0.0:
-                delta_time = min(
-                    delta_time, _lcm_period / MIN_TIME_STEPS_PER_LCM_PERIOD
-                )
+                delta_time = min(delta_time, _lcm_period / MIN_INTERVALS_PER_LCM_PERIOD)
 
         # Run iterative optimization if requested, using the analytical result as the
         # initial guess.
@@ -540,9 +539,9 @@ def compute_wake_area_mismatch(
         None. If None, it is two for static cases. For non static cases, it is one more
         than the smallest whole number of delta_time intervals that covers the maximum
         period, found within a tolerance so that float rounding can't add an interval.
-        This counts time steps, while the cached non static evaluator's num_steps counts
-        the time intervals in one LCM period, so n intervals there correspond to n + 1
-        time steps here. The default is None.
+        The cached non static evaluator instead takes the number of time intervals in
+        one LCM period, so n intervals there correspond to n + 1 time steps here. The
+        default is None.
     :return: The average area mismatch. The absolute percent error between the area of
         shed wake ring vortices and the area of their parent bound ring vortices (at the
         time step where they were shed). Averaged across all time steps and all pairs of
@@ -764,35 +763,36 @@ def compute_wake_area_mismatches_cached_non_static(
     airplane_movements: list[airplane_movement_mod.AirplaneMovement],
     operating_point_movement: operating_point_movement_mod.OperatingPointMovement,
     lcm_period: float,
-    num_steps_candidates: list[int],
+    num_intervals_candidates: list[int],
 ) -> dict[int, float]:
-    """Computes wake area mismatch for many integer num_steps candidates from one shared
-    high resolution Movement.
+    """Computes wake area mismatch for many candidate numbers of time intervals per LCM
+    period from one shared high resolution Movement.
 
-    Builds a single Movement with M = NON_STATIC_CACHE_OVERSAMPLE *
-    max(num_steps_candidates) snapshots covering one LCM period of motion. For each
-    candidate N, the snapshots needed at delta_time = lcm_period / N are looked up via
-    linear interpolation between adjacent high resolution samples, then the same closed
-    form bound and wake area formulas as compute_wake_area_mismatch are applied. The
-    Movement and UnsteadyProblem cost is paid once per optimizer call rather than once
-    per candidate, which collapses the dominant per evaluation cost into a single up
-    front build.
+    Builds a single Movement whose M = NON_STATIC_CACHE_OVERSAMPLE *
+    max(num_intervals_candidates) time intervals cover one LCM period of motion, which
+    takes M + 1 snapshots. For each candidate N, the snapshots needed at delta_time =
+    lcm_period / N are looked up via linear interpolation between adjacent high
+    resolution samples, then the same closed form bound and wake area formulas as
+    compute_wake_area_mismatch are applied. The Movement and UnsteadyProblem cost is
+    paid once per optimizer call rather than once per candidate, which collapses the
+    dominant per evaluation cost into a single up front build.
 
     The linear interpolation introduces a per panel position error bounded by O(omega^2
     * dt^2 * amplitude) where dt is the high resolution sample spacing in time. For
     typical flapping kinematics this is small enough that the optimizer's selected
-    num_steps matches the result that would be obtained from a fresh Movement and
+    candidate matches the result that would be obtained from a fresh Movement and
     UnsteadyProblem build per candidate.
 
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
     :param lcm_period: The LCM of all motion periods. It must be a positive float. Its
         units are in seconds.
-    :param num_steps_candidates: The integer num_steps values to score. Must be non
-        empty and contain only positive ints.
-    :return: A dict mapping each candidate num_steps value to its computed mismatch.
+    :param num_intervals_candidates: The candidate numbers of time intervals per LCM
+        period to score. It must be non empty and contain only positive ints.
+    :return: A dict mapping each candidate number of time intervals per LCM period to
+        its computed mismatch.
     """
-    max_candidate = max(num_steps_candidates)
+    max_candidate = max(num_intervals_candidates)
     high_res_num_intervals = NON_STATIC_CACHE_OVERSAMPLE * max_candidate
     high_res_dt = lcm_period / high_res_num_intervals
     # The Movement covers high_res_num_intervals + 1 snapshots so that one full LCM
@@ -861,13 +861,13 @@ def compute_wake_area_mismatches_cached_non_static(
     )
 
     results: dict[int, float] = {}
-    for num_steps in num_steps_candidates:
-        results[num_steps] = evaluate_cached_wake_area_mismatch(
+    for num_intervals in num_intervals_candidates:
+        results[num_intervals] = evaluate_cached_wake_area_mismatch(
             cache_per_wing=cache_per_wing,
             v_inf_high_res=v_inf_high_res,
             lcm_period=lcm_period,
             high_res_num_intervals=high_res_num_intervals,
-            num_steps=num_steps,
+            num_intervals=num_intervals,
         )
     return results
 
@@ -877,16 +877,16 @@ def evaluate_cached_wake_area_mismatch(
     v_inf_high_res: np.ndarray,
     lcm_period: float,
     high_res_num_intervals: int,
-    num_steps: int,
+    num_intervals: int,
 ) -> float:
-    """Evaluates wake area mismatch at one candidate num_steps using a shared cache.
+    """Evaluates wake area mismatch at one candidate num_intervals using a shared cache.
 
-    Maps each candidate step k in [0, num_steps] to a fractional high resolution index k
-    * high_res_num_intervals / num_steps and linearly interpolates the cached panel
-    corners and freestream between adjacent high resolution samples. Linear
+    Maps each candidate step k in [0, num_intervals] to a fractional high resolution
+    index k * high_res_num_intervals / num_intervals and linearly interpolates the
+    cached panel corners and freestream between adjacent high resolution samples. Linear
     interpolation has O(dt^2) error in panel position for smooth motion, which is small
-    enough at the oversampling factors used here that the integer num_steps picked by
-    the optimizer matches the result obtained from a fresh per candidate Movement and
+    enough at the oversampling factors used here that the integer num_intervals picked
+    by the optimizer matches the result obtained from a fresh per candidate Movement and
     UnsteadyProblem build. When the fractional index is an integer (e.g. for candidates
     that divide high_res_num_intervals exactly) the interpolation reduces to a direct
     lookup. The resulting per panel positions feed the same closed form bound and wake
@@ -905,29 +905,32 @@ def evaluate_cached_wake_area_mismatch(
     :param high_res_num_intervals: The number of high resolution intervals covering one
         LCM period. The cached arrays have high_res_num_intervals + 1 samples along
         their leading axis.
-    :param num_steps: The candidate number of time intervals per LCM period to score,
-        which sets the candidate delta_time to lcm_period / num_steps. It must be a
-        positive int. One LCM period then has num_steps pairs of consecutive time steps,
-        which take num_steps + 1 samples, and every pair is compared. Returns inf
-        immediately for num_steps < 1, since there is then no step pair to compare and
-        the candidate must never win a search for the lowest mismatch.
+    :param num_intervals: The candidate number of time intervals per LCM period to
+        score, which sets the candidate delta_time to lcm_period / num_intervals. It
+        must be a positive int. One LCM period then has num_intervals pairs of
+        consecutive time steps, which take num_intervals + 1 samples, and every pair is
+        compared. Returns inf immediately for num_intervals < 1, since there is then no
+        step pair to compare and the candidate must never win a search for the lowest
+        mismatch.
     :return: The average area mismatch at this candidate. The absolute percent error
         between the area of shed wake RingVortices and the area of their parent bound
         RingVortices (at the time step where they were shed). Averaged across all time
         steps and all pairs of child and parent RingVortices. A lower value indicates
         better matching.
     """
-    if num_steps < 1:
+    if num_intervals < 1:
         return float("inf")
 
-    delta_time = lcm_period / num_steps
+    delta_time = lcm_period / num_intervals
 
     # Linear interpolation mapping from candidate steps to high resolution samples. The
     # floor index gives the lower bracketing sample, and the fractional part is the
-    # interpolation weight on the next sample. One LCM period has num_steps step pairs,
-    # so num_steps + 1 candidate samples are generated, the last of which is the sample
-    # at t = lcm_period that closes the period.
-    fractional_indices = np.arange(num_steps + 1) * high_res_num_intervals / num_steps
+    # interpolation weight on the next sample. One LCM period has num_intervals step
+    # pairs, so num_intervals + 1 candidate samples are generated, the last of which is
+    # the sample at t = lcm_period that closes the period.
+    fractional_indices = (
+        np.arange(num_intervals + 1) * high_res_num_intervals / num_intervals
+    )
     floor_indices = np.floor(fractional_indices).astype(int)
     weights_next = fractional_indices - floor_indices
 
@@ -949,8 +952,8 @@ def evaluate_cached_wake_area_mismatch(
 
     for cache in cache_per_wing:
         # Sample and linearly interpolate the cached Panel attribute arrays at the
-        # candidate step times. Each result has shape (num_steps + 1,
-        # num_spanwise_panels, 3). v_inf has shape (num_steps + 1, 3).
+        # candidate step times. Each result has shape (num_intervals + 1,
+        # num_spanwise_panels, 3). v_inf has shape (num_intervals + 1, 3).
         Flpp = (
             weights_floor_b * cache["Flpp"][floor_indices]
             + weights_next_b * cache["Flpp"][next_indices]
@@ -972,17 +975,17 @@ def evaluate_cached_wake_area_mismatch(
             + weights_next_v * v_inf_high_res[next_indices]
         )
 
-        # Comparison axis: index i in [0, num_steps - 1] maps to step = i + 1, prev_step
-        # = i. Slice the panel arrays accordingly so bound and wake area calculations
-        # can run as one vectorized batch rather than a Python step loop.
-        Flpp_prev_arr = Flpp[:num_steps]
-        Frpp_prev_arr = Frpp[:num_steps]
-        Blpp_prev_arr = Blpp[:num_steps]
-        Brpp_prev_arr = Brpp[:num_steps]
-        Blpp_curr_arr = Blpp[1 : num_steps + 1]
-        Brpp_curr_arr = Brpp[1 : num_steps + 1]
-        v_inf_prev_arr = v_inf[:num_steps, None, :]
-        v_inf_curr_arr = v_inf[1 : num_steps + 1, None, :]
+        # Comparison axis: index i in [0, num_intervals - 1] maps to step = i + 1,
+        # prev_step = i. Slice the panel arrays accordingly so bound and wake area
+        # calculations can run as one vectorized batch rather than a Python step loop.
+        Flpp_prev_arr = Flpp[:num_intervals]
+        Frpp_prev_arr = Frpp[:num_intervals]
+        Blpp_prev_arr = Blpp[:num_intervals]
+        Brpp_prev_arr = Brpp[:num_intervals]
+        Blpp_curr_arr = Blpp[1 : num_intervals + 1]
+        Brpp_curr_arr = Brpp[1 : num_intervals + 1]
+        v_inf_prev_arr = v_inf[:num_intervals, None, :]
+        v_inf_curr_arr = v_inf[1 : num_intervals + 1, None, :]
 
         # Bound RingVortex front vertices at the previous step (Panel quarter chord, no
         # derivative term).
@@ -1012,7 +1015,7 @@ def evaluate_cached_wake_area_mismatch(
             + 0.25 * v_inf_prev_arr * delta_time
         )
 
-        # Bound areas across all comparison steps. Shape: (num_steps,
+        # Bound areas across all comparison steps. Shape: (num_intervals,
         # num_spanwise_panels).
         bound_diag1 = Frrvp_prev - Blrvp_prev
         bound_diag2 = Flrvp_prev - Brrvp_prev
@@ -1075,8 +1078,8 @@ def optimize_delta_time(
     Strouhal numbers where motion induced velocity is significant.
 
     For non static Movements, the optimization uses a brute force search over integer
-    num_steps_per_lcm_cycle values (from 0.5x to 2x the initial estimate). This ensures
-    the resulting delta_time divides the LCM period evenly.
+    num_intervals_per_lcm_period values (from 0.5x to 2x the initial estimate). This
+    ensures the resulting delta_time divides the LCM period evenly.
 
     For static Movements, the optimization uses scipy.optimize.minimize_scalar with
     early termination if the mismatch falls below the specified cutoff value.
@@ -1112,7 +1115,7 @@ def optimize_delta_time(
             mismatch_cutoff=mismatch_cutoff,
         )
     else:
-        # Non static case: brute force search over integer num_steps_per_lcm_cycle.
+        # Non static case: brute force search over integer num_intervals_per_lcm_period.
         lcm_period = _core.lcm_multiple(non_zero_periods)
         return optimize_delta_time_non_static(
             airplane_movements=airplane_movements,
@@ -1269,9 +1272,9 @@ def optimize_delta_time_non_static(
 ) -> float:
     """Optimizes delta_time for non static Movements using brute force search.
 
-    Searches over integer num_steps_per_lcm_cycle values from 0.5x to 2x the initial
-    estimate. This ensures the resulting delta_time divides the LCM period evenly, which
-    is important for clean cycle boundaries when averaging.
+    Searches over integer num_intervals_per_lcm_period values from 0.5x to 2x the
+    initial estimate. This ensures the resulting delta_time divides the LCM period
+    evenly, which is important for clean cycle boundaries when averaging.
 
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
@@ -1281,34 +1284,34 @@ def optimize_delta_time_non_static(
         units are in seconds.
     :return: The optimized delta_time value. Its units are in seconds.
     """
-    # Convert initial_delta_time to num_steps_per_lcm_cycle. If float rounding alone
-    # separates it from a whole number, use that whole number, so that rounding half of
-    # it down below can't shift the lower search bound by one.
-    initial_num_steps = lcm_period / initial_delta_time
-    nearest_initial_num_steps = round(initial_num_steps)
+    # Convert initial_delta_time to num_intervals_per_lcm_period. If float rounding
+    # alone separates it from a whole number, use that whole number, so that rounding
+    # half of it down below can't shift the lower search bound by one.
+    initial_num_intervals = lcm_period / initial_delta_time
+    nearest_initial_num_intervals = round(initial_num_intervals)
     if (
-        abs(initial_num_steps - nearest_initial_num_steps)
-        <= _core.WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_initial_num_steps
+        abs(initial_num_intervals - nearest_initial_num_intervals)
+        <= _core.WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_initial_num_intervals
     ):
-        initial_num_steps = float(nearest_initial_num_steps)
+        initial_num_intervals = float(nearest_initial_num_intervals)
 
     # Search from 0.5x to 2x the initial estimate. Round the lower bound down and the
     # upper bound up, so that the bounds are whole numbers that cover that range. Round
     # the upper bound up within a tolerance so that float rounding can't shift it by
     # one.
-    min_num_steps = max(1, int(initial_num_steps / 2))
-    max_num_steps = _core.ceil_within_tolerance(initial_num_steps * 2)
+    min_num_intervals = max(1, int(initial_num_intervals / 2))
+    max_num_intervals = _core.ceil_within_tolerance(initial_num_intervals * 2)
 
     logger.info(_logging.indent(1) + "Searching:")
     logger.info(
         _logging.indent(2)
-        + "num_steps_per_lcm_cycle: "
-        + str(min_num_steps)
+        + "num_intervals_per_lcm_period: "
+        + str(min_num_intervals)
         + " to "
-        + str(max_num_steps)
+        + str(max_num_intervals)
     )
 
-    candidates = list(range(min_num_steps, max_num_steps + 1))
+    candidates = list(range(min_num_intervals, max_num_intervals + 1))
 
     # Build one high resolution Movement and score every integer candidate against it by
     # linearly interpolating the cached panel corners. This collapses the per candidate
@@ -1318,24 +1321,28 @@ def optimize_delta_time_non_static(
         airplane_movements=airplane_movements,
         operating_point_movement=operating_point_movement,
         lcm_period=lcm_period,
-        num_steps_candidates=candidates,
+        num_intervals_candidates=candidates,
     )
-    best_num_steps = min_num_steps
+    best_num_intervals = min_num_intervals
     best_mismatch = float("inf")
-    for num_steps in candidates:
-        mismatch = cached_mismatches[num_steps]
-        delta_time = lcm_period / num_steps
-        logger.info(_logging.indent(1) + "num_steps_per_lcm_cycle: " + str(num_steps))
+    for num_intervals in candidates:
+        mismatch = cached_mismatches[num_intervals]
+        delta_time = lcm_period / num_intervals
+        logger.info(
+            _logging.indent(1) + "num_intervals_per_lcm_period: " + str(num_intervals)
+        )
         logger.info(_logging.indent(2) + "delta_time: " + f"{delta_time:#.3G}" + " s")
         logger.info(_logging.indent(2) + "Mismatch: " + f"{mismatch:#.3G}")
         if mismatch < best_mismatch:
             best_mismatch = mismatch
-            best_num_steps = num_steps
+            best_num_intervals = num_intervals
 
-    optimized_delta_time = lcm_period / best_num_steps
+    optimized_delta_time = lcm_period / best_num_intervals
 
     logger.info(_logging.indent() + "Best:")
-    logger.info(_logging.indent(1) + "num_steps_per_lcm_cycle: " + str(best_num_steps))
+    logger.info(
+        _logging.indent(1) + "num_intervals_per_lcm_period: " + str(best_num_intervals)
+    )
     logger.info(
         _logging.indent(1) + "delta_time: " + f"{optimized_delta_time:#.3G}" + " s"
     )
@@ -1343,16 +1350,16 @@ def optimize_delta_time_non_static(
     logger.info(_logging.indent() + "Optimization complete")
 
     # Warn if the optimized value is at one of the bounds.
-    if best_num_steps == min_num_steps:
+    if best_num_intervals == min_num_intervals:
         logger.warning(
-            _logging.indent() + "num_steps_per_lcm_cycle is at the lower bound"
+            _logging.indent() + "num_intervals_per_lcm_period is at the lower bound"
         )
         logger.warning(
             _logging.indent() + "A better value may exist below the search range"
         )
-    elif best_num_steps == max_num_steps:
+    elif best_num_intervals == max_num_intervals:
         logger.warning(
-            _logging.indent() + "num_steps_per_lcm_cycle is at the upper bound"
+            _logging.indent() + "num_intervals_per_lcm_period is at the upper bound"
         )
         logger.warning(
             _logging.indent() + "A better value may exist above the search range"
@@ -1404,8 +1411,8 @@ def analytically_optimize_delta_time(
     but may be slightly less accurate.
 
     The algorithm works by: (1) computing a very small preliminary delta_time as the
-    minimum motion period divided by 100 (capped by a maximum of 1000 total time steps
-    for one cycle of the motion's LCM period), (2) creating a temporary Movement and
+    minimum motion period divided by 100 (capped by a maximum of 1000 time intervals for
+    one cycle of the motion's LCM period), (2) creating a temporary Movement and
     UnsteadyProblem to generate Airplane geometry at each time step (with all Panel
     coordinates transformed into the first Airplane's geometry axes), (3) measuring the
     average wake displacement per time step for each Wing's trailing edge Panels
@@ -1443,25 +1450,25 @@ def analytically_optimize_delta_time(
     lcm_period = _core.lcm_multiple(non_zero_periods)
 
     # Step 1: Compute a preliminary delta_time that divides the LCM period into roughly
-    # min_period / 100 sized steps. Cap at 1000 steps to prevent excessive computation
-    # for cases with very large LCM to min period ratios.
+    # min_period / 100 sized intervals. Cap at 1000 intervals to prevent excessive
+    # computation for cases with very large LCM to min period ratios.
     preliminary_delta_time = min_period / 100.0
-    preliminary_num_steps = round(lcm_period / preliminary_delta_time)
-    max_preliminary_steps = 1000
-    if preliminary_num_steps > max_preliminary_steps:
+    preliminary_num_intervals = round(lcm_period / preliminary_delta_time)
+    max_preliminary_intervals = 1000
+    if preliminary_num_intervals > max_preliminary_intervals:
         logger.warning(
             _logging.indent()
-            + "Capping preliminary num_steps at "
-            + str(max_preliminary_steps)
+            + "Capping preliminary num_intervals at "
+            + str(max_preliminary_intervals)
             + " (was "
-            + str(preliminary_num_steps)
+            + str(preliminary_num_intervals)
             + ")"
         )
-        preliminary_num_steps = max_preliminary_steps
-    if preliminary_num_steps < 1:
-        preliminary_num_steps = 1
-    # Adjust to ensure an integer number of steps fits the LCM period.
-    preliminary_delta_time = lcm_period / preliminary_num_steps
+        preliminary_num_intervals = max_preliminary_intervals
+    if preliminary_num_intervals < 1:
+        preliminary_num_intervals = 1
+    # Adjust to ensure an integer number of intervals fits the LCM period.
+    preliminary_delta_time = lcm_period / preliminary_num_intervals
 
     # Step 2: Deep copy the movement objects and create a temporary Movement and
     # UnsteadyProblem. The UnsteadyProblem creates SteadyProblems that transform all
@@ -1474,7 +1481,7 @@ def analytically_optimize_delta_time(
         airplane_movements=airplane_movements_copy,
         operating_point_movement=operating_point_movement_copy,
         delta_time=preliminary_delta_time,
-        num_steps=preliminary_num_steps + 1,
+        num_steps=preliminary_num_intervals + 1,
     )
 
     temp_problem = _problems.UnsteadyProblem(movement=temp_movement)
@@ -1482,7 +1489,7 @@ def analytically_optimize_delta_time(
     # Step 3: For each Airplane and Wing, measure the average wake displacement of
     # trailing edge Panels across all time steps. All coordinates are in the first
     # Airplane's geometry axes (GP1), relative to the first Airplane's CG (CgP1).
-    wing_num_steps_values: list[float] = []
+    wing_num_intervals_values: list[float] = []
     wing_num_spanwise_panels_values: list[int] = []
 
     num_airplanes = len(temp_problem.steady_problems[0].airplanes)
@@ -1508,7 +1515,7 @@ def analytically_optimize_delta_time(
             for spanwise_id in range(num_spanwise):
                 spanwise_distance = 0.0
 
-                for step in range(preliminary_num_steps):
+                for step in range(preliminary_num_intervals):
                     # Get this and next time step's trailing edge Panel.
                     this_airplane = temp_problem.steady_problems[step].airplanes[
                         airplane_id
@@ -1567,59 +1574,62 @@ def analytically_optimize_delta_time(
 
             # Average distance over one LCM period per spanwise Panel.
             average_distance = total_distance / num_measurements
-            # The desired number of steps per LCM period is such that each wake ring
+            # The desired number of intervals per LCM period is such that each wake ring
             # vortex chord equals the trailing edge bound Panel chord.
-            wing_num_steps_per_lcm = average_distance / mean_te_panel_chord
-            wing_num_steps_values.append(wing_num_steps_per_lcm)
+            wing_num_intervals_per_lcm_period = average_distance / mean_te_panel_chord
+            wing_num_intervals_values.append(wing_num_intervals_per_lcm_period)
             wing_num_spanwise_panels_values.append(num_spanwise)
 
-    # Step 4: Compute the weighted average of num_steps across all Wings.
-    if not wing_num_steps_values:
+    # Step 4: Compute the weighted average of the number of intervals per LCM period
+    # across all Wings.
+    if not wing_num_intervals_values:
         logger.info(_logging.indent() + "No valid wake displacement data")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time
 
     total_weight = sum(wing_num_spanwise_panels_values)
-    weighted_num_steps = (
+    weighted_num_intervals = (
         sum(
             n * w
-            for n, w in zip(wing_num_steps_values, wing_num_spanwise_panels_values)
+            for n, w in zip(wing_num_intervals_values, wing_num_spanwise_panels_values)
         )
         / total_weight
     )
 
-    if weighted_num_steps <= 0.0:
-        logger.info(_logging.indent() + "Computed num_steps is non positive")
+    if weighted_num_intervals <= 0.0:
+        logger.info(_logging.indent() + "Computed num_intervals is non positive")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time
 
-    # Round to an integer number of steps that fits the LCM period.
-    final_num_steps = round(weighted_num_steps)
-    if final_num_steps < 1:
-        final_num_steps = 1
-    optimized_delta_time = lcm_period / final_num_steps
+    # Round to an integer number of intervals that fits the LCM period.
+    final_num_intervals = round(weighted_num_intervals)
+    if final_num_intervals < 1:
+        final_num_intervals = 1
+    optimized_delta_time = lcm_period / final_num_intervals
 
     logger.info(_logging.indent(1) + "Result:")
     logger.info(
         _logging.indent(2) + "delta_time: " + f"{optimized_delta_time:#.3G}" + " s"
     )
-    logger.info(_logging.indent(2) + "Steps per LCM period: " + str(final_num_steps))
+    logger.info(
+        _logging.indent(2) + "Intervals per LCM period: " + str(final_num_intervals)
+    )
 
-    # Warn if the result implies fewer than 20 time steps per minimum period of motion.
-    # This indicates the trailing edge Panels are large relative to the motion, so
-    # matching wake ring vortex area to bound ring vortex area requires a time step that
-    # is large compared to the minimum period. This results in poor temporal resolution
-    # of the fastest motion. Increasing the number of chordwise Panels or switching to
-    # cosine chordwise spacing (which concentrates Panels at the leading and trailing
-    # edges) will reduce the trailing edge Panels' chord lengths and allow finer time
-    # stepping.
-    steps_per_min_period = min_period / optimized_delta_time
-    if steps_per_min_period < 20:
+    # Warn if the result implies fewer than 20 time intervals per minimum period of
+    # motion. This indicates the trailing edge Panels are large relative to the motion,
+    # so matching wake ring vortex area to bound ring vortex area requires a time step
+    # that is large compared to the minimum period. This results in poor temporal
+    # resolution of the fastest motion. Increasing the number of chordwise Panels or
+    # switching to cosine chordwise spacing (which concentrates Panels at the leading
+    # and trailing edges) will reduce the trailing edge Panels' chord lengths and allow
+    # finer time stepping.
+    intervals_per_min_period = min_period / optimized_delta_time
+    if intervals_per_min_period < 20:
         logger.warning(
             _logging.indent()
             + "Only "
-            + f"{steps_per_min_period:#.3G}"
-            + " time steps per minimum motion period"
+            + f"{intervals_per_min_period:#.3G}"
+            + " time intervals per minimum motion period"
         )
         logger.warning(
             _logging.indent() + "Consider more chordwise Panels or cosine spacing"

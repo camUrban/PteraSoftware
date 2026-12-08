@@ -5,6 +5,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pterasoftware as ps
+from pterasoftware import _core
 from pterasoftware._movements.movement import (
     compute_wake_area_mismatch,
     mean_trailing_edge_panel_chord,
@@ -986,8 +987,8 @@ class TestMovement(unittest.TestCase):
 
         # Mock analytically_optimize_delta_time to return a known value instantly. The
         # value is below this fixture's clamp threshold (an LCM period of 2.0 seconds
-        # divided by the minimum of 30 time steps per LCM period), so it passes through
-        # the clamp unchanged.
+        # divided by the minimum of 30 time intervals per LCM period), so it passes
+        # through the clamp unchanged.
         fake_optimized_delta_time = 0.0123456789
 
         with patch(
@@ -1012,7 +1013,7 @@ class TestMovement(unittest.TestCase):
 
     def test_delta_time_estimate_clamped_for_non_static_movement(self) -> None:
         """Test that a non static Movement clamps the default delta_time estimate to
-        provide at least 30 time steps per LCM period.
+        provide at least 30 time intervals per LCM period.
 
         This test uses mocking to make the analytical optimizer return a value far above
         the clamp threshold instantly.
@@ -1026,7 +1027,7 @@ class TestMovement(unittest.TestCase):
 
         # Mock analytically_optimize_delta_time to return a value far above the clamp
         # threshold (an LCM period of 2.0 seconds divided by the minimum of 30 time
-        # steps per LCM period).
+        # intervals per LCM period).
         fake_optimized_delta_time = 10.0
 
         with patch(
@@ -1044,7 +1045,7 @@ class TestMovement(unittest.TestCase):
             )
 
             # Verify the Movement clamped the optimizer's return value to the LCM period
-            # divided by the minimum number of time steps per LCM period.
+            # divided by the minimum number of time intervals per LCM period.
             self.assertEqual(movement.delta_time, movement._lcm_period / 30)
 
     def test_delta_time_estimate_not_clamped_for_static_movement(self) -> None:
@@ -1823,13 +1824,13 @@ class TestOptimizeDeltaTimeNonStatic(unittest.TestCase):
         )
 
         # The result should divide the LCM period evenly into an integer number of
-        # steps.
-        num_steps = lcm_period / optimized_delta_time
-        self.assertAlmostEqual(num_steps, round(num_steps), places=10)
+        # intervals.
+        num_intervals = lcm_period / optimized_delta_time
+        self.assertAlmostEqual(num_intervals, round(num_intervals), places=10)
 
     def test_search_bounds_absorb_float_rounding(self) -> None:
-        """Test that the search bounds don't shift when the initial number of steps per
-        LCM period is a whole number that float rounding lands just below."""
+        """Test that the search bounds don't shift when the initial number of intervals
+        per LCM period is a whole number that float rounding lands just below."""
         airplane_movements = [
             airplane_movement_fixtures.make_basic_airplane_movement_fixture()
         ]
@@ -1837,7 +1838,7 @@ class TestOptimizeDeltaTimeNonStatic(unittest.TestCase):
             base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
         )
 
-        # These values give 6 steps per LCM period. In floats, the ratio lands just
+        # These values give 6 intervals per LCM period. In floats, the ratio lands just
         # below 6, and half of it would round down to a lower bound of 2.
         lcm_period = 0.6
         initial_delta_time = 0.1
@@ -1851,10 +1852,10 @@ class TestOptimizeDeltaTimeNonStatic(unittest.TestCase):
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,
             lcm_period: float,
-            num_steps_candidates: list[int],
+            num_intervals_candidates: list[int],
         ) -> dict[int, float]:
-            searched_candidates.extend(num_steps_candidates)
-            return {n: float(abs(n - 6)) for n in num_steps_candidates}
+            searched_candidates.extend(num_intervals_candidates)
+            return {n: float(abs(n - 6)) for n in num_intervals_candidates}
 
         with patch(
             "pterasoftware._movements.movement.compute_wake_area_mismatches_cached_non_static",
@@ -1912,14 +1913,21 @@ class TestOptimizeDeltaTime(unittest.TestCase):
         self.assertIsInstance(optimized_delta_time, float)
         self.assertGreater(optimized_delta_time, 0.0)
 
-        # The optimization searches num_steps from 0.5x to 2x the initial estimate.
-        # Calculate the exact bounds using the same equations as the function.
+        # The optimization searches the number of intervals per LCM period from 0.5x to
+        # 2x the initial estimate. Calculate the exact bounds using the same equations
+        # as the function.
         lcm_period = 2.0  # Fixture has a period of 2.0 s.
-        initial_num_steps = lcm_period / initial_delta_time
-        min_num_steps = max(1, int(initial_num_steps / 2))
-        max_num_steps = int(initial_num_steps * 2) + 1
-        min_delta_time = lcm_period / max_num_steps
-        max_delta_time = lcm_period / min_num_steps
+        initial_num_intervals = lcm_period / initial_delta_time
+        nearest_initial_num_intervals = round(initial_num_intervals)
+        if (
+            abs(initial_num_intervals - nearest_initial_num_intervals)
+            <= _core.WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_initial_num_intervals
+        ):
+            initial_num_intervals = float(nearest_initial_num_intervals)
+        min_num_intervals = max(1, int(initial_num_intervals / 2))
+        max_num_intervals = _core.ceil_within_tolerance(initial_num_intervals * 2)
+        min_delta_time = lcm_period / max_num_intervals
+        max_delta_time = lcm_period / min_num_intervals
         self.assertGreaterEqual(optimized_delta_time, min_delta_time)
         self.assertLessEqual(optimized_delta_time, max_delta_time)
 
@@ -2327,16 +2335,16 @@ class TestAnalyticallyOptimizeDeltaTimeEdgeCases(unittest.TestCase):
         self.assertGreater(optimized_delta_time, 0.0)
 
     def test_coarse_temporal_resolution_warning(self) -> None:
-        """Test that analytically_optimize_delta_time warns when steps per min period is
-        less than 20."""
+        """Test that analytically_optimize_delta_time warns when intervals per min
+        period is less than 20."""
         import logging
 
         from pterasoftware._movements.movement import analytically_optimize_delta_time
 
         # Create an AirplaneMovement with very fast motion (a short period) and few
-        # chordwise Panels. This should result in fewer than 20 steps per min period.
-        # The basic fixture has a period of 2.0 s. With few chordwise Panels and fast
-        # motion, the trailing edge Panels are large relative to the motion
+        # chordwise Panels. This should result in fewer than 20 intervals per min
+        # period. The basic fixture has a period of 2.0 s. With few chordwise Panels and
+        # fast motion, the trailing edge Panels are large relative to the motion
         # displacement. Create a Wing with only 2 chordwise Panels to make trailing edge
         # Panels large.
         base_airplane = geometry_fixtures.make_2_chordwise_panels_airplane_fixture()
@@ -2385,11 +2393,12 @@ class TestAnalyticallyOptimizeDeltaTimeEdgeCases(unittest.TestCase):
 
         # Verify the warning was issued.
         warning_found = any(
-            "time steps per minimum motion period" in msg for msg in log_context.output
+            "time intervals per minimum motion period" in msg
+            for msg in log_context.output
         )
         self.assertTrue(
             warning_found,
-            "Expected warning about time steps per minimum motion period not found.",
+            "Expected warning about time intervals per minimum motion period not found.",
         )
 
 
@@ -2601,7 +2610,7 @@ class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
             airplane_movements=airplane_movements,
             operating_point_movement=operating_point_movement,
             lcm_period=lcm_period,
-            num_steps_candidates=candidates,
+            num_intervals_candidates=candidates,
         )
 
         self.assertEqual(set(results.keys()), set(candidates))
@@ -2628,7 +2637,7 @@ class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
             airplane_movements=airplane_movements,
             operating_point_movement=operating_point_movement,
             lcm_period=2.0,
-            num_steps_candidates=[2, 4],
+            num_intervals_candidates=[2, 4],
         )
 
         self.assertIs(
@@ -2670,27 +2679,27 @@ class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
             airplane_movements=airplane_movements,
             operating_point_movement=operating_point_movement,
             lcm_period=lcm_period,
-            num_steps_candidates=candidates,
+            num_intervals_candidates=candidates,
         )
 
-        for num_steps in candidates:
-            delta_time = lcm_period / num_steps
+        for num_intervals in candidates:
+            delta_time = lcm_period / num_intervals
             uncached_result = compute_wake_area_mismatch(
                 delta_time=delta_time,
                 airplane_movements=airplane_movements,
                 operating_point_movement=operating_point_movement,
-                num_steps=num_steps + 1,
+                num_steps=num_intervals + 1,
             )
             self.assertAlmostEqual(
-                cached_results[num_steps], uncached_result, places=10
+                cached_results[num_intervals], uncached_result, places=10
             )
 
 
 class TestEvaluateCachedWakeAreaMismatch(unittest.TestCase):
     """Tests for the evaluate_cached_wake_area_mismatch function."""
 
-    def test_returns_inf_for_num_steps_below_one(self) -> None:
-        """Test that the evaluator returns inf when num_steps is less than 1, since
+    def test_returns_inf_for_num_intervals_below_one(self) -> None:
+        """Test that the evaluator returns inf when num_intervals is less than 1, since
         there is then no step pair to compare and the candidate must never win a search
         for the lowest mismatch."""
         import numpy as np
@@ -2704,7 +2713,7 @@ class TestEvaluateCachedWakeAreaMismatch(unittest.TestCase):
             v_inf_high_res=np.zeros((1, 3)),
             lcm_period=1.0,
             high_res_num_intervals=1,
-            num_steps=0,
+            num_intervals=0,
         )
 
         self.assertEqual(result, float("inf"))
@@ -2719,8 +2728,8 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
 
         This test uses mocking to avoid running the expensive optimization. We mock
         compute_wake_area_mismatches_cached_non_static to return mismatches that
-        increase with num_steps, forcing the best value to be at min_num_steps (lower
-        bound).
+        increase with num_intervals, forcing the best value to be at min_num_intervals
+        (lower bound).
         """
         import logging
 
@@ -2734,19 +2743,19 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         )
 
         lcm_period = 2.0  # Fixture has period 2.0.
-        initial_delta_time = 0.1  # Results in ~20 steps, search range ~10 to ~40.
+        initial_delta_time = 0.1  # Results in ~20 intervals, search range ~10 to ~40.
 
         # Mock the cached batch evaluator to return mismatches that increase with
-        # num_steps, so the best is at min_num_steps (lower bound = largest delta_time).
-        # This mirrors the original 1.0 / delta_time shape via delta_time = lcm_period /
-        # num_steps.
+        # num_intervals, so the best is at min_num_intervals (lower bound = largest
+        # delta_time). This mirrors the original 1.0 / delta_time shape via delta_time =
+        # lcm_period / num_intervals.
         def mock_cached_mismatches(
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,
             lcm_period: float,
-            num_steps_candidates: list[int],
+            num_intervals_candidates: list[int],
         ) -> dict[int, float]:
-            return {n: float(n) / lcm_period for n in num_steps_candidates}
+            return {n: float(n) / lcm_period for n in num_intervals_candidates}
 
         with (
             patch(
@@ -2779,8 +2788,8 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
 
         This test uses mocking to avoid running the expensive optimization. We mock
         compute_wake_area_mismatches_cached_non_static to return mismatches that
-        decrease with num_steps, forcing the best value to be at max_num_steps (upper
-        bound).
+        decrease with num_intervals, forcing the best value to be at max_num_intervals
+        (upper bound).
         """
         import logging
 
@@ -2794,19 +2803,19 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         )
 
         lcm_period = 2.0  # Fixture has period 2.0.
-        initial_delta_time = 0.1  # Results in ~20 steps, search range ~10 to ~40.
+        initial_delta_time = 0.1  # Results in ~20 intervals, search range ~10 to ~40.
 
         # Mock the cached batch evaluator to return mismatches that decrease with
-        # num_steps, so the best is at max_num_steps (upper bound = smallest
+        # num_intervals, so the best is at max_num_intervals (upper bound = smallest
         # delta_time). Mirrors the original delta_time * 10.0 shape via delta_time =
-        # lcm_period / num_steps.
+        # lcm_period / num_intervals.
         def mock_cached_mismatches(
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,
             lcm_period: float,
-            num_steps_candidates: list[int],
+            num_intervals_candidates: list[int],
         ) -> dict[int, float]:
-            return {n: 10.0 * lcm_period / float(n) for n in num_steps_candidates}
+            return {n: 10.0 * lcm_period / float(n) for n in num_intervals_candidates}
 
         with (
             patch(

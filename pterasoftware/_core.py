@@ -1861,21 +1861,21 @@ class CoreAirplaneMovement:
         geometry_lcm = self._geometry_lcm_period()
 
         # Step 2: Pre-validation checks. Check if period aligns cleanly with delta_time.
-        steps_per_period_float = geometry_lcm / delta_time
-        steps_per_period = int(round(steps_per_period_float))
+        intervals_per_period_float = geometry_lcm / delta_time
+        intervals_per_period = int(round(intervals_per_period_float))
 
-        alignment_error = abs(steps_per_period_float - steps_per_period)
+        alignment_error = abs(intervals_per_period_float - intervals_per_period)
         if alignment_error > 1e-6:
             # Period doesn't align with time steps. Fall back to standard generation.
             return self._generate_airplanes_variable_standard(num_steps, delta_time)
 
         # Check if there's meaningful benefit.
-        if num_steps <= steps_per_period:
+        if num_steps <= intervals_per_period:
             # No repetition occurs. No benefit from optimization.
             return self._generate_airplanes_variable_standard(num_steps, delta_time)
 
         # Step 3: Generate first period + one validation step.
-        validation_num_steps = steps_per_period + 1
+        validation_num_steps = intervals_per_period + 1
 
         # Create an empty 2D ndarray to hold Wings for validation steps.
         wings = np.empty(
@@ -1892,10 +1892,10 @@ class CoreAirplaneMovement:
             wings[wing_movement_id, :] = this_wings_list_of_wings
 
         # Step 4: Validate periodicity. Compare step 0 geometry to step
-        # steps_per_period.
+        # intervals_per_period.
         if not self._geometry_matches(
             wings_step_a=wings[:, 0],
-            wings_step_b=wings[:, steps_per_period],
+            wings_step_b=wings[:, intervals_per_period],
             tolerance=1e-9,
         ):
             # Geometry doesn't repeat as expected. Fall back to standard generation.
@@ -1903,14 +1903,14 @@ class CoreAirplaneMovement:
 
         # Step 5: Create Airplanes for first period.
         first_period_airplanes = []
-        for step in range(steps_per_period):
+        for step in range(intervals_per_period):
             this_airplane = self._generate_airplane_at_time_step(step, delta_time)
             first_period_airplanes.append(this_airplane)
 
         # Step 6: Create copies for remaining steps with different Cg_GP1_CgP1.
         airplanes = list(first_period_airplanes)
-        for step in range(steps_per_period, num_steps):
-            source_step = step % steps_per_period
+        for step in range(intervals_per_period, num_steps):
+            source_step = step % intervals_per_period
 
             # Evaluate Cg_GP1_CgP1 at this step.
             time = step * delta_time

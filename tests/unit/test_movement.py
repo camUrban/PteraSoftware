@@ -4,10 +4,13 @@ import unittest
 from typing import Any
 from unittest.mock import patch
 
+import numpy as np
+
 import pterasoftware as ps
 from pterasoftware import _core
 from pterasoftware._movements.movement import (
     compute_wake_area_mismatch,
+    evaluate_cached_wake_area_mismatch,
     mean_trailing_edge_panel_chord,
     optimize_delta_time_non_static,
 )
@@ -2583,6 +2586,26 @@ class TestComputeWakeAreaMismatchEdgeCases(unittest.TestCase):
 
         self.assertEqual(default_mismatch, explicit_mismatch)
 
+    def test_returns_inf_for_num_steps_below_two(self) -> None:
+        """Test that compute_wake_area_mismatch returns inf when num_steps is less than
+        2, since there is then no pair of consecutive time steps to compare and the
+        delta_time must never win a search for the lowest mismatch."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        mismatch = compute_wake_area_mismatch(
+            delta_time=0.5,
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            num_steps=1,
+        )
+
+        self.assertEqual(mismatch, float("inf"))
+
 
 class TestComputeWakeAreaMismatchesCachedNonStatic(unittest.TestCase):
     """Tests for the compute_wake_area_mismatches_cached_non_static function."""
@@ -2717,6 +2740,21 @@ class TestEvaluateCachedWakeAreaMismatch(unittest.TestCase):
         )
 
         self.assertEqual(result, float("inf"))
+
+    def test_raises_when_there_is_nothing_to_compare(self) -> None:
+        """Test that the evaluator raises a RuntimeError when num_intervals is at least
+        1 but no bound trailing edge ring vortex has a nonzero area."""
+        # With no per wing caches, there are no bound trailing edge ring vortices at
+        # all, so the high resolution freestream samples are never read and placeholder
+        # values are sufficient.
+        with self.assertRaises(RuntimeError):
+            evaluate_cached_wake_area_mismatch(
+                cache_per_wing=[],
+                v_inf_high_res=np.zeros((2, 3)),
+                lcm_period=1.0,
+                high_res_num_intervals=1,
+                num_intervals=1,
+            )
 
 
 class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):

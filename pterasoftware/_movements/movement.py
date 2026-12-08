@@ -542,10 +542,14 @@ def compute_wake_area_mismatch(
         The cached non static evaluator instead takes the number of time intervals in
         one LCM period, so n intervals there correspond to n + 1 time steps here. The
         default is None.
+    :raises RuntimeError: If there are at least two time steps but no bound trailing
+        edge ring vortex has a nonzero area, so there is nothing to compare.
     :return: The average area mismatch. The absolute percent error between the area of
         shed wake ring vortices and the area of their parent bound ring vortices (at the
         time step where they were shed). Averaged across all time steps and all pairs of
-        child and parent ring vortices. A lower value indicates better matching.
+        child and parent ring vortices. A lower value indicates better matching. It is
+        inf for num_steps < 2, since there is then no pair of consecutive time steps to
+        compare and the delta_time must never win a search for the lowest mismatch.
     """
     airplane_movements_copy = copy.deepcopy(airplane_movements)
     operating_point_movement_copy = copy.deepcopy(operating_point_movement)
@@ -582,7 +586,7 @@ def compute_wake_area_mismatch(
     temp_problem = _problems.UnsteadyProblem(movement=temp_movement)
 
     if num_steps < 2:
-        return 0.0
+        return float("inf")
 
     # Cache vInf in GP1_CgP1 frame per step.
     v_inf_per_step = [
@@ -754,7 +758,10 @@ def compute_wake_area_mismatch(
                     num_comparisons += int(np.sum(valid))
 
     if num_comparisons == 0:
-        return 0.0
+        raise RuntimeError(
+            "The wake area mismatch can't be computed because no bound trailing edge "
+            "ring vortex has a nonzero area."
+        )
 
     return total_mismatch / num_comparisons
 
@@ -912,6 +919,8 @@ def evaluate_cached_wake_area_mismatch(
         compared. Returns inf immediately for num_intervals < 1, since there is then no
         step pair to compare and the candidate must never win a search for the lowest
         mismatch.
+    :raises RuntimeError: If num_intervals is at least 1 but no bound trailing edge ring
+        vortex has a nonzero area, so there is nothing to compare.
     :return: The average area mismatch at this candidate. The absolute percent error
         between the area of shed wake RingVortices and the area of their parent bound
         RingVortices (at the time step where they were shed). Averaged across all time
@@ -1061,7 +1070,10 @@ def evaluate_cached_wake_area_mismatch(
             num_comparisons += int(np.sum(valid))
 
     if num_comparisons == 0:
-        return 0.0
+        raise RuntimeError(
+            "The wake area mismatch can't be computed because no bound trailing edge "
+            "ring vortex has a nonzero area."
+        )
     return total_mismatch / num_comparisons
 
 

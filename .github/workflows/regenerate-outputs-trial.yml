@@ -1,0 +1,121 @@
+name: regenerate-outputs-trial
+
+# A trial that regenerates the stored outputs on a GitHub-hosted runner and
+# uploads them as artifacts. It commits nothing and opens no pull request. It
+# exists to measure two things: how long each generator takes on a runner, and
+# whether the outputs are byte-stable from run to run. Each job's summary lists
+# the files that differ from the committed outputs and the SHA-256 hash of
+# every output, and the Actions log timestamps give the per-example run times.
+on:
+  workflow_dispatch:
+  # Temporary: this runs the trial on the pull request that adds it. Remove
+  # this trigger before merging.
+  pull_request:
+    paths:
+      - .github/workflows/regenerate-outputs-trial.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regenerate-outputs-trial-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # The target is 30 minutes. The limit is longer so that a slow generator
+    # reports its real duration instead of being cut off at the target.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: examples
+            script: scripts/regenerate_example_outputs.py
+            output_path: docs/examples_expected_output
+            off_screen: "false"
+          - name: hero
+            script: scripts/generate_hero_graphics.py
+            output_path: docs/hero_graphics
+            off_screen: "false"
+          - name: tutorials
+            script: scripts/execute_tutorials.py
+            output_path: tutorials
+            off_screen: "false"
+          # The validation study calls draw without testing set, which waits
+          # for a key press in an on-screen window, so it has to render off
+          # screen to run unattended. The hero and tutorial scripts turn on
+          # off-screen rendering themselves, and the examples script sets
+          # testing instead.
+          - name: validation
+            script: validation/validation_study.py
+            output_path: validation
+            off_screen: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python 3.15
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            requirements_dev.txt
+      - name: Setup headless display
+        uses: pyvista/setup-headless-display-action@10e6efb97af3cd1523828f0e22c39f0e4567f3e4 # v5.2.0
+      # The package is installed in editable mode because the examples run from
+      # their output directories rather than from the repository root.
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements_dev.txt -e .
+      - name: Regenerate the ${{ matrix.name }} outputs
+        env:
+          SCRIPT: ${{ matrix.script }}
+          PYVISTA_OFF_SCREEN: ${{ matrix.off_screen }}
+        run: python -u "$SCRIPT"
+      # Saved solver files are left out of the manifest. They are not committed,
+      # so their stability does not matter here.
+      - name: Hash the outputs
+        if: ${{ !cancelled() }}
+        env:
+          OUTPUT_PATH: ${{ matrix.output_path }}
+        run: |
+          find "$OUTPUT_PATH" -type f ! -name "*.psz" -print0 \
+            | LC_ALL=C sort -z \
+            | xargs -0 sha256sum > sha256-manifest.txt
+          {
+            echo "### Files that differ from the committed outputs"
+            echo '```'
+            git status --short -- "$OUTPUT_PATH"
+            echo '```'
+            echo "### SHA-256 manifest"
+            echo '```'
+            cat sha256-manifest.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      # The processor, the renderer, and the installed package versions can all
+      # change between runs, so they are recorded to explain any hash that does.
+      - name: Record the environment
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            lscpu
+            python -c "import pyvista; print(pyvista.Report())"
+            pip freeze
+          } > environment.txt
+      - name: Upload the outputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.name }}
+          path: |
+            ${{ matrix.output_path }}
+            sha256-manifest.txt
+            environment.txt
+          if-no-files-found: error
+          retention-days: 14

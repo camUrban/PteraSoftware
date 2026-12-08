@@ -2386,13 +2386,17 @@ class CoreUnsteadyProblem:
         # periods to ensure we average over a complete cycle of all motions. The final
         # time step is num_steps - 1, and a cycle spans lcm_period / delta_time
         # intervals, so the averaging window starts that many time steps before it.
+        # Round the interval count up within a tolerance so that float rounding can't
+        # add an interval to the window.
         self._first_averaging_step: int
         if lcm_period == 0:
             self._first_averaging_step = self._num_steps - 1
         else:
+            num_averaging_intervals = ceil_within_tolerance(
+                lcm_period / self._delta_time
+            )
             self._first_averaging_step = max(
-                0,
-                math.floor(self._num_steps - 1 - (lcm_period / self._delta_time)),
+                0, self._num_steps - 1 - num_averaging_intervals
             )
 
         # If we only want to calculate forces and moments for the final cycle (for

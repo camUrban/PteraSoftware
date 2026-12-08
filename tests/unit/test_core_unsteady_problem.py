@@ -1,6 +1,5 @@
 """This module contains classes to test CoreUnsteadyProblems."""
 
-import math
 import unittest
 from typing import Any
 
@@ -82,9 +81,9 @@ class TestCoreUnsteadyProblem(unittest.TestCase):
             max_wake_rows=None,
             lcm_period=2.0,
         )
-        # Expected: max(0, floor(300 - 1 - 2.0 / 0.01)) = max(0, floor(99)) = 99.
-        expected = max(0, math.floor(300 - 1 - (2.0 / 0.01)))
-        self.assertEqual(core_unsteady_problem.first_averaging_step, expected)
+        # The window spans 2.0 / 0.01 = 200 intervals, so it starts at time step 300 - 1
+        # - 200 = 99.
+        self.assertEqual(core_unsteady_problem.first_averaging_step, 99)
 
     def test_first_averaging_step_cyclic_period_exceeds_duration(self) -> None:
         """Test first_averaging_step when lcm_period exceeds total duration."""
@@ -95,8 +94,40 @@ class TestCoreUnsteadyProblem(unittest.TestCase):
             max_wake_rows=None,
             lcm_period=5.0,
         )
-        # Expected: max(0, floor(100 - 1 - 5.0 / 0.01)) = max(0, -401) = 0.
+        # The window would span 5.0 / 0.01 = 500 intervals, which is more than the 99
+        # that the simulation has, so it starts at time step 0.
         self.assertEqual(core_unsteady_problem.first_averaging_step, 0)
+
+    def test_first_averaging_step_cyclic_absorbs_float_rounding(self) -> None:
+        """Test first_averaging_step isn't shifted by float rounding when delta_time
+        divides lcm_period."""
+        # This delta_time divides the 2.0 s LCM period into 49 intervals. In floats, the
+        # ratio lands just above 49.
+        delta_time = 2.0 / 49
+        self.assertGreater(2.0 / delta_time, 49)
+
+        core_unsteady_problem = _core.CoreUnsteadyProblem(
+            only_final_results=False,
+            delta_time=delta_time,
+            num_steps=100,
+            max_wake_rows=None,
+            lcm_period=2.0,
+        )
+        # The window spans 49 intervals, so it starts at time step 100 - 1 - 49 = 50.
+        self.assertEqual(core_unsteady_problem.first_averaging_step, 50)
+
+    def test_first_averaging_step_cyclic_non_dividing_delta_time(self) -> None:
+        """Test first_averaging_step when delta_time doesn't divide lcm_period."""
+        core_unsteady_problem = _core.CoreUnsteadyProblem(
+            only_final_results=False,
+            delta_time=0.3,
+            num_steps=20,
+            max_wake_rows=None,
+            lcm_period=2.0,
+        )
+        # The LCM period spans 2.0 / 0.3 ~ 6.67 intervals, which rounds up to 7, so the
+        # window starts at time step 20 - 1 - 7 = 12.
+        self.assertEqual(core_unsteady_problem.first_averaging_step, 12)
 
     def test_first_results_step_only_final_results_false(self) -> None:
         """Test first_results_step when only_final_results is False."""

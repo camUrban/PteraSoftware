@@ -420,8 +420,7 @@ class TestUnsteadyRingVortexLatticeMethodSolverSingleStepAveragingWindow(
     holds a single time step gives finite mean loads."""
 
     def setUp(self) -> None:
-        """Solve an UnsteadyProblem whose delta_time is longer than its Movement's LCM
-        period."""
+        """Solve an UnsteadyProblem whose Movement has a single time step."""
         self.problem = (
             problem_fixtures.make_single_step_averaging_window_unsteady_problem_fixture()
         )

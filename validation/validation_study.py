@@ -783,11 +783,13 @@ for text in lift_figure.findobj(matplotlib.text.Text):
     text.set_fontproperties(font_properties)
 
 # Save the lift comparison figure. As in the package, the PDF embeds the font as
-# TrueType rather than as Type 3.
+# TrueType rather than as Type 3. The creation date is left out of the PDF's metadata so
+# that rerunning the study without changing the results reproduces the same file.
 with matplotlib.rc_context({"pdf.fonttype": 42}):
     lift_figure.savefig(
         fname=VALIDATION_DIRECTORY / "lift_validation.pdf",
         dpi=300,
+        metadata={"CreationDate": None},
     )
 
 # Delete the extraneous pointers.

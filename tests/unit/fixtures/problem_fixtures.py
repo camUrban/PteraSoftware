@@ -229,12 +229,11 @@ def make_single_step_averaging_window_unsteady_problem_fixture() -> ps.UnsteadyP
     whose averaging window holds a single time step, for testing the mean loads in that
     limiting case.
 
-    The basic AirplaneMovement's LCM period is 2.0 s. An explicit delta_time is not
-    clamped against the LCM period, so a delta_time of 3.0 s leaves only the final time
-    step in the averaging window.
+    The averaging window holds more than one time step whenever the Movement does, so
+    the Movement has a single time step.
 
     :return single_step_averaging_window_unsteady_problem_fixture: UnsteadyProblem This
-        is the UnsteadyProblem with variable geometry, 3 time steps, and an averaging
+        is the UnsteadyProblem with variable geometry, 1 time step, and an averaging
         window of 1 time step.
     """
     operating_point_movement = ps.OperatingPointMovement(
@@ -245,7 +244,7 @@ def make_single_step_averaging_window_unsteady_problem_fixture() -> ps.UnsteadyP
             airplane_movement_fixtures.make_basic_airplane_movement_fixture()
         ],
         operating_point_movement=operating_point_movement,
-        num_steps=3,
+        num_steps=1,
         delta_time=3.0,
     )
     return ps.UnsteadyProblem(movement=movement)

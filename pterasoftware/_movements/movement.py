@@ -294,19 +294,22 @@ class Movement(_core.CoreMovement):
                 max_c_ref = max(c_refs)
 
                 # Set the number of time steps such that the wake extends back by some
-                # number of reference chord lengths.
+                # number of reference chord lengths. The wake gains one row per time
+                # interval, and spanning n intervals takes n + 1 time steps, so add one.
                 assert num_chords is not None
                 wake_length = num_chords * max_c_ref
                 distance_per_time_step = (
                     delta_time * operating_point_movement.base_operating_point.vCg__E
                 )
-                num_steps = math.ceil(wake_length / distance_per_time_step)
+                num_steps = math.ceil(wake_length / distance_per_time_step) + 1
             else:
                 # Set the number of time steps such that the simulation runs for some
                 # number of cycles of all motions. Use the LCM of all periods to ensure
-                # each motion completes an integer number of cycles.
+                # each motion completes an integer number of cycles. Time step k occurs
+                # at k * delta_time, and spanning n intervals takes n + 1 time steps, so
+                # add one.
                 assert num_cycles is not None
-                num_steps = math.ceil(num_cycles * _lcm_period / delta_time)
+                num_steps = math.ceil(num_cycles * _lcm_period / delta_time) + 1
 
         # --- Resolve max_wake_rows ---
         # Validate max_wake_* parameters. At most one can be non None.
@@ -341,8 +344,8 @@ class Movement(_core.CoreMovement):
                 min_inclusive=True,
             )
 
-        # Convert max_wake_chords to max_wake_rows using the same formula as num_chords
-        # to num_steps.
+        # Convert max_wake_chords to max_wake_rows. Wake rows are time intervals, so,
+        # unlike the num_chords to num_steps conversion, this doesn't add one.
         if max_wake_chords is not None:
             c_refs = []
             for airplane_movement in airplane_movements:
@@ -358,8 +361,8 @@ class Movement(_core.CoreMovement):
                 max_wake_chords * max_c_ref / distance_per_time_step
             )
 
-        # Convert max_wake_cycles to max_wake_rows using the same formula as num_cycles
-        # to num_steps.
+        # Convert max_wake_cycles to max_wake_rows. Wake rows are time intervals, so,
+        # unlike the num_cycles to num_steps conversion, this doesn't add one.
         if max_wake_cycles is not None:
             max_wake_rows = math.ceil(max_wake_cycles * _lcm_period / delta_time)
 

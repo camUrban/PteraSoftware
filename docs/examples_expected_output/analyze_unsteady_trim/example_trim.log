@@ -65,7 +65,7 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 10.1 m/s
 INFO    |trim                                        |    alpha: 4.99 deg
-INFO    |trim                                        |    beta: -4.58E-08 deg
+INFO    |trim                                        |    beta: -4.36E-08 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
 INFO    |trim                                        |  Objective: 0.161
 INFO    |movements.movement                          |Starting analytical delta_time optimization
@@ -75,7 +75,7 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 10.1 m/s
 INFO    |trim                                        |    alpha: 4.99 deg
-INFO    |trim                                        |    beta: -4.58E-08 deg
+INFO    |trim                                        |    beta: -4.36E-08 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
 INFO    |trim                                        |  Objective: 0.160
 INFO    |movements.movement                          |Starting analytical delta_time optimization
@@ -85,7 +85,7 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 10.1 m/s
 INFO    |trim                                        |    alpha: 5.00 deg
-INFO    |trim                                        |    beta: -4.58E-08 deg
+INFO    |trim                                        |    beta: -4.36E-08 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
 INFO    |trim                                        |  Objective: 0.161
 INFO    |movements.movement                          |Starting analytical delta_time optimization
@@ -105,7 +105,7 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 10.1 m/s
 INFO    |trim                                        |    alpha: 4.99 deg
-INFO    |trim                                        |    beta: -4.58E-08 deg
+INFO    |trim                                        |    beta: -4.36E-08 deg
 INFO    |trim                                        |    externalFX_W: 7.51 N
 INFO    |trim                                        |  Objective: 0.161
 INFO    |movements.movement                          |Starting analytical delta_time optimization
@@ -115,9 +115,9 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 13.5 m/s
 INFO    |trim                                        |    alpha: 3.69 deg
-INFO    |trim                                        |    beta: -1.13E-05 deg
+INFO    |trim                                        |    beta: -1.10E-05 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
-INFO    |trim                                        |  Objective: 0.0552
+INFO    |trim                                        |  Objective: 0.0558
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
 INFO    |movements.movement                          |Returning the initial delta_time estimate
@@ -125,9 +125,9 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 13.5 m/s
 INFO    |trim                                        |    alpha: 3.69 deg
-INFO    |trim                                        |    beta: -1.13E-05 deg
+INFO    |trim                                        |    beta: -1.10E-05 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
-INFO    |trim                                        |  Objective: 0.0555
+INFO    |trim                                        |  Objective: 0.0561
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
 INFO    |movements.movement                          |Returning the initial delta_time estimate
@@ -135,9 +135,9 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 13.5 m/s
 INFO    |trim                                        |    alpha: 3.70 deg
-INFO    |trim                                        |    beta: -1.13E-05 deg
+INFO    |trim                                        |    beta: -1.10E-05 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
-INFO    |trim                                        |  Objective: 0.0563
+INFO    |trim                                        |  Objective: 0.0569
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
 INFO    |movements.movement                          |Returning the initial delta_time estimate
@@ -147,7 +147,7 @@ INFO    |trim                                        |    vCg__E: 13.5 m/s
 INFO    |trim                                        |    alpha: 3.69 deg
 INFO    |trim                                        |    beta: 0.00999 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
-INFO    |trim                                        |  Objective: 0.0552
+INFO    |trim                                        |  Objective: 0.0558
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
 INFO    |movements.movement                          |Returning the initial delta_time estimate
@@ -155,18 +155,18 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 13.5 m/s
 INFO    |trim                                        |    alpha: 3.69 deg
-INFO    |trim                                        |    beta: -1.13E-05 deg
+INFO    |trim                                        |    beta: -1.10E-05 deg
 INFO    |trim                                        |    externalFX_W: 7.51 N
-INFO    |trim                                        |  Objective: 0.0552
+INFO    |trim                                        |  Objective: 0.0558
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
 INFO    |movements.movement                          |Returning the initial delta_time estimate
 INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 15.0 m/s
-INFO    |trim                                        |    alpha: 0.704 deg
-INFO    |trim                                        |    beta: -9.60E-06 deg
-INFO    |trim                                        |    externalFX_W: 7.51 N
+INFO    |trim                                        |    alpha: 0.701 deg
+INFO    |trim                                        |    beta: -9.06E-06 deg
+INFO    |trim                                        |    externalFX_W: 7.50 N
 INFO    |trim                                        |  Objective: 0.225
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
@@ -174,9 +174,9 @@ INFO    |movements.movement                          |Returning the initial delt
 INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 15.0 m/s
-INFO    |trim                                        |    alpha: 0.704 deg
-INFO    |trim                                        |    beta: -9.60E-06 deg
-INFO    |trim                                        |    externalFX_W: 7.51 N
+INFO    |trim                                        |    alpha: 0.701 deg
+INFO    |trim                                        |    beta: -9.06E-06 deg
+INFO    |trim                                        |    externalFX_W: 7.50 N
 INFO    |trim                                        |  Objective: 0.225
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
@@ -184,19 +184,19 @@ INFO    |movements.movement                          |Returning the initial delt
 INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 15.0 m/s
-INFO    |trim                                        |    alpha: 0.714 deg
-INFO    |trim                                        |    beta: -9.60E-06 deg
-INFO    |trim                                        |    externalFX_W: 7.51 N
-INFO    |trim                                        |  Objective: 0.223
+INFO    |trim                                        |    alpha: 0.711 deg
+INFO    |trim                                        |    beta: -9.06E-06 deg
+INFO    |trim                                        |    externalFX_W: 7.50 N
+INFO    |trim                                        |  Objective: 0.224
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
 INFO    |movements.movement                          |Returning the initial delta_time estimate
 INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 15.0 m/s
-INFO    |trim                                        |    alpha: 0.704 deg
+INFO    |trim                                        |    alpha: 0.701 deg
 INFO    |trim                                        |    beta: 0.00999 deg
-INFO    |trim                                        |    externalFX_W: 7.51 N
+INFO    |trim                                        |    externalFX_W: 7.50 N
 INFO    |trim                                        |  Objective: 0.225
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
@@ -204,9 +204,9 @@ INFO    |movements.movement                          |Returning the initial delt
 INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 15.0 m/s
-INFO    |trim                                        |    alpha: 0.704 deg
-INFO    |trim                                        |    beta: -9.60E-06 deg
-INFO    |trim                                        |    externalFX_W: 7.52 N
+INFO    |trim                                        |    alpha: 0.701 deg
+INFO    |trim                                        |    beta: -9.06E-06 deg
+INFO    |trim                                        |    externalFX_W: 7.51 N
 INFO    |trim                                        |  Objective: 0.225
 INFO    |movements.movement                          |Starting analytical delta_time optimization
 INFO    |movements.movement                          |All motion is static
@@ -215,8 +215,8 @@ INFO    |unsteady_ring_vortex_lattice_method         |Solver completed in <time>
 INFO    |trim                                        |  State:
 INFO    |trim                                        |    vCg__E: 13.8 m/s
 INFO    |trim                                        |    alpha: 3.08 deg
-INFO    |trim                                        |    beta: -1.09E-05 deg
+INFO    |trim                                        |    beta: -1.06E-05 deg
 INFO    |trim                                        |    externalFX_W: 7.50 N
-INFO    |trim                                        |  Objective: 0.0218
+INFO    |trim                                        |  Objective: 0.0219
 INFO    |trim                                        |Acceptable value reached with local search
 INFO    |trim                                        |Trim analysis completed in <time>

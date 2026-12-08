@@ -246,7 +246,14 @@ class TestFreeFlightUnsteadyRingVortexLatticeMethodFlapping(unittest.TestCase):
 
         try:
             cls.solver = solver_fixtures.make_flapping_free_flight_solver()
-            cls.solver.run(prescribed_wake=True, show_progress=False)
+
+            # A simulation shorter than one LCM period logs a warning. It is expected
+            # here, so capture it to keep it out of the test output. This is a class
+            # method, so borrow assertLogs from a throwaway TestCase.
+            with unittest.TestCase().assertLogs(
+                "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+            ):
+                cls.solver.run(prescribed_wake=True, show_progress=False)
         finally:
             solver_logger.removeHandler(collector)
 

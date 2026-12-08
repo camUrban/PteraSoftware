@@ -474,6 +474,63 @@ class TestMovement(unittest.TestCase):
         self.assertIsInstance(movement.num_steps, int)
         self.assertEqual(movement.num_steps, 61)
 
+    def test_chord_conversions_absorb_float_rounding(self) -> None:
+        """Test that the num_chords and max_wake_chords conversions aren't shifted by
+        float rounding for static Movement."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_static_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # Pick the delta_time for which one reference chord length spans 19 intervals.
+        # In floats, the ratio then lands just above 19.
+        c_ref = airplane_movements[0].base_airplane.c_ref
+        assert c_ref is not None
+        vCg__E = operating_point_movement.base_operating_point.vCg__E
+        delta_time = c_ref / (vCg__E * 19)
+        self.assertGreater(c_ref / (delta_time * vCg__E), 19)
+
+        movement = ps.Movement(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            delta_time=delta_time,
+            num_chords=1,
+            max_wake_chords=1,
+        )
+
+        # Spanning 19 intervals takes 20 time steps and 19 wake rows.
+        self.assertEqual(movement.num_steps, 20)
+        self.assertEqual(movement.max_wake_rows, 19)
+
+    def test_cycle_conversions_absorb_float_rounding(self) -> None:
+        """Test that the num_cycles and max_wake_cycles conversions aren't shifted by
+        float rounding for non static Movement."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # Pick the delta_time that divides the 2.0 s LCM period into 49 intervals. In
+        # floats, the ratio then lands just above 49.
+        delta_time = 2.0 / 49
+        self.assertGreater(2.0 / delta_time, 49)
+
+        movement = ps.Movement(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            delta_time=delta_time,
+            num_cycles=1,
+            max_wake_cycles=1,
+        )
+
+        # Spanning 49 intervals takes 50 time steps and 49 wake rows.
+        self.assertEqual(movement.num_steps, 50)
+        self.assertEqual(movement.max_wake_rows, 49)
+
     def test_type_4_to_5_transition_raises_error(self) -> None:
         """Test that a Wing transitioning from type 4 to type 5 symmetry raises an
         error."""

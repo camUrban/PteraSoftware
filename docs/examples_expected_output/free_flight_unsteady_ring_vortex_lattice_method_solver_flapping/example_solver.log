@@ -8,36 +8,36 @@ INFO    |_serialization                              |Loaded FreeFlightUnsteadyR
 INFO    |output                                      |Airplane "Example Airplane":
 INFO    |output                                      |  Final Cycle-Averaged Forces (in Geometry Axes):
 INFO    |output                                      |    fX_G:           -114. N
-INFO    |output                                      |    fY_G:        0.000162 N
-INFO    |output                                      |    fZ_G:            481. N
+INFO    |output                                      |    fY_G:        0.000159 N
+INFO    |output                                      |    fZ_G:            488. N
 INFO    |output                                      |  Final Cycle-Averaged Moments (in Geometry Axes, Relative to the CG):
-INFO    |output                                      |    mX_G_Cg:      0.00154 Nm
-INFO    |output                                      |    mY_G_Cg:        -5.11 Nm
+INFO    |output                                      |    mX_G_Cg:      0.00162 Nm
+INFO    |output                                      |    mY_G_Cg:         3.06 Nm
 INFO    |output                                      |    mZ_G_Cg:      0.00107 Nm
 INFO    |output                                      |  Final Cycle-Averaged Force Coefficients (in Geometry Axes):
-INFO    |output                                      |    cFX_G:        -0.0311
-INFO    |output                                      |    cFY_G:       3.97E-08
-INFO    |output                                      |    cFZ_G:          0.135
+INFO    |output                                      |    cFX_G:        -0.0310
+INFO    |output                                      |    cFY_G:       3.91E-08
+INFO    |output                                      |    cFZ_G:          0.137
 INFO    |output                                      |  Final Cycle-Averaged Moment Coefficients (in Geometry Axes, Relative to the CG):
-INFO    |output                                      |    cMX_G_Cg:    3.33E-08
-INFO    |output                                      |    cMY_G_Cg:    0.000875
-INFO    |output                                      |    cMZ_G_Cg:    2.13E-08
+INFO    |output                                      |    cMX_G_Cg:    3.50E-08
+INFO    |output                                      |    cMY_G_Cg:     0.00224
+INFO    |output                                      |    cMZ_G_Cg:    2.12E-08
 INFO    |output                                      |  Final Cycle-Averaged Forces (in Wind Axes):
 INFO    |output                                      |    fX_W:            163. N     Induced Drag:                      -163. N
-INFO    |output                                      |    fY_W:       -0.000178 N     Crosswind Force:                0.000178 N
-INFO    |output                                      |    fZ_W:           -467. N     Lift:                               467. N
+INFO    |output                                      |    fY_W:       -0.000182 N     Crosswind Force:                0.000182 N
+INFO    |output                                      |    fZ_W:           -473. N     Lift:                               473. N
 INFO    |output                                      |  Final Cycle-Averaged Moments (in Wind Axes, Relative to the CG):
-INFO    |output                                      |    mX_W_Cg:     -0.00155 Nm    Rolling Moment:                 -0.00155 Nm
-INFO    |output                                      |    mY_W_Cg:        -5.11 Nm    Pitching Moment:                   -5.11 Nm
-INFO    |output                                      |    mZ_W_Cg:    -0.000725 Nm    Yawing Moment:                 -0.000725 Nm
+INFO    |output                                      |    mX_W_Cg:     -0.00163 Nm    Rolling Moment:                 -0.00163 Nm
+INFO    |output                                      |    mY_W_Cg:         3.06 Nm    Pitching Moment:                    3.06 Nm
+INFO    |output                                      |    mZ_W_Cg:    -0.000715 Nm    Yawing Moment:                 -0.000715 Nm
 INFO    |output                                      |  Final Cycle-Averaged Force Coefficients (in Wind Axes):
-INFO    |output                                      |    cFX_W:         0.0443       Induced Drag Coefficient:        -0.0443
-INFO    |output                                      |    cFY_W:      -5.34E-08       Crosswind Force Coefficient:    5.34E-08
-INFO    |output                                      |    cFZ_W:         -0.131       Lift Coefficient:                  0.131
+INFO    |output                                      |    cFX_W:         0.0444       Induced Drag Coefficient:        -0.0444
+INFO    |output                                      |    cFY_W:      -5.47E-08       Crosswind Force Coefficient:    5.47E-08
+INFO    |output                                      |    cFZ_W:         -0.132       Lift Coefficient:                  0.132
 INFO    |output                                      |  Final Cycle-Averaged Moment Coefficients (in Wind Axes, Relative to the CG):
-INFO    |output                                      |    cMX_W_Cg:   -3.33E-08       Rolling Moment Coefficient:    -3.33E-08
-INFO    |output                                      |    cMY_W_Cg:    0.000875       Pitching Moment Coefficient:    0.000875
-INFO    |output                                      |    cMZ_W_Cg:   -1.39E-08       Yawing Moment Coefficient:     -1.39E-08
+INFO    |output                                      |    cMX_W_Cg:   -3.50E-08       Rolling Moment Coefficient:    -3.50E-08
+INFO    |output                                      |    cMY_W_Cg:     0.00224       Pitching Moment Coefficient:     0.00224
+INFO    |output                                      |    cMZ_W_Cg:   -1.37E-08       Yawing Moment Coefficient:     -1.37E-08
 INFO    |output                                      |The First Airplane's Free Flight State History:
 INFO    |output                                      |  Initial State (at t = 0.00 s):
 INFO    |output                                      |    Position (of the First Airplane's CG, in Earth Axes, Relative to the Earth Origin):

@@ -32,10 +32,15 @@ class TestUnsteadyRingVortexLatticeMethodMultipleWingVariableGeometry(
 
         :return: None
         """
-        self.unsteady_ring_vortex_lattice_method_validation_solver.run(
-            prescribed_wake=True,
-            show_progress=False,
-        )
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.unsteady_ring_vortex_lattice_method_validation_solver.run(
+                prescribed_wake=True,
+                show_progress=False,
+            )
 
         ps.animate(
             self.unsteady_ring_vortex_lattice_method_validation_solver,

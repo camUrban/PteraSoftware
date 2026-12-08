@@ -1983,7 +1983,13 @@ class TestChunkedSaveLoad(unittest.TestCase):
         solver = UnsteadyRingVortexLatticeMethodSolver(
             unsteady_problem=serialization_fixtures.make_variable_unsteady_problem_fixture()
         )
-        solver.run()
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            solver.run()
         path = Path(self.tmp.name) / "variable.psz"
         save(path, solver)
         step_names = [f"steps/{step:08d}.json" for step in range(solver._num_steps)]
@@ -3511,7 +3517,13 @@ class TestAeroelasticUnsteadySolverRoundTrip(unittest.TestCase):
         :return: None
         """
         solver = solver_fixtures.make_aeroelastic_unsteady_ring_solver_fixture()
-        solver.run()
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            solver.run()
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, AeroelasticUnsteadyRingVortexLatticeMethodSolver)
         self.assertTrue(result.ran)
@@ -3524,7 +3536,13 @@ class TestAeroelasticUnsteadySolverRoundTrip(unittest.TestCase):
         :return: None
         """
         solver = solver_fixtures.make_aeroelastic_unsteady_ring_solver_fixture()
-        solver.run()
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            solver.run()
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, AeroelasticUnsteadyRingVortexLatticeMethodSolver)
         for reconstructed, problem_side in zip(
@@ -3542,7 +3560,13 @@ class TestAeroelasticUnsteadySolverRoundTrip(unittest.TestCase):
         :return: None
         """
         solver = solver_fixtures.make_aeroelastic_unsteady_ring_solver_fixture()
-        solver.run()
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            solver.run()
         result = deserialize_value(serialize_value(solver))
         assert isinstance(result, AeroelasticUnsteadyRingVortexLatticeMethodSolver)
         original = solver.unsteady_problem
@@ -3580,7 +3604,13 @@ class TestAeroelasticUnsteadySolverRoundTrip(unittest.TestCase):
         :return: None
         """
         solver = solver_fixtures.make_aeroelastic_unsteady_ring_solver_fixture()
-        solver.run()
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            solver.run()
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "aeroelastic_solver.psz"
             save(path, solver)

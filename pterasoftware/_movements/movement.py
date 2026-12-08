@@ -296,20 +296,28 @@ class Movement(_core.CoreMovement):
                 # Set the number of time steps such that the wake extends back by some
                 # number of reference chord lengths. The wake gains one row per time
                 # interval, and spanning n intervals takes n + 1 time steps, so add one.
+                # Round up within a tolerance so that float rounding can't add a row.
                 assert num_chords is not None
                 wake_length = num_chords * max_c_ref
                 distance_per_time_step = (
                     delta_time * operating_point_movement.base_operating_point.vCg__E
                 )
-                num_steps = math.ceil(wake_length / distance_per_time_step) + 1
+                num_steps = (
+                    _core.ceil_within_tolerance(wake_length / distance_per_time_step)
+                    + 1
+                )
             else:
                 # Set the number of time steps such that the simulation runs for some
                 # number of cycles of all motions. Use the LCM of all periods to ensure
                 # each motion completes an integer number of cycles. Time step k occurs
                 # at k * delta_time, and spanning n intervals takes n + 1 time steps, so
-                # add one.
+                # add one. Round up within a tolerance so that float rounding can't add
+                # an interval.
                 assert num_cycles is not None
-                num_steps = math.ceil(num_cycles * _lcm_period / delta_time) + 1
+                num_steps = (
+                    _core.ceil_within_tolerance(num_cycles * _lcm_period / delta_time)
+                    + 1
+                )
 
         # --- Resolve max_wake_rows ---
         # Validate max_wake_* parameters. At most one can be non None.
@@ -357,14 +365,16 @@ class Movement(_core.CoreMovement):
             distance_per_time_step = (
                 delta_time * operating_point_movement.base_operating_point.vCg__E
             )
-            max_wake_rows = math.ceil(
+            max_wake_rows = _core.ceil_within_tolerance(
                 max_wake_chords * max_c_ref / distance_per_time_step
             )
 
         # Convert max_wake_cycles to max_wake_rows. Wake rows are time intervals, so,
         # unlike the num_cycles to num_steps conversion, this doesn't add one.
         if max_wake_cycles is not None:
-            max_wake_rows = math.ceil(max_wake_cycles * _lcm_period / delta_time)
+            max_wake_rows = _core.ceil_within_tolerance(
+                max_wake_cycles * _lcm_period / delta_time
+            )
 
         # --- Initialize CoreMovement ---
         super().__init__(

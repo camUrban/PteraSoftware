@@ -19,40 +19,89 @@ if TYPE_CHECKING:
 
 logger = _logging.get_logger("core")
 
+# The relative tolerance within which a ratio of two float quantities counts as a whole
+# number, such as the number of cycles of a period in the LCM period or the number of
+# time steps in a span of time. It sits four orders of magnitude above float64 epsilon
+# (1e-16), so it absorbs the rounding in quantities computed through a few arithmetic
+# operations. A mismatch this small cannot come from quantities that truly differ, so
+# they are otherwise taken exactly as given.
+WHOLE_NUMBER_RELATIVE_TOLERANCE: float = 1e-12
 
-def lcm(a: float, b: float) -> float:
-    """Calculates the least common multiple of two numbers.
+# The maximum number of cycles that any one motion may complete in one LCM period.
+# Periods whose only common multiples lie beyond this are treated as incommensurate.
+MAX_CYCLES_PER_LCM_PERIOD: int = 1000
 
-    :param a: First number (period in seconds).
-    :param b: Second number (period in seconds).
-    :return: LCM of a and b. Returns 0.0 if either input is 0.0.
+
+def ceil_within_tolerance(ratio: float) -> int:
+    """Rounds a ratio up to a whole number, unless float rounding alone separates it
+    from one.
+
+    A ratio that is a whole number in exact arithmetic can land just above that number
+    in floats, and math.ceil then returns the next whole number. This function instead
+    returns the nearest whole number if the ratio differs from it by at most
+    WHOLE_NUMBER_RELATIVE_TOLERANCE times that whole number. Otherwise, it rounds up.
+
+    :param ratio: The ratio to round. It must be a non negative float.
+    :return: The smallest whole number that is at least the ratio, to within the
+        tolerance.
     """
-    if a == 0.0 or b == 0.0:
-        return 0.0
-    # Convert to integers (periods are typically whole multiples of delta_time). Use
-    # sufficiently large multiplier to preserve precision.
-    multiplier = 1000000
-    a_int = int(round(a * multiplier))
-    b_int = int(round(b * multiplier))
-    lcm_int = abs(a_int * b_int) // math.gcd(a_int, b_int)
-    return lcm_int / multiplier
+    nearest_whole_number = round(ratio)
+    if (
+        abs(ratio - nearest_whole_number)
+        <= WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_whole_number
+    ):
+        return nearest_whole_number
+    return math.ceil(ratio)
 
 
 def lcm_multiple(periods: list[float]) -> float:
     """Calculates the least common multiple of multiple periods.
 
-    :param periods: A list of periods in seconds.
-    :return: LCM of all periods. Returns 0.0 if all periods are 0.0.
+    The LCM period is the smallest whole multiple of the longest period that holds a
+    whole number of cycles of every other period. A span holds a whole number of cycles
+    of a period if their ratio differs from a whole number by at most
+    WHOLE_NUMBER_RELATIVE_TOLERANCE times that whole number, which itself is at most
+    MAX_CYCLES_PER_LCM_PERIOD. The tolerance only absorbs float rounding, so equal
+    periods return that period unchanged. Periods with no such multiple are
+    incommensurate, and raise a ValueError.
+
+    :param periods: A list of periods in seconds. Periods of 0.0 are ignored.
+    :return: The LCM of all the non zero periods in seconds. Returns 0.0 if there are no
+        non zero periods.
     """
-    if not periods or all(p == 0.0 for p in periods):
+    unique_periods = sorted({period for period in periods if period != 0.0})
+    if not unique_periods:
         return 0.0
-    non_zero_periods = [p for p in periods if p != 0.0]
-    if not non_zero_periods:
-        return 0.0
-    result = non_zero_periods[0]
-    for period in non_zero_periods[1:]:
-        result = lcm(result, period)
-    return result
+
+    # The LCM period is a whole multiple of every period, including the longest one, so
+    # test each whole multiple of the longest period in ascending order.
+    max_period = unique_periods[-1]
+    for multiple in range(1, MAX_CYCLES_PER_LCM_PERIOD + 1):
+        candidate_period = multiple * max_period
+
+        is_lcm_period = True
+        for period in unique_periods:
+            num_cycles = candidate_period / period
+            nearest_num_cycles = round(num_cycles)
+            if (
+                nearest_num_cycles > MAX_CYCLES_PER_LCM_PERIOD
+                or abs(num_cycles - nearest_num_cycles)
+                > WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_num_cycles
+            ):
+                is_lcm_period = False
+                break
+
+        if is_lcm_period:
+            return candidate_period
+
+    raise ValueError(
+        f"The motion periods {unique_periods} (in seconds) are incommensurate. No "
+        "span of time holds a whole number of cycles of every period, with at most "
+        f"{MAX_CYCLES_PER_LCM_PERIOD} cycles of any one period, so the motion never "
+        "repeats and has no cycle to average over. Check for periods that are rounded "
+        "approximations of each other's multiples (for example, 0.333333 and 0.666667 "
+        "in place of 1 / 3 and 2 / 3)."
+    )
 
 
 class CoreOperatingPointMovement:
@@ -2337,13 +2386,17 @@ class CoreUnsteadyProblem:
         # periods to ensure we average over a complete cycle of all motions. The final
         # time step is num_steps - 1, and a cycle spans lcm_period / delta_time
         # intervals, so the averaging window starts that many time steps before it.
+        # Round the interval count up within a tolerance so that float rounding can't
+        # add an interval to the window.
         self._first_averaging_step: int
         if lcm_period == 0:
             self._first_averaging_step = self._num_steps - 1
         else:
+            num_averaging_intervals = ceil_within_tolerance(
+                lcm_period / self._delta_time
+            )
             self._first_averaging_step = max(
-                0,
-                math.floor(self._num_steps - 1 - (lcm_period / self._delta_time)),
+                0, self._num_steps - 1 - num_averaging_intervals
             )
 
         # If we only want to calculate forces and moments for the final cycle (for

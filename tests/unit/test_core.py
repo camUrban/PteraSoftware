@@ -6,6 +6,51 @@ import unittest
 from pterasoftware import _core
 
 
+class TestCeilWithinTolerance(unittest.TestCase):
+    """Tests for the ceil_within_tolerance function in _core.py."""
+
+    def test_whole_numbers_are_unchanged(self) -> None:
+        """Test ceil_within_tolerance returns whole number ratios unchanged."""
+        for ratio in [0.0, 1.0, 49.0, 1000.0]:
+            with self.subTest(ratio=ratio):
+                result = _core.ceil_within_tolerance(ratio)
+                self.assertIsInstance(result, int)
+                self.assertEqual(result, ratio)
+
+    def test_ratios_between_whole_numbers_round_up(self) -> None:
+        """Test ceil_within_tolerance rounds ratios between whole numbers up."""
+        self.assertEqual(_core.ceil_within_tolerance(0.1), 1)
+        self.assertEqual(_core.ceil_within_tolerance(6.5), 7)
+        self.assertEqual(_core.ceil_within_tolerance(2.0 / 0.3), 7)
+
+    def test_float_rounding_above_a_whole_number_is_absorbed(self) -> None:
+        """Test ceil_within_tolerance returns the whole number that a ratio lands just
+        above because of float rounding."""
+        # These ratios are 49 and 30 in exact arithmetic.
+        ratios_and_whole_numbers: list[tuple[float, int]] = [
+            (2.0 / (2.0 / 49), 49),
+            (0.9 / 0.03, 30),
+        ]
+        for ratio, whole_number in ratios_and_whole_numbers:
+            with self.subTest(ratio=ratio):
+                self.assertGreater(ratio, whole_number)
+                self.assertEqual(_core.ceil_within_tolerance(ratio), whole_number)
+
+    def test_float_rounding_below_a_whole_number_is_absorbed(self) -> None:
+        """Test ceil_within_tolerance returns the whole number that a ratio lands just
+        below because of float rounding."""
+        # This ratio is 3 in exact arithmetic.
+        ratio = 0.3 / 0.1
+        self.assertLess(ratio, 3)
+        self.assertEqual(_core.ceil_within_tolerance(ratio), 3)
+
+    def test_differences_beyond_the_tolerance_round_up(self) -> None:
+        """Test ceil_within_tolerance rounds up a ratio that exceeds a whole number by
+        more than the tolerance."""
+        ratio = 49.0 * (1.0 + 10.0 * _core.WHOLE_NUMBER_RELATIVE_TOLERANCE)
+        self.assertEqual(_core.ceil_within_tolerance(ratio), 50)
+
+
 class TestLcmFunctions(unittest.TestCase):
     """Tests for the lcm_multiple function in _core.py."""
 

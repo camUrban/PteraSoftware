@@ -19,16 +19,39 @@ if TYPE_CHECKING:
 
 logger = _logging.get_logger("core")
 
-# The relative tolerance within which a period must divide the LCM period into a whole
-# number of cycles. It sits four orders of magnitude above float64 epsilon (1e-16), so
-# it absorbs the rounding in periods computed through a few arithmetic operations. A
-# mismatch this small cannot come from periods that truly differ, so the periods are
-# otherwise taken exactly as given.
-LCM_PERIOD_RELATIVE_TOLERANCE: float = 1e-12
+# The relative tolerance within which a ratio of two float quantities counts as a whole
+# number, such as the number of cycles of a period in the LCM period or the number of
+# time steps in a span of time. It sits four orders of magnitude above float64 epsilon
+# (1e-16), so it absorbs the rounding in quantities computed through a few arithmetic
+# operations. A mismatch this small cannot come from quantities that truly differ, so
+# they are otherwise taken exactly as given.
+WHOLE_NUMBER_RELATIVE_TOLERANCE: float = 1e-12
 
 # The maximum number of cycles that any one motion may complete in one LCM period.
 # Periods whose only common multiples lie beyond this are treated as incommensurate.
 MAX_CYCLES_PER_LCM_PERIOD: int = 1000
+
+
+def ceil_within_tolerance(ratio: float) -> int:
+    """Rounds a ratio up to a whole number, unless float rounding alone separates it
+    from one.
+
+    A ratio that is a whole number in exact arithmetic can land just above that number
+    in floats, and math.ceil then returns the next whole number. This function instead
+    returns the nearest whole number if the ratio differs from it by at most
+    WHOLE_NUMBER_RELATIVE_TOLERANCE times that whole number. Otherwise, it rounds up.
+
+    :param ratio: The ratio to round. It must be a non negative float.
+    :return: The smallest whole number that is at least the ratio, to within the
+        tolerance.
+    """
+    nearest_whole_number = round(ratio)
+    if (
+        abs(ratio - nearest_whole_number)
+        <= WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_whole_number
+    ):
+        return nearest_whole_number
+    return math.ceil(ratio)
 
 
 def lcm_multiple(periods: list[float]) -> float:
@@ -37,7 +60,7 @@ def lcm_multiple(periods: list[float]) -> float:
     The LCM period is the smallest whole multiple of the longest period that holds a
     whole number of cycles of every other period. A span holds a whole number of cycles
     of a period if their ratio differs from a whole number by at most
-    LCM_PERIOD_RELATIVE_TOLERANCE times that whole number, which itself is at most
+    WHOLE_NUMBER_RELATIVE_TOLERANCE times that whole number, which itself is at most
     MAX_CYCLES_PER_LCM_PERIOD. The tolerance only absorbs float rounding, so equal
     periods return that period unchanged. Periods with no such multiple are
     incommensurate, and raise a ValueError.
@@ -63,7 +86,7 @@ def lcm_multiple(periods: list[float]) -> float:
             if (
                 nearest_num_cycles > MAX_CYCLES_PER_LCM_PERIOD
                 or abs(num_cycles - nearest_num_cycles)
-                > LCM_PERIOD_RELATIVE_TOLERANCE * nearest_num_cycles
+                > WHOLE_NUMBER_RELATIVE_TOLERANCE * nearest_num_cycles
             ):
                 is_lcm_period = False
                 break

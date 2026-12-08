@@ -266,11 +266,17 @@ class TestAeroelasticUnsteadySolverCompletion(unittest.TestCase):
         :return: None
         """
         self.solver = _make_aeroelastic_solver(wing_density=0.01)
-        self.solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-        )
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
 
     def test_solver_completes_and_populates_data(self) -> None:
         """The solver produces an AeroelasticUnsteadyProblem with a populated
@@ -314,12 +320,18 @@ class TestAeroelasticUnsteadySolverKatzForceMethod(unittest.TestCase):
         :return: None
         """
         self.solver = _make_aeroelastic_solver(wing_density=0.01)
-        self.solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-            force_method="katz",
-        )
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+                force_method="katz",
+            )
 
     def test_solver_completes_and_deforms(self) -> None:
         """The solver populates the full deformation angle time series and produces
@@ -380,16 +392,22 @@ class TestAeroelasticUnsteadySolverPhysics(unittest.TestCase):
         self.high_density_solver = _make_aeroelastic_solver(
             self.HIGH_DENSITY, damping_constant_rad=self.DAMPING_CONSTANT
         )
-        self.low_density_solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-        )
-        self.high_density_solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-        )
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.low_density_solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
+            self.high_density_solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
 
     def test_higher_density_deforms_more(self) -> None:
         """A heavier wing deforms more than a lighter wing under identical conditions.
@@ -449,16 +467,22 @@ class TestAeroelasticUnsteadySolverSpringStiffness(unittest.TestCase):
             spring_constant_rad=self.STIFF_SPRING,
             damping_constant_rad=self.DAMPING_CONSTANT,
         )
-        self.soft_spring_solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-        )
-        self.stiff_spring_solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-        )
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.soft_spring_solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
+            self.stiff_spring_solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
 
     def test_softer_spring_deforms_more(self) -> None:
         """A softer torsional spring deforms more than a stiffer one under identical
@@ -518,11 +542,17 @@ class TestAeroelasticUnsteadySolverMirrorSymmetry(unittest.TestCase):
             spring_constant_rad=self.SPRING_CONSTANT,
             damping_constant_rad=self.DAMPING_CONSTANT,
         )
-        self.solver.run(
-            prescribed_wake=False,
-            calculate_streamlines=False,
-            show_progress=False,
-        )
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
         self.problem = self.solver.unsteady_problem
 
     def test_per_strip_torsional_moments_mirror(self) -> None:

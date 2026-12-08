@@ -142,7 +142,13 @@ class TestUnsteadyRingVortexLatticeMethodSolverWakeCoreRadii(unittest.TestCase):
         self.solver = ps.UnsteadyRingVortexLatticeMethodSolver(
             unsteady_problem=self.problem
         )
-        self.solver.run(show_progress=False)
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(show_progress=False)
 
         # The per step initial core radii that _collapse_geometry assigns to each Wing's
         # trailing edge back legs. The fixture has one Wing per step.
@@ -272,7 +278,9 @@ class TestUnsteadyRingVortexLatticeMethodSolverFinalizeLoads(unittest.TestCase):
         self.unsteady_problem = self.solver.unsteady_problem
         self.assertFalse(self.unsteady_problem.movement._static)
 
-    def _finalize_with_histories(self, histories: np.ndarray) -> None:
+    def _finalize_with_histories(
+        self, histories: np.ndarray, num_intervals_per_lcm_period: int | None = None
+    ) -> None:
         """Runs _finalize_loads with an averaging window that holds the given load
         histories.
 
@@ -283,9 +291,25 @@ class TestUnsteadyRingVortexLatticeMethodSolverFinalizeLoads(unittest.TestCase):
         :param histories: A (N, 3, M) ndarray of floats, where N is the number of
             Airplanes and M is the number of time steps in the averaging window. It
             holds each Airplane's load vector at each of those time steps.
+        :param num_intervals_per_lcm_period: The number of time intervals that one LCM
+            period spans. It must be a positive int or None. If None, it is the window's
+            number of intervals, so the window spans exactly one LCM period. A window
+            that holds a single time step has no intervals, so this is then ignored. The
+            default is None.
         :return: None
         """
         num_airplanes, _, num_steps = histories.shape
+
+        # Set the solver's delta_time so that one LCM period spans the given number of
+        # intervals.
+        if num_intervals_per_lcm_period is None:
+            num_intervals_per_lcm_period = num_steps - 1
+        if num_steps > 1:
+            self.solver._delta_time = (
+                self.unsteady_problem.movement._lcm_period
+                / num_intervals_per_lcm_period
+            )
+
         steady_problems = [
             SimpleNamespace(
                 airplanes=[
@@ -405,12 +429,25 @@ class TestUnsteadyRingVortexLatticeMethodSolverFinalizeLoads(unittest.TestCase):
         self.assertTrue(any("single time step" in message for message in caught.output))
 
     def test_multiple_step_window_does_not_warn(self) -> None:
-        """Test that an averaging window that holds more than one time step does not log
-        a warning."""
+        """Test that an averaging window that holds more than one time step and spans
+        one LCM period does not log a warning."""
         histories = np.ones((1, 3, 2), dtype=float)
 
         with self.assertNoLogs(self._LOGGER_NAME, level="WARNING"):
             self._finalize_with_histories(histories)
+
+    def test_window_shorter_than_lcm_period_warns(self) -> None:
+        """Test that an averaging window with fewer intervals than one LCM period spans
+        logs a warning that names the problem."""
+        histories = np.ones((1, 3, 3), dtype=float)
+
+        # The window has 2 intervals, but one LCM period spans 5.
+        with self.assertLogs(self._LOGGER_NAME, level="WARNING") as caught:
+            self._finalize_with_histories(histories, num_intervals_per_lcm_period=5)
+
+        self.assertTrue(
+            any("shorter than one LCM period" in message for message in caught.output)
+        )
 
 
 class TestUnsteadyRingVortexLatticeMethodSolverSingleStepAveragingWindow(

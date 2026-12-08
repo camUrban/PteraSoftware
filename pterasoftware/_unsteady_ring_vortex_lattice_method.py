@@ -3269,11 +3269,32 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # so use that time step's loads as the mean, which is the limit of the
         # trapezoidal rule average as the window shrinks to one sample.
         single_step_window = not static and num_intervals == 0
+
+        # The averaging window of a variable geometry case has fewer intervals than one
+        # cycle spans only if the simulation is shorter than one cycle. The window then
+        # covers the whole simulation. A simulation of exactly one cycle also starts its
+        # window at time step 0, so compare the interval counts instead of checking
+        # where the window starts.
+        short_window = (
+            not static
+            and not single_step_window
+            and num_intervals
+            < _core.ceil_within_tolerance(
+                self._unsteady_problem.movement._lcm_period / self._delta_time
+            )
+        )
+
         if single_step_window:
             logger.warning(
                 _logging.indent()
                 + "The averaging window holds a single time step, so the mean loads "
                 "are that time step's loads"
+            )
+        elif short_window:
+            logger.warning(
+                _logging.indent()
+                + "The simulation is shorter than one LCM period, so the mean loads "
+                "average over the whole simulation instead of over one cycle"
             )
 
         final_loads: dict[str, np.ndarray] = {}

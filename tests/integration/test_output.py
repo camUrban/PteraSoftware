@@ -1146,6 +1146,71 @@ class TestOutputFileWriting(unittest.TestCase):
 
         self.assertEqual(_get_saved_webp_animation_size(saved_path), (320, 240))
 
+    def test_animate_plays_in_the_window_while_saving(self) -> None:
+        """Test that animate plays every frame in the visible window while it saves the
+        animation from a separate Plotter, and that resizing the window does not change
+        the saved animation's size.
+
+        :return: None
+        """
+        original_create_plotter = _output.create_plotter
+        original_add_scene = _output.add_scene
+        created_plotters: list[pv.Plotter] = []
+        scene_counts: dict[int, int] = {}
+
+        def create_off_screen_plotter(
+            width: int, height: int, off_screen: bool
+        ) -> pv.Plotter:
+            """Creates a real off-screen Plotter, standing in for an on-screen window.
+
+            :param width: The requested width, in pixels.
+            :param height: The requested height, in pixels.
+            :param off_screen: Ignored, since every real Plotter is created off screen.
+            :return: The Plotter.
+            """
+            plotter = original_create_plotter(width, height, True)
+            created_plotters.append(plotter)
+            return plotter
+
+        def count_scenes(plotter: pv.Plotter, *args: Any, **kwargs: Any) -> None:
+            """Counts the scenes added to each Plotter, then adds the scene.
+
+            :param plotter: The Plotter the scene is added to.
+            :param args: The other positional arguments to pass to add_scene.
+            :param kwargs: The keyword arguments to pass to add_scene.
+            :return: None
+            """
+            scene_counts[id(plotter)] = scene_counts.get(id(plotter), 0) + 1
+            original_add_scene(plotter, *args, **kwargs)
+
+        saved_path = self.temporary_path / "animate.webp"
+
+        with (
+            patch.object(pv, "OFF_SCREEN", False),
+            patch.object(_output, "create_plotter", create_off_screen_plotter),
+            patch.object(_output, "add_scene", count_scenes),
+            patch.object(pv.Plotter, "show", _show_then_resize),
+        ):
+            ps.animate(
+                self.unsteady_solver,
+                scalar_type=None,
+                show_wake_vortices=False,
+                window_size=(320, 240),
+                save=True,
+                path=saved_path,
+                testing=True,
+            )
+
+        # The window's Plotter is the first one created, and the saved frames' Plotter
+        # is the second. Each gets one scene per time step.
+        num_steps = len(self.unsteady_solver.steady_problems)
+        self.assertEqual(len(created_plotters), 2)
+        self.assertEqual(
+            [scene_counts.get(id(plotter), 0) for plotter in created_plotters],
+            [num_steps, num_steps],
+        )
+        self.assertEqual(_get_saved_webp_animation_size(saved_path), (320, 240))
+
     def test_plot_results_versus_time_saves_under_the_default_names(self) -> None:
         """Test that the default directory and prefix save the four load figures under
         the names derived from the Airplane's name in the working directory.

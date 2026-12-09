@@ -1254,14 +1254,16 @@ def animate(
         text and line widths scaled down to match, while a saved WebP keeps the
         requested size. The default is (1024, 768).
     :param save: Set this to True to save the animation as an animated WebP. Once the
-        view is oriented, the window closes and the frames are rendered separately, off
-        screen, at window_size and from the view the window ended with, while a progress
-        bar reports the rendering's progress. Resizing the window therefore does not
-        change the saved frames' size or styling. However, a window resized to a
-        different aspect ratio shows more or less of the scene horizontally than the
-        saved frames do. If False, the animation plays in the window instead. It can be
-        a bool or a numpy bool and will be converted internally to a bool. The default
-        is False.
+        view is oriented, the saved frames are rendered separately, off screen, at
+        window_size and from the view the window ended with, while a progress bar
+        reports the rendering's progress. The animation still plays in the window
+        alongside them, as it does when save is False, unless PyVista is rendering off
+        screen. Resizing the window therefore does not change the saved frames' size or
+        styling. However, a window resized to a different aspect ratio shows more or
+        less of the scene horizontally than the saved frames do. Playing the animation
+        in the window while saving renders each frame twice, so saving takes longer than
+        it does off screen. It can be a bool or a numpy bool and will be converted
+        internally to a bool. The default is False.
     :param path: The file path to save the animation to. It can be a str or a Path, must
         end with ".webp", and its directory must already exist. This has no effect
         unless save is True. The default is "animate.webp".
@@ -1857,27 +1859,31 @@ def animate(
 
     camera_state = get_camera_state(plotter) if return_camera_state else None
 
-    # If saving, render the frames in a separate off-screen Plotter, from the camera the
-    # window ended with, and close the window. The user can resize the window in ways
-    # that cannot be prevented on every platform, and the window's text and line widths
-    # stay scaled to the size it opened at, so frames captured from it could change size
+    # If saving, render the frames that are saved in a separate off-screen Plotter, from
+    # the camera the window ended with. The user can resize the window in ways that
+    # cannot be prevented on every platform, and the window's text and line widths stay
+    # scaled to the size it opened at, so frames captured from it could change size
     # partway through an animation and have mismatched styling. The off-screen Plotter
-    # is always the requested size, and it starts with the playback text overlays. If
-    # not saving, the frames play in the window, which is cleared of the preview first,
-    # and keep its scale. Saving or not, the first frame then starts from a Plotter
+    # is always the requested size, and it starts with the playback text overlays. The
+    # frames play in the window whether or not they are saved, except when PyVista
+    # renders off screen and they are saved, since the window then shows nobody
+    # anything, so it is closed. A window that plays the frames is cleared of the
+    # preview first and keeps its scale. It never gets the playback text overlays, so
+    # its playback looks the same saving or not, and it carries no guarantee that it
+    # matches the saved frames. Either way, the first frame then starts from Plotters
     # without any of the preview, so it is built in full, with the image surface plane.
     if save:
         frame_plotter = create_plotter(window_width, window_height, True)
-        frame_window_scale = window_scale
         frame_plotter.camera.DeepCopy(plotter.camera)
         frame_plotter.renderer.camera_set = True
         _output_rendering.add_playback_overlays(
             frame_plotter, playback, window_scale, animate_text_color
         )
-        plotter.close()
+        frame_plotters_and_scales = [(frame_plotter, window_scale)]
     else:
         frame_plotter = plotter
-        frame_window_scale = preview_window_scale
+        frame_plotters_and_scales = []
+    if not save or not pv.OFF_SCREEN:
         assert plotter.ren_win is not None
         plotter.ren_win.SetWindowName(
             "Rendering animation. Please leave the window open until rendering "
@@ -1885,53 +1891,59 @@ def animate(
         )
         plotter.render()
         plotter.clear()
+        frame_plotters_and_scales.append((plotter, preview_window_scale))
+    else:
+        plotter.close()
 
-    # Build the first frame as the actual animation frame, and settle its scalar bar
-    # layout. The layout is settled whether or not the frame is translucent, since an
-    # opaque frame's layout is already settled and the extra pass leaves it unchanged.
-    # The first time step has not shed a wake yet.
+    # Build the first frame as the actual animation frame in each Plotter that plays or
+    # saves the frames, and settle its scalar bar layout. The layout is settled whether
+    # or not the frame is translucent, since an opaque frame's layout is already settled
+    # and the extra pass leaves it unchanged. The first time step has not shed a wake
+    # yet.
     first_frame_panel_surfaces = _output_rendering.get_panel_surfaces(step_airplanes[0])
     if is_free_flight:
         first_frame_panel_surfaces = _output_rendering.transform_mesh(
             first_frame_panel_surfaces, step_transforms[0]
         )
-    add_scene(
-        frame_plotter,
-        first_frame_panel_surfaces,
-        None,
-        first_frame_coloring,
-        reflect_T_act,
-        frame_window_scale,
-        None,
-        image_surface_mesh,
-        image_surface_texture,
-        worldbody_geoms,
-        body_geoms,
-        step_body_transforms[0] if show_mujoco_geometry else None,
-    )
-    _output_rendering.settle_scalar_bar_layout(frame_plotter)
+    for each_frame_plotter, each_window_scale in frame_plotters_and_scales:
+        add_scene(
+            each_frame_plotter,
+            first_frame_panel_surfaces,
+            None,
+            first_frame_coloring,
+            reflect_T_act,
+            each_window_scale,
+            None,
+            image_surface_mesh,
+            image_surface_texture,
+            worldbody_geoms,
+            body_geoms,
+            step_body_transforms[0] if show_mujoco_geometry else None,
+        )
+        _output_rendering.settle_scalar_bar_layout(each_frame_plotter)
 
-    # The user may have reoriented or rescaled the view during the held first frame.
-    # Preserve that camera and only size the clipping range so every frame stays
-    # visible: temporarily add the last frame's geometry (the first frame's is already
-    # present), fit the clipping range to both, then remove the temporary actors. The
-    # body moves through the scene, so a clipping range fit to the first frame alone
-    # would clip later frames.
-    if is_free_flight:
-        temporary_actors = [
-            frame_plotter.add_mesh(clip_mesh, lighting=False, render=False)
-            for clip_mesh in free_flight_clip_meshes
-        ]
-        frame_plotter.reset_camera_clipping_range()
-        free_flight_clipping_range = frame_plotter.camera.clipping_range
-        for temporary_actor in temporary_actors:
-            frame_plotter.remove_actor(temporary_actor, render=False)
-        frame_plotter.camera.clipping_range = free_flight_clipping_range
+        # The user may have reoriented or rescaled the view during the held first frame.
+        # Preserve that camera and only size the clipping range so every frame stays
+        # visible: temporarily add the last frame's geometry (the first frame's is
+        # already present), fit the clipping range to both, then remove the temporary
+        # actors. The body moves through the scene, so a clipping range fit to the first
+        # frame alone would clip later frames.
+        if is_free_flight:
+            temporary_actors = [
+                each_frame_plotter.add_mesh(clip_mesh, lighting=False, render=False)
+                for clip_mesh in free_flight_clip_meshes
+            ]
+            each_frame_plotter.reset_camera_clipping_range()
+            free_flight_clipping_range = each_frame_plotter.camera.clipping_range
+            for temporary_actor in temporary_actors:
+                each_frame_plotter.remove_actor(temporary_actor, render=False)
+            each_frame_plotter.camera.clipping_range = free_flight_clipping_range
 
-    frame_plotter.render()
+        each_frame_plotter.render()
 
     # Show the rendering's progress, one time step at a time. When saving, the window
-    # has closed, so this is the only sign that the animation is still being rendered.
+    # either has closed, which leaves this as the only sign that the animation is still
+    # being rendered, or plays frames that do not say how far the saved ones have come.
     # When not saving, the window itself shows the progress, so the bar is disabled.
     progress_bar = tqdm(
         total=len(step_airplanes),
@@ -1951,12 +1963,16 @@ def animate(
         # swap. With the wait in place, every captured frame costs at least one refresh
         # period however little work it holds, so capture speed follows the display's
         # refresh rate. The frames are read back from the buffer, so the tearing the
-        # wait prevents never reaches the file. This is a request the platform may
-        # ignore, in which case capture simply keeps the refresh rate's pace. It is not
-        # made when not saving, since the window is then what the user watches, and the
-        # wait is the only pacing the playback has.
-        assert frame_plotter.ren_win is not None
-        frame_plotter.ren_win.SetSwapControl(0)
+        # wait prevents never reaches the file. The request is also made for a window
+        # that plays the frames alongside, since its wait would otherwise hold the saved
+        # frames to the same pace, at the cost of the window's playback possibly
+        # tearing. This is a request the platform may ignore, in which case capture
+        # simply keeps the refresh rate's pace. It is not made when not saving, since
+        # the window is then what the user watches, and the wait is the only pacing the
+        # playback has.
+        for each_frame_plotter, _ in frame_plotters_and_scales:
+            assert each_frame_plotter.ren_win is not None
+            each_frame_plotter.ren_win.SetSwapControl(0)
 
         animation_writer = _output_rendering.AnimationWriter(
             path, playback.frame_rate, quality
@@ -1970,8 +1986,9 @@ def animate(
     # Begin to iterate through the Airplane(s) from the subsequent time steps.
     for airplanes in step_airplanes[1:]:
 
-        # Clear the Plotter.
-        frame_plotter.clear()
+        # Clear the Plotters.
+        for each_frame_plotter, _ in frame_plotters_and_scales:
+            each_frame_plotter.clear()
 
         # Get the Panel surfaces of this time step's Airplane(s), mapping them into
         # Earth axes for free flight.
@@ -2023,32 +2040,34 @@ def animate(
                 c_max,
             )
 
-        # Add this time step's scene, which includes the pre-computed image surface
-        # plane when one is defined.
-        add_scene(
-            frame_plotter,
-            panel_surfaces,
-            wake_ring_vortex_surfaces,
-            coloring,
-            reflect_T_act,
-            frame_window_scale,
-            None,
-            image_surface_mesh,
-            image_surface_texture,
-            worldbody_geoms,
-            body_geoms,
-            step_body_transforms[current_step] if show_mujoco_geometry else None,
-        )
+        for each_frame_plotter, each_window_scale in frame_plotters_and_scales:
 
-        # If the frame is translucent, settle the scalar bar layout before it is
-        # displayed, leaving the second of its two passes to the render below.
-        if scene_is_translucent:
-            _output_rendering.settle_scalar_bar_layout(frame_plotter)
+            # Add this time step's scene, which includes the pre-computed image surface
+            # plane when one is defined.
+            add_scene(
+                each_frame_plotter,
+                panel_surfaces,
+                wake_ring_vortex_surfaces,
+                coloring,
+                reflect_T_act,
+                each_window_scale,
+                None,
+                image_surface_mesh,
+                image_surface_texture,
+                worldbody_geoms,
+                body_geoms,
+                step_body_transforms[current_step] if show_mujoco_geometry else None,
+            )
 
-        # Render the assembled frame. Every add above is made with render=False, so
-        # without this the frame would never reach the screen. Rendering once the frame
-        # is whole is invisible, unlike the renders the adds used to trigger.
-        frame_plotter.render()
+            # If the frame is translucent, settle the scalar bar layout before it is
+            # displayed, leaving the second of its two passes to the render below.
+            if scene_is_translucent:
+                _output_rendering.settle_scalar_bar_layout(each_frame_plotter)
+
+            # Render the assembled frame. Every add above is made with render=False, so
+            # without this the frame would never reach the screen. Rendering once the
+            # frame is whole is invisible, unlike the renders the adds used to trigger.
+            each_frame_plotter.render()
 
         # If saving, hand a WebP Image of this frame to the writer. Only the time steps
         # that are multiples of the stride are saved, so a speed the maximum frame rate
@@ -2068,9 +2087,10 @@ def animate(
     if animation_writer is not None:
         animation_writer.close()
 
-    # Close the Plotter the frames were rendered in. When saving, the window's Plotter
-    # was already closed before the frames were rendered.
-    frame_plotter.close()
+    # Close the Plotters the frames were rendered in. When saving off screen, the
+    # window's Plotter was already closed before the frames were rendered.
+    for each_frame_plotter, _ in frame_plotters_and_scales:
+        each_frame_plotter.close()
     return camera_state
 
 

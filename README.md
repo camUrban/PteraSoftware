@@ -26,6 +26,8 @@ pip install pterasoftware
 
 Then run a simulation. The following snippet defines a simple rectangular wing, solves for its aerodynamics using the steady horseshoe vortex lattice method (VLM), and visualizes the results:
 
+> **Note:** The code on the `main` branch of Ptera Software's GitHub repository, including this snippet and the example scripts, can be ahead of the latest PyPI release. If something fails with your installed version, use the [stable documentation](https://docs.pterasoftware.com/en/stable/), which matches the latest release.
+
 ```python
 import pterasoftware as ps
 
@@ -131,7 +133,7 @@ Your IDE should automatically provide docstring hints for the available classes 
 
 If you want to browse the example scripts or dig into the source code, you will need a local copy of the repository. Follow the environment setup instructions in the [Contributing Guidelines](CONTRIBUTING.md#contributing-code) to clone the repository, create a virtual environment, and install dependencies.
 
-Once set up, the `examples/` directory contains scripts that demonstrate the full range of Ptera Software's features and solvers. These scripts are also available on the [documentation site](https://docs.pterasoftware.com/en/latest/examples.html).
+Once set up, the `examples/` directory contains scripts that demonstrate the full range of Ptera Software's features and solvers. These scripts are also available on the [documentation site](https://docs.pterasoftware.com/en/stable/examples.html).
 
 ## Example Output
 

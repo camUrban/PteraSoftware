@@ -527,3 +527,82 @@ class TestUnsteadyRingVortexLatticeMethodSolverSingleStepAveragingWindow(
             self.problem.finalMeanMoments_W_Cg[0],
             self.final_moments_W_Cg,
         )
+
+
+class _RecordingProgressBar:
+    """A stand-in for tqdm that records the bar's total and every update."""
+
+    def __init__(self, *args: Any, total: float, **kwargs: Any) -> None:
+        self.total = total
+        self.updates: list[float] = []
+
+    def __enter__(self) -> "_RecordingProgressBar":
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        return None
+
+    def update(self, n: float = 1) -> None:
+        self.updates.append(n)
+
+
+class TestUnsteadyRingVortexLatticeMethodSolverProgressBar(unittest.TestCase):
+    """Tests that the progress bar weights each time step by its own ring vortex count
+    and reaches 100% only when the final time step finishes."""
+
+    def setUp(self) -> None:
+        """Solve an UnsteadyProblem while recording the progress bar's updates."""
+        self.problem = (
+            problem_fixtures.make_single_step_averaging_window_unsteady_problem_fixture()
+        )
+        self.solver = ps.UnsteadyRingVortexLatticeMethodSolver(
+            unsteady_problem=self.problem
+        )
+
+        bars: list[_RecordingProgressBar] = []
+
+        def make_bar(*args: Any, **kwargs: Any) -> _RecordingProgressBar:
+            bar = _RecordingProgressBar(*args, **kwargs)
+            bars.append(bar)
+            return bar
+
+        # A single time step window logs a warning. It is expected here, so capture it
+        # to keep it out of the test output.
+        with patch(
+            "pterasoftware._unsteady_ring_vortex_lattice_method.tqdm", new=make_bar
+        ):
+            with self.assertLogs(
+                "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+            ):
+                self.solver.run(show_progress=True)
+
+        self.assertEqual(len(bars), 1)
+        self.bar = bars[0]
+
+    def test_one_update_for_initialization_and_each_step(self) -> None:
+        """Test that the bar is updated once for initialization and once per step."""
+        self.assertEqual(len(self.bar.updates), self.solver._num_steps + 1)
+
+    def test_every_step_has_a_nonzero_weight(self) -> None:
+        """Test that no time step, including the final one, is credited with zero."""
+        for update in self.bar.updates:
+            self.assertGreater(update, 0.0)
+
+    def test_updates_sum_to_total(self) -> None:
+        """Test that the bar reaches 100% only after the final update."""
+        self.assertAlmostEqual(sum(self.bar.updates), self.bar.total)
+        self.assertLess(sum(self.bar.updates[:-1]), self.bar.total)
+
+    def test_step_weights_use_own_ring_vortex_counts(self) -> None:
+        """Test that each time step's weight uses its own ring vortex count, with the
+        empirical multipliers of 70 and 30 on time steps 0 and 1."""
+        num_panels = self.solver._num_panels
+        for step in range(self.solver._num_steps):
+            num_ring_vortices = num_panels + self.solver._list_num_wake_vortices[step]
+            if step == 0:
+                expected = num_ring_vortices * 70
+            elif step == 1:
+                expected = num_ring_vortices * 30
+            else:
+                expected = num_ring_vortices * 3
+            self.assertEqual(self.bar.updates[step + 1], expected)

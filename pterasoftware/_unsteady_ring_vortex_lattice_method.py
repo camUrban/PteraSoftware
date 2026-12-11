@@ -485,19 +485,23 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # more element than the number of time steps, because I will also use the
         # progress bar during the simulation initialization.
         approx_times = np.zeros(self._num_steps + 1, dtype=float)
-        for step in range(1, self._num_steps):
+        for slot in range(1, self._num_steps + 1):
+            # Slot 0 is for initialization, so slot "slot" holds the weight of time step
+            # "slot - 1", which is how the solve loop credits it.
+            step = slot - 1
+
             # Calculate the total number of ring vortices analyzed during this step.
             num_wake_ring_vortices = self._list_num_wake_vortices[step]
             num_ring_vortices = num_wing_panels + num_wake_ring_vortices
 
             # The following constant multipliers were determined empirically. Thus far,
             # they seem to provide for adequately smooth progress bar updating.
-            if step == 1:
-                approx_times[step] = num_ring_vortices * 70
-            elif step == 2:
-                approx_times[step] = num_ring_vortices * 30
+            if step == 0:
+                approx_times[slot] = num_ring_vortices * 70
+            elif step == 1:
+                approx_times[slot] = num_ring_vortices * 30
             else:
-                approx_times[step] = num_ring_vortices * 3
+                approx_times[slot] = num_ring_vortices * 3
 
         approx_partial_time = np.sum(approx_times)
         approx_times[0] = round(approx_partial_time / 100)

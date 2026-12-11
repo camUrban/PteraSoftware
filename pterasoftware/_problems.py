@@ -555,7 +555,9 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
             within floating point tolerance, where weight is the Airplane's weight and
             g_E is the OperatingPoint's gravitational acceleration, which keeps the
             Airplane's weight, the supplied mass, and the gravitational field mutually
-            consistent.
+            consistent. A zero g_E (the default) satisfies this check when the weight is
+            also zero, but logs a warning, because that combination models a weightless
+            Airplane in a gravity-free world.
         :param I_BP1_CgP1: An array-like object of numbers (int or float) with shape
             (3,3) representing the inertia matrix of the Airplane (in the first
             Airplane's body axes, relative to the first Airplane's CG). It must be
@@ -657,9 +659,8 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         # silent modeling error. g_E is constant across the run, so checking the initial
         # OperatingPoint suffices. A zero g_E (the default, no gravitational field)
         # consistently requires a zero weight.
-        expected_weight = self._mass * float(
-            np.linalg.norm(initial_operating_point.g_E)
-        )
+        g_E_magnitude = float(np.linalg.norm(initial_operating_point.g_E))
+        expected_weight = self._mass * g_E_magnitude
         if not np.isclose(initial_airplane.weight, expected_weight):
             raise ValueError(
                 "The Airplane's weight must equal mass * |g_E| within floating point "
@@ -667,6 +668,17 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
                 f"mass * |g_E| is {expected_weight} N. Set the Airplane's weight, the "
                 "mass, and the OperatingPoint's g_E so they agree (for a zero-gravity "
                 "simulation, leave both g_E and the weight at zero)."
+            )
+
+        # A zero g_E with a zero weight passes the consistency check above, but it is
+        # also the all-defaults case, which is rarely what a free-flight user intends.
+        # A weightless body is still a valid model, so warn instead of raising.
+        if g_E_magnitude == 0.0:
+            logger.warning(
+                "The OperatingPoint's g_E is zero, so this FreeFlightUnsteadyProblem "
+                "will model a weightless Airplane in a gravity-free world. To include "
+                "standard gravity, set the OperatingPoint's g_E to (0.0, 0.0, 9.80665) "
+                "and the Airplane's weight to mass * |g_E|."
             )
 
         # The free-flight dynamics never apply externalFX_W: Non-aerodynamic loads enter

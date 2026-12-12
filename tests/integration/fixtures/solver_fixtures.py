@@ -159,18 +159,23 @@ def make_xflr5_unsteady_ring_vortex_lattice_method_validation_solver_with_static
     return xflr5_unsteady_ring_vortex_lattice_method_validation_solver
 
 
-def make_unsteady_ring_vortex_lattice_method_validation_solver_with_variable_geometry() -> (
-    ps.UnsteadyRingVortexLatticeMethodSolver
-):
+def make_unsteady_ring_vortex_lattice_method_validation_solver_with_variable_geometry(
+    zero_speed: bool = False,
+) -> ps.UnsteadyRingVortexLatticeMethodSolver:
     """This function creates a UnsteadyRingVortexLatticeMethodSolver with variable
     geometry to be used as a fixture.
 
+    :param zero_speed: bool Whether the solver's OperatingPoints have zero speed, which
+        models the Airplane moving its Wing while its CG is at rest. The default is
+        False.
     :return unsteady_ring_vortex_lattice_method_validation_solver:
         UnsteadyRingVortexLatticeMethodSolver This is the
         UnsteadyRingVortexLatticeMethodSolver fixture.
     """
     unsteady_validation_problem = (
-        problem_fixtures.make_unsteady_validation_problem_with_variable_geometry()
+        problem_fixtures.make_unsteady_validation_problem_with_variable_geometry(
+            zero_speed=zero_speed
+        )
     )
 
     unsteady_ring_vortex_lattice_method_validation_solver = (
@@ -344,17 +349,21 @@ def make_simple_glider_free_flight_solver(
     return simple_glider_free_flight_solver
 
 
-def make_flapping_free_flight_solver() -> (
-    ps.FreeFlightUnsteadyRingVortexLatticeMethodSolver
-):
+def make_flapping_free_flight_solver(
+    from_rest: bool = False,
+) -> ps.FreeFlightUnsteadyRingVortexLatticeMethodSolver:
     """This function creates the flapping-wing free flight solver to be used as a
     fixture.
 
+    :param from_rest: bool Whether the airplane starts level with zero speed instead of
+        at its initial flight speed. The default is False.
     :return flapping_free_flight_solver: FreeFlightUnsteadyRingVortexLatticeMethodSolver
         This is the flapping-wing FreeFlightUnsteadyRingVortexLatticeMethodSolver
         fixture.
     """
-    flapping_free_flight_problem = problem_fixtures.make_flapping_free_flight_problem()
+    flapping_free_flight_problem = problem_fixtures.make_flapping_free_flight_problem(
+        from_rest=from_rest
+    )
 
     flapping_free_flight_solver = ps.FreeFlightUnsteadyRingVortexLatticeMethodSolver(
         free_flight_unsteady_problem=flapping_free_flight_problem

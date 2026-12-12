@@ -1,4 +1,8 @@
-"""Contains functions for caching convergence solves and mesh-resolution memos."""
+"""Contains functions for caching convergence solves and mesh-resolution memos.
+
+A NaN load coefficient is written to the cache file as null, because JSON has no NaN,
+and a null load coefficient is read back as NaN.
+"""
 
 from __future__ import annotations
 
@@ -15,14 +19,14 @@ from . import _logging
 logger = _logging.get_logger("_convergence_cache")
 
 # The schema version of the JSON solve cache. It is bumped when the on-disk structure of
-# the cache file changes, for example how the load coefficients are stored or the
-# addition of the memo section, and also when a fix changes the value a given key should
-# map to, which would otherwise leave incorrect entries readable under their original
-# keys. A cache file whose version does not match is ignored and rebuilt from scratch.
-# This is independent of the serialization format version that hash_object folds into
-# each key, which guards against changes to the reference problem's serialized
-# structure.
-SOLVE_CACHE_VERSION = 10
+# the cache file changes, for example how the load coefficients and loads are stored or
+# the addition of the memo section, and also when a fix changes the value a given key
+# should map to, which would otherwise leave incorrect entries readable under their
+# original keys. A cache file whose version does not match is ignored and rebuilt from
+# scratch. This is independent of the serialization format version that hash_object
+# folds into each key, which guards against changes to the reference problem's
+# serialized structure.
+SOLVE_CACHE_VERSION = 12
 
 
 def solve_cache_key(ref_problem_hash: str, *components: object) -> str:
@@ -46,9 +50,9 @@ def solve_cache_key(ref_problem_hash: str, *components: object) -> str:
 
 def load_solve_cache(
     cache_path: Path | None,
-) -> dict[str, tuple[np.ndarray, float]]:
-    """Loads a JSON solve cache from disk into a dictionary of load coefficients and
-    solve times.
+) -> dict[str, tuple[np.ndarray, np.ndarray, float]]:
+    """Loads a JSON solve cache from disk into a dictionary of load coefficients, loads,
+    and solve times.
 
     The cache is a pure optimization, so any file that cannot be read as a current-
     schema solve cache yields an empty cache rather than an error and the sweep rebuilds
@@ -61,11 +65,14 @@ def load_solve_cache(
 
     :param cache_path: The path to the JSON solve cache file, or None to skip caching
         and return an empty cache.
-    :return: A dict mapping each cache key to a tuple of a (num_airplanes, 6) ndarray of
-        floats holding that mesh's per-Airplane load coefficients (the three force
-        coefficients (in wind axes) followed by the three moment coefficients (in wind
-        axes, relative to each Airplane's CG)) and a float holding the time, in seconds,
-        its solve took when it ran.
+    :return: A dict mapping each cache key to a tuple of two (num_airplanes, 6) ndarrays
+        of floats and a float. In order, the ndarrays hold that mesh's per-Airplane load
+        coefficients (the three force coefficients (in wind axes) followed by the three
+        moment coefficients (in wind axes, relative to each Airplane's CG)) and its per-
+        Airplane loads (the three forces (in wind axes), in newtons, followed by the
+        three moments (in wind axes, relative to each Airplane's CG), in newton meters).
+        A load coefficient stored as null is returned as NaN. The float holds the time,
+        in seconds, the mesh's solve took when it ran.
     """
     if cache_path is None or not cache_path.exists():
         return {}
@@ -99,6 +106,7 @@ def load_solve_cache(
         return {
             key: (
                 np.array(entry["coefficients"], dtype=float),
+                np.array(entry["loads"], dtype=float),
                 float(entry["solve_time"]),
             )
             for key, entry in entries.items()
@@ -115,25 +123,29 @@ def load_solve_cache(
 
 def write_cache(
     cache_path: Path,
-    solve_cache: dict[str, tuple[np.ndarray, float]],
+    solve_cache: dict[str, tuple[np.ndarray, np.ndarray, float]],
     memo_cache: dict[str, float],
 ) -> None:
-    """Writes the whole cache (solved coefficients, solve times, and memos) to disk as
-    JSON, replacing any existing file atomically.
+    """Writes the whole cache (solved coefficients, solved loads, solve times, and
+    memos) to disk as JSON, replacing any existing file atomically.
 
     Both sections are written together as one file image, so neither the solved
-    coefficients nor the memos can clobber the other. The file is written to a temporary
-    file in the same directory and then moved into place with os.replace, so a run
+    coefficients and loads nor the memos can clobber the other. A NaN load coefficient
+    is written as null, because JSON has no NaN. The file is written to a temporary file
+    in the same directory and then moved into place with os.replace, so a run
     interrupted mid-write leaves the existing cache intact rather than a half-written
     file. There is no file locking, so concurrent convergence runs sharing one cache
     file are not supported.
 
     :param cache_path: The path to the JSON cache file.
-    :param solve_cache: A dict mapping each solve-cache key to a tuple of a
-        (num_airplanes, 6) ndarray of floats holding that mesh's per-Airplane load
-        coefficients (the three force coefficients (in wind axes) followed by the three
-        moment coefficients (in wind axes, relative to each Airplane's CG)) and a float
-        holding the time, in seconds, its solve took when it ran.
+    :param solve_cache: A dict mapping each solve-cache key to a tuple of two
+        (num_airplanes, 6) ndarrays of floats and a float. In order, the ndarrays hold
+        that mesh's per-Airplane load coefficients (the three force coefficients (in
+        wind axes) followed by the three moment coefficients (in wind axes, relative to
+        each Airplane's CG)) and its per-Airplane loads (the three forces (in wind
+        axes), in newtons, followed by the three moments (in wind axes, relative to each
+        Airplane's CG), in newton meters). The float holds the time, in seconds, the
+        mesh's solve took when it ran.
     :param memo_cache: A dict mapping each absolute-valued memo key to its value, as
         returned by memos_to_disk.
     :return: None
@@ -142,10 +154,17 @@ def write_cache(
         "_cache_version": SOLVE_CACHE_VERSION,
         "entries": {
             key: {
-                "coefficients": coefficients.tolist(),
+                "coefficients": [
+                    [
+                        None if np.isnan(coefficient) else coefficient
+                        for coefficient in row
+                    ]
+                    for row in coefficients.tolist()
+                ],
+                "loads": loads.tolist(),
                 "solve_time": solve_time,
             }
-            for key, (coefficients, solve_time) in solve_cache.items()
+            for key, (coefficients, loads, solve_time) in solve_cache.items()
         },
         "memos": memo_cache,
     }
@@ -158,46 +177,49 @@ def write_cache(
 
 
 def cached_solve(
-    cache: dict[str, tuple[np.ndarray, float]],
+    cache: dict[str, tuple[np.ndarray, np.ndarray, float]],
     key: str,
-    solve: Callable[[], np.ndarray],
+    solve: Callable[[], tuple[np.ndarray, np.ndarray]],
     persist: Callable[[], None] | None = None,
-) -> tuple[np.ndarray, float]:
-    """Returns a mesh's load coefficients and solve time from the cache, solving,
-    timing, and storing them on a miss.
+) -> tuple[np.ndarray, np.ndarray, float]:
+    """Returns a mesh's load coefficients, loads, and solve time from the cache,
+    solving, timing, and storing them on a miss.
 
-    On a hit, the stored coefficients and solve time are returned and the expensive
-    solve is skipped. On a miss, solve is called and timed, its result is added to the
-    in-memory cache, and, when a persist callback is given, it is invoked to write the
-    whole cache through to disk so an interrupted study keeps every iteration solved so
-    far. The returned solve time is the time the solve took when it actually ran, which
-    on a hit may have been during an earlier run or on another machine. The returned
-    array is the one held in the cache and must be treated as read-only by the caller.
+    On a hit, the stored coefficients, loads, and solve time are returned and the
+    expensive solve is skipped. On a miss, solve is called and timed, its result is
+    added to the in-memory cache, and, when a persist callback is given, it is invoked
+    to write the whole cache through to disk so an interrupted study keeps every
+    iteration solved so far. The returned solve time is the time the solve took when it
+    actually ran, which on a hit may have been during an earlier run or on another
+    machine. The returned arrays are the ones held in the cache and must be treated as
+    read-only by the caller.
 
-    :param cache: The in-memory cache mapping each key to a tuple of a (num_airplanes,
-        6) ndarray of floats and a float solve time in seconds, as returned by
+    :param cache: The in-memory cache mapping each key to a tuple of two (num_airplanes,
+        6) ndarrays of floats and a float solve time in seconds, as returned by
         load_solve_cache. It is updated in place on a miss.
     :param key: The cache key identifying this solve, as returned by solve_cache_key.
-    :param solve: A callable that builds and solves the mesh and returns its
-        (num_airplanes, 6) ndarray of floats of per-Airplane load coefficients (the
-        three force coefficients (in wind axes) followed by the three moment
-        coefficients (in wind axes, relative to each Airplane's CG)). It is called only
-        on a cache miss.
+    :param solve: A callable that builds and solves the mesh and returns a tuple of two
+        (num_airplanes, 6) ndarrays of floats. In order, they hold the mesh's per-
+        Airplane load coefficients (the three force coefficients (in wind axes) followed
+        by the three moment coefficients (in wind axes, relative to each Airplane's CG))
+        and its per-Airplane loads (the three forces (in wind axes), in newtons,
+        followed by the three moments (in wind axes, relative to each Airplane's CG), in
+        newton meters). It is called only on a cache miss.
     :param persist: An optional callback that writes the whole cache through to disk. It
         is called only on a cache miss, and only when caching to a file. When None, the
         cache is kept in memory only. The default is None.
-    :return: A tuple of a (num_airplanes, 6) ndarray of floats holding the mesh's per-
-        Airplane load coefficients (the three force coefficients (in wind axes) followed
-        by the three moment coefficients (in wind axes, relative to each Airplane's CG))
-        and a float holding the time, in seconds, its solve took when it ran.
+    :return: A tuple of two (num_airplanes, 6) ndarrays of floats and a float. In order,
+        the ndarrays hold the mesh's per-Airplane load coefficients and its per-Airplane
+        loads, in the forms that solve returns them, and the float holds the time, in
+        seconds, the mesh's solve took when it ran.
     """
     if key in cache:
         return cache[key]
 
     solve_start = time.time()
-    coefficients = solve()
+    coefficients, loads = solve()
     solve_time = time.time() - solve_start
-    cache[key] = (coefficients, solve_time)
+    cache[key] = (coefficients, loads, solve_time)
 
     if persist is not None:
         persist()

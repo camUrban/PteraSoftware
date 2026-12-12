@@ -9,6 +9,8 @@ import numpy as np
 import pterasoftware as ps
 from pterasoftware import _core
 from pterasoftware._movements.movement import (
+    MAX_NON_STATIC_SEARCH_EXTENSIONS,
+    analytically_optimize_delta_time,
     compute_wake_area_mismatch,
     evaluate_cached_wake_area_mismatch,
     mean_trailing_edge_panel_chord,
@@ -362,6 +364,52 @@ class TestMovement(unittest.TestCase):
         # Check that delta_time was calculated and is positive.
         self.assertIsInstance(movement.delta_time, float)
         self.assertGreater(movement.delta_time, 0.0)
+
+    def test_delta_time_automatic_calculation_at_zero_speed(self) -> None:
+        """Test that delta_time is automatically calculated from the motion alone when
+        the base OperatingPoint's vCg__E is 0.0."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        movement = ps.Movement(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            num_cycles=1,
+        )
+
+        # Check that delta_time was calculated and is positive.
+        self.assertIsInstance(movement.delta_time, float)
+        self.assertGreater(movement.delta_time, 0.0)
+
+    def test_static_movement_at_zero_speed_raises_error(self) -> None:
+        """Test that a static Movement raises a ValueError when its base
+        OperatingPoint's vCg__E is 0.0."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_static_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        with self.assertRaises(ValueError):
+            ps.Movement(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                num_chords=10,
+            )
+
+        # An explicit delta_time and num_steps don't make it valid.
+        with self.assertRaises(ValueError):
+            ps.Movement(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                delta_time=0.01,
+                num_steps=1,
+            )
 
     def test_num_steps_automatic_calculation_for_static(self) -> None:
         """Test that num_steps is automatically calculated for static Movement."""
@@ -835,6 +883,28 @@ class TestMovement(unittest.TestCase):
         self.assertIsInstance(movement.delta_time, float)
         self.assertGreater(movement.delta_time, 0.0)
         self.assertTrue(movement._static)
+
+    def test_delta_time_optimize_at_zero_speed(self) -> None:
+        """Test that delta_time="optimize" works when the base OperatingPoint's vCg__E
+        is 0.0."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        movement = ps.Movement(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            delta_time="optimize",
+            num_cycles=1,
+        )
+
+        # Verify the Movement was created and delta_time is a positive float.
+        self.assertIsInstance(movement, ps.Movement)
+        self.assertIsInstance(movement.delta_time, float)
+        self.assertGreater(movement.delta_time, 0.0)
 
     def test_delta_time_optimize_calls_both_optimizers(self) -> None:
         """Test that delta_time="optimize" calls both analytical and iterative
@@ -1514,6 +1584,24 @@ class TestAnalyticallyOptimizeDeltaTime(unittest.TestCase):
         # For static movement, should return the initial estimate.
         self.assertEqual(optimized_delta_time, initial_delta_time)
 
+    def test_raises_for_static_movement_without_initial_estimate(self) -> None:
+        """Test that analytically_optimize_delta_time raises a ValueError for static
+        Movement when initial_delta_time is None, which leaves it nothing to fall back
+        to."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_static_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        with self.assertRaises(ValueError):
+            analytically_optimize_delta_time(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                initial_delta_time=None,
+            )
+
     def test_result_is_reasonable(self) -> None:
         """Test that analytically_optimize_delta_time produces a reasonable result.
 
@@ -1873,6 +1961,54 @@ class TestOptimizeDeltaTimeNonStatic(unittest.TestCase):
 
         # The bounds are half of 6 and twice 6.
         self.assertEqual(searched_candidates, list(range(3, 13)))
+
+    def test_search_extends_while_best_is_at_upper_bound(self) -> None:
+        """Test that the search doubles its upper bound while the best number of
+        intervals per LCM period lands on it, scores only the new candidates each time,
+        and stops once the best value is inside the bounds."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # These values give 6 intervals per LCM period, so the initial bounds are 3 and
+        # 12.
+        lcm_period = 0.6
+        initial_delta_time = 0.1
+
+        # Mock the cached batch evaluator to record the candidates each call is given.
+        # Its mismatches are lowest at 30 intervals, which is above the initial upper
+        # bound of 12 and the first extension's upper bound of 24, and inside the second
+        # extension's bounds of 25 and 48.
+        searched_candidates_per_call: list[list[int]] = []
+
+        def mock_cached_mismatches(
+            airplane_movements: list[ps.AirplaneMovement],
+            operating_point_movement: ps.OperatingPointMovement,
+            lcm_period: float,
+            num_intervals_candidates: list[int],
+        ) -> dict[int, float]:
+            searched_candidates_per_call.append(list(num_intervals_candidates))
+            return {n: float(abs(n - 30)) for n in num_intervals_candidates}
+
+        with patch(
+            "pterasoftware._movements.movement.compute_wake_area_mismatches_cached_non_static",
+            side_effect=mock_cached_mismatches,
+        ):
+            optimized_delta_time = optimize_delta_time_non_static(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                initial_delta_time=initial_delta_time,
+                lcm_period=lcm_period,
+            )
+
+        self.assertEqual(
+            searched_candidates_per_call,
+            [list(range(3, 13)), list(range(13, 25)), list(range(25, 49))],
+        )
+        self.assertEqual(optimized_delta_time, lcm_period / 30)
 
 
 class TestOptimizeDeltaTime(unittest.TestCase):
@@ -2827,7 +2963,9 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         This test uses mocking to avoid running the expensive optimization. We mock
         compute_wake_area_mismatches_cached_non_static to return mismatches that
         decrease with num_intervals, forcing the best value to be at max_num_intervals
-        (upper bound).
+        (upper bound) no matter how far the search extends. The search therefore doubles
+        its upper bound MAX_NON_STATIC_SEARCH_EXTENSIONS times before it gives up and
+        warns.
         """
         import logging
 
@@ -2846,13 +2984,16 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         # Mock the cached batch evaluator to return mismatches that decrease with
         # num_intervals, so the best is at max_num_intervals (upper bound = smallest
         # delta_time). Mirrors the original delta_time * 10.0 shape via delta_time =
-        # lcm_period / num_intervals.
+        # lcm_period / num_intervals. Record the largest candidate each call is given.
+        largest_candidate_per_call: list[int] = []
+
         def mock_cached_mismatches(
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,
             lcm_period: float,
             num_intervals_candidates: list[int],
         ) -> dict[int, float]:
+            largest_candidate_per_call.append(max(num_intervals_candidates))
             return {n: 10.0 * lcm_period / float(n) for n in num_intervals_candidates}
 
         with (
@@ -2878,6 +3019,13 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         self.assertTrue(
             upper_bound_warning_found,
             "Expected warning about upper bound not found.",
+        )
+
+        # Check that the search doubled its upper bound up to the extension limit before
+        # warning.
+        self.assertEqual(
+            largest_candidate_per_call,
+            [40 * 2**n for n in range(MAX_NON_STATIC_SEARCH_EXTENSIONS + 1)],
         )
 
 

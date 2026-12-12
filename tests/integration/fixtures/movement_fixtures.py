@@ -211,18 +211,26 @@ def make_edge_defined_non_static_validation_movement() -> ps.Movement:
     return edge_defined_non_static_validation_movement
 
 
-def make_variable_validation_movement() -> ps.Movement:
+def make_variable_validation_movement(zero_speed: bool = False) -> ps.Movement:
     """This function creates a Movement with variable geometry to be used as a fixture.
 
+    :param zero_speed: bool Whether the Movement's base OperatingPoint has zero speed,
+        which models the Airplane moving its Wing while its CG is at rest. The default
+        is False.
     :return unsteady_validation_movement: Movement This is a Movement with variable
         geometry to be used as a fixture.
     """
     unsteady_validation_airplane = (
         airplane_fixtures.make_symmetric_unsteady_validation_airplane()
     )
-    unsteady_validation_operating_point = (
-        operating_point_fixtures.make_validation_operating_point()
-    )
+    if zero_speed:
+        unsteady_validation_operating_point = (
+            operating_point_fixtures.make_zero_speed_validation_operating_point()
+        )
+    else:
+        unsteady_validation_operating_point = (
+            operating_point_fixtures.make_validation_operating_point()
+        )
 
     unsteady_validation_root_wing_cross_section_movement = ps.WingCrossSectionMovement(
         base_wing_cross_section=unsteady_validation_airplane.wings[
@@ -626,7 +634,9 @@ def make_simple_glider_free_flight_movement() -> ps.FreeFlightMovement:
     return simple_glider_free_flight_movement
 
 
-def make_flapping_free_flight_movement() -> ps.FreeFlightMovement:
+def make_flapping_free_flight_movement(
+    from_rest: bool = False,
+) -> ps.FreeFlightMovement:
     """This function creates the flapping-wing FreeFlightMovement to be used as a
     fixture.
 
@@ -642,13 +652,20 @@ def make_flapping_free_flight_movement() -> ps.FreeFlightMovement:
     wake and exercise the strongly coupled free flight phase under oscillatory flapping
     loads while keeping the integration test affordable.
 
+    :param from_rest: bool Whether the airplane starts level with zero speed instead of
+        at its initial flight speed. The default is False.
     :return flapping_free_flight_movement: FreeFlightMovement This is the flapping-wing
         FreeFlightMovement fixture.
     """
     flapping_airplane = airplane_fixtures.make_flapping_free_flight_airplane()
-    flapping_operating_point = (
-        operating_point_fixtures.make_flapping_free_flight_operating_point()
-    )
+    if from_rest:
+        flapping_operating_point = (
+            operating_point_fixtures.make_flapping_free_flight_from_rest_operating_point()
+        )
+    else:
+        flapping_operating_point = (
+            operating_point_fixtures.make_flapping_free_flight_operating_point()
+        )
 
     # The main wing's two mirrored halves are the airplane's first two Wings; flap both
     # with the same 15 degree, 1 Hz roll amplitude so the flapping is symmetric. The

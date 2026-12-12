@@ -99,7 +99,7 @@ def analyze_steady_trim(
         order, determining the range of external forces (in the wind axes' x direction)
         to search. The SteadyProblem's OperatingPoint's initial externalFX_W must be
         within these bounds. Values are converted to floats internally. The units are in
-        Newtons.
+        newtons.
     :param objective_cut_off: A positive number (int or float) for the trim search's
         convergence threshold. When the objective function falls below this value, the
         search terminates successfully. Lower values result in tighter trim conditions
@@ -111,7 +111,7 @@ def analyze_steady_trim(
         searching but increase computation time. The default is 100.
     :return: A tuple of four floats representing the trimmed parameters found. In order,
         they are: vCg__E (in meters per second), alpha (in degrees), beta (in degrees),
-        and externalFX_W (in Newtons). If no trim condition was found, it will instead
+        and externalFX_W (in newtons). If no trim condition was found, it will instead
         return a tuple of four Nones.
     """
     # Validate the problem parameter.
@@ -324,7 +324,7 @@ def analyze_steady_trim(
 
         # To my knowledge, there isn't a standard way to define "external" force
         # coefficients. However, simply checking trim against forces and moments in
-        # Newtons and Newton meters isn't a good solution because, for example, an
+        # newtons and newton meters isn't a good solution because, for example, an
         # imbalance of 0.01 N may be trivial to a bird-scale UAV but critical to a
         # flying microrobot. I'm choosing to non dimensionalize with reference area, as
         # that is what is used for aerodynamic force coefficients. If we later allow
@@ -585,7 +585,7 @@ def analyze_unsteady_trim(
     :param boundsExternalFX_W: A tuple of two numbers (ints or floats), in ascending
         order, determining the range of external forces (in the wind axes' x direction)
         to search. The base OperatingPoint's initial externalFX_W must be within these
-        bounds. Values are converted to floats internally. The units are in Newtons.
+        bounds. Values are converted to floats internally. The units are in newtons.
     :param objective_cut_off: A positive number (int or float) for the trim search's
         convergence threshold. When the objective function falls below this value, the
         search terminates successfully. Lower values result in tighter trim conditions
@@ -601,12 +601,15 @@ def analyze_unsteady_trim(
         a numpy bool and will be converted internally to a bool. The default is True.
     :param force_method: The method each run of the unsteady solver uses for calculating
         aerodynamic forces. Valid options are "joukowski" which uses the Kutta Joukowski
-        theorem on each RingVortex leg, and "katz" which uses the pressure integration
+        theorem on each RingVortex leg, "katz" which uses the pressure integration
         method adapted from "Low Speed Aerodynamics" by Katz and Plotkin (Section 13.12,
-        Eq. 13.150 and 13.151). The default is "joukowski".
+        Eq. 13.150 and 13.151) with an induced drag correction that accounts for leading
+        edge suction, and "pressure" which applies the same pressure differences along
+        the Panels' normals with no such correction, neglecting leading edge suction
+        entirely. The default is "joukowski".
     :return: A tuple of four floats representing the trimmed parameters found. In order,
         they are: vCg__E (in meters per second), alpha (in degrees), beta (in degrees),
-        and externalFX_W (in Newtons). If no trim condition was found, it will instead
+        and externalFX_W (in newtons). If no trim condition was found, it will instead
         return a tuple of four Nones.
     """
     # Validate the problem parameter.
@@ -717,9 +720,10 @@ def analyze_unsteady_trim(
 
     # Validate the force_method parameter.
     force_method = _parameter_validation.str_return_str(force_method, "force_method")
-    if force_method not in ("joukowski", "katz"):
+    if force_method not in ("joukowski", "katz", "pressure"):
         raise ValueError(
-            f'force_method must be "joukowski" or "katz", got "{force_method}".'
+            'force_method must be "joukowski", "katz", or "pressure", got '
+            f'"{force_method}".'
         )
 
     base_operating_point = (
@@ -839,7 +843,7 @@ def analyze_unsteady_trim(
 
         # To my knowledge, there isn't a standard way to define "external" force
         # coefficients. However, simply checking trim against forces and moments in
-        # Newtons and Newton meters isn't a good solution because, for example, an
+        # newtons and newton meters isn't a good solution because, for example, an
         # imbalance of 0.01 N may be trivial to a bird-scale UAV but critical to a
         # flying microrobot. I'm choosing to non dimensionalize with reference area, as
         # that is what is used for aerodynamic force coefficients. If we later allow

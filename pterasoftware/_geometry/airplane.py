@@ -165,7 +165,7 @@ class Airplane:
             must be equivalent to (0.0, 0.0, 0.0) by definition. The units are in
             meters. The default is (0.0, 0.0, 0.0).
         :param weight: A number (int or float) representing the weight of the aircraft
-            in Newtons. This is used by the trim functions. It must be greater than or
+            in newtons. This is used by the trim functions. It must be greater than or
             equal to zero. The default is 0.0. In free flight, it must also be
             consistent with the FreeFlightUnsteadyProblem's mass and the
             OperatingPoint's gravitational acceleration, satisfying weight == mass *
@@ -472,7 +472,7 @@ class Airplane:
         """The total force experienced by this Airplane (in wind axes).
 
         :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
-            units are in Newtons. The ndarray is read only.
+            units are in newtons. The ndarray is read only.
         """
         return self._forces_W
 
@@ -491,7 +491,7 @@ class Airplane:
         first Airplane's CG).
 
         :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
-            units are in Newton-meters. The ndarray is read only.
+            units are in newton meters. The ndarray is read only.
         """
         return self._moments_W_CgP1
 
@@ -510,7 +510,7 @@ class Airplane:
         """The total force experienced by this Airplane (in geometry axes).
 
         :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
-            units are in Newtons. The ndarray is read only.
+            units are in newtons. The ndarray is read only.
         """
         return self._forces_G
 
@@ -529,7 +529,7 @@ class Airplane:
         the CG).
 
         :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
-            units are in Newton-meters. The ndarray is read only.
+            units are in newton meters. The ndarray is read only.
         """
         return self._moments_G_Cg
 
@@ -549,7 +549,7 @@ class Airplane:
         CG).
 
         :return: A (3,) ndarray of floats, or None until a solver calculates loads. The
-            units are in Newton-meters. The ndarray is read only.
+            units are in newton meters. The ndarray is read only.
         """
         return self._moments_W_Cg
 
@@ -584,25 +584,25 @@ class Airplane:
         replaces whatever loads were recorded before.
 
         :param forces_W: A (3,) ndarray of floats representing the total force (in wind
-            axes). The units are in Newtons.
+            axes). The units are in newtons.
         :param forceCoefficients_W: A (3,) ndarray of floats representing the total
             force coefficients (in wind axes).
         :param moments_W_CgP1: A (3,) ndarray of floats representing the total moment
-            (in wind axes, relative to the first Airplane's CG). The units are in
-            Newton-meters.
+            (in wind axes, relative to the first Airplane's CG). The units are in newton
+            meters.
         :param momentCoefficients_W_CgP1: A (3,) ndarray of floats representing the
             total moment coefficients (in wind axes, relative to the first Airplane's
             CG).
         :param forces_G: A (3,) ndarray of floats representing the total force (in
-            geometry axes). The units are in Newtons.
+            geometry axes). The units are in newtons.
         :param forceCoefficients_G: A (3,) ndarray of floats representing the total
             force coefficients (in geometry axes).
         :param moments_G_Cg: A (3,) ndarray of floats representing the total moment (in
-            geometry axes, relative to the CG). The units are in Newton-meters.
+            geometry axes, relative to the CG). The units are in newton meters.
         :param momentCoefficients_G_Cg: A (3,) ndarray of floats representing the total
             moment coefficients (in geometry axes, relative to the CG).
         :param moments_W_Cg: A (3,) ndarray of floats representing the total moment (in
-            wind axes, relative to the CG). The units are in Newton-meters.
+            wind axes, relative to the CG). The units are in newton meters.
         :param momentCoefficients_W_Cg: A (3,) ndarray of floats representing the total
             moment coefficients (in wind axes, relative to the CG).
         :return: None
@@ -647,7 +647,7 @@ class Airplane:
         Induced drag points along the wind axes' -x basis direction, so it is the
         negative of the wind axes' x force component.
 
-        :return: The induced drag force in Newtons, or None if forces_W has not been
+        :return: The induced drag force in newtons, or None if forces_W has not been
             set.
         """
         if self._forces_W is None:
@@ -661,7 +661,7 @@ class Airplane:
         Crosswind force points along the wind axes' -y basis direction, so it is the
         negative of the wind axes' y force component.
 
-        :return: The crosswind force in Newtons, or None if forces_W has not been set.
+        :return: The crosswind force in newtons, or None if forces_W has not been set.
         """
         if self._forces_W is None:
             return None
@@ -674,7 +674,7 @@ class Airplane:
         Lift points along the wind axes' -z basis direction, so it is the negative of
         the wind axes' z force component.
 
-        :return: The lift force in Newtons, or None if forces_W has not been set.
+        :return: The lift force in newtons, or None if forces_W has not been set.
         """
         if self._forces_W is None:
             return None
@@ -731,7 +731,7 @@ class Airplane:
         Rolling moment acts about the wind axes' +x basis direction, so it equals the
         wind axes' x moment component.
 
-        :return: The rolling moment in Newton-meters, or None if moments_W_Cg has not
+        :return: The rolling moment in newton meters, or None if moments_W_Cg has not
             been set.
         """
         if self._moments_W_Cg is None:
@@ -746,7 +746,7 @@ class Airplane:
         Pitching moment acts about the wind axes' +y basis direction, so it equals the
         wind axes' y moment component.
 
-        :return: The pitching moment in Newton-meters, or None if moments_W_Cg has not
+        :return: The pitching moment in newton meters, or None if moments_W_Cg has not
             been set.
         """
         if self._moments_W_Cg is None:
@@ -761,7 +761,7 @@ class Airplane:
         Yawing moment acts about the wind axes' +z basis direction, so it equals the
         wind axes' z moment component.
 
-        :return: The yawing moment in Newton-meters, or None if moments_W_Cg has not
+        :return: The yawing moment in newton meters, or None if moments_W_Cg has not
             been set.
         """
         if self._moments_W_Cg is None:

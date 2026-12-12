@@ -324,7 +324,8 @@ class UnsteadyRingVortexLatticeMethodSolver:
         self._stackLbrv_GP1: np.ndarray = np.empty(0, dtype=float)
         self._stackBbrv_GP1: np.ndarray = np.empty(0, dtype=float)
 
-        # Initialize Katz-method-specific arrays for the pressure calculation.
+        # Initialize the arrays for the pressure difference calculation, which the Katz
+        # and pressure force methods share.
         self._panel_chord_lengths: np.ndarray = np.empty(0, dtype=float)
         self._panel_span_lengths: np.ndarray = np.empty(0, dtype=float)
         self._stackChordwiseTangents_GP1: np.ndarray = np.empty(0, dtype=float)
@@ -404,7 +405,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         Reading this property before run has been called raises a RuntimeError.
 
-        :return: Either "joukowski" or "katz".
+        :return: One of "joukowski", "katz", or "pressure".
         """
         if self._force_method is None:
             raise RuntimeError("force_method is unset because run has not been called.")
@@ -431,7 +432,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         :param prescribed_wake: Set this to True to solve using a prescribed wake model.
             Set to False to use a free-wake, which may be more accurate but will make
             the fun method significantly slower. Can be a bool or a numpy bool and will
-            be converted internally to a bool. The default is True.
+            be converted internally to a bool. It must be False if any time step whose
+            OperatingPoint is known when the run starts has a vCg__E of 0.0, because a
+            prescribed wake moves only with the freestream and so would never leave the
+            surface swept by the trailing edges. The default is True.
         :param calculate_streamlines: Determines whether to calculate the streamlines
             emanating from the back of the wing after running the solver. Can be a bool
             or a numpy bool and will be converted internally to a bool. The default is
@@ -442,9 +446,12 @@ class UnsteadyRingVortexLatticeMethodSolver:
             converted internally to a bool. The default is True.
         :param force_method: The method to use for calculating aerodynamic forces. Valid
             options are "joukowski" which uses the Kutta Joukowski theorem on each
-            RingVortex leg, and "katz" which uses the pressure integration method
-            adapted from "Low Speed Aerodynamics" by Katz and Plotkin (Section 13.12,
-            Eq. 13.150 and 13.151). The default is "joukowski".
+            RingVortex leg, "katz" which uses the pressure integration method adapted
+            from "Low Speed Aerodynamics" by Katz and Plotkin (Section 13.12, Eq. 13.150
+            and 13.151) with an induced drag correction that accounts for leading edge
+            suction, and "pressure" which applies the same pressure differences along
+            the Panels' normals with no such correction, neglecting leading edge suction
+            entirely. The default is "joukowski".
         :return: None
         """
         self._prescribed_wake = _parameter_validation.boolLike_return_bool(
@@ -459,11 +466,25 @@ class UnsteadyRingVortexLatticeMethodSolver:
         force_method = _parameter_validation.str_return_str(
             force_method, "force_method"
         )
-        if force_method not in ("joukowski", "katz"):
+        if force_method not in ("joukowski", "katz", "pressure"):
             raise ValueError(
-                f'force_method must be "joukowski" or "katz", got "{force_method}".'
+                'force_method must be "joukowski", "katz", or "pressure", got '
+                f'"{force_method}".'
             )
         self._force_method = force_method
+
+        # A prescribed wake moves only with the freestream, so at zero speed it would
+        # never leave the surface swept by the trailing edges. Reject it for every time
+        # step whose OperatingPoint is known before the run starts. For a coupled
+        # problem, that is only the first time step.
+        if self._prescribed_wake:
+            for steady_problem in self._unsteady_problem.steady_problems:
+                if steady_problem.operating_point.vCg__E == 0.0:
+                    raise ValueError(
+                        "prescribed_wake must be False when a time step has a vCg__E "
+                        "of 0.0, because a prescribed wake moves only with the "
+                        "freestream."
+                    )
 
         run_start_time = time.time()
 
@@ -888,7 +909,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
         self._stackLbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
         self._stackBbrv_GP1 = np.zeros((self._num_panels, 3), dtype=float)
 
-        # Reinitialize the Katz-method-specific arrays.
+        # Reinitialize the arrays for the pressure difference calculation.
         self._panel_chord_lengths = np.zeros(self._num_panels, dtype=float)
         self._panel_span_lengths = np.zeros(self._num_panels, dtype=float)
         self._stackChordwiseTangents_GP1 = np.zeros((self._num_panels, 3), dtype=float)
@@ -928,9 +949,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
         logger.debug(_logging.indent() + "Collapsing the geometry")
         self._collapse_geometry()
 
-        # Collapse the Katz-method-specific geometry data if needed.
-        if self._force_method == "katz":
-            self._collapse_geometry_katz_data()
+        # Collapse the geometry data for the pressure difference calculation if needed.
+        if self._force_method in ("katz", "pressure"):
+            self._collapse_geometry_pressure_data()
 
         # Find the matrix of Wing Wing influence coefficients associated with the
         # Airplanes' geometries at this time step.
@@ -1144,8 +1165,9 @@ class UnsteadyRingVortexLatticeMethodSolver:
                         )
                         global_panel_position += 1
 
-    def _collapse_geometry_katz_data(self) -> None:
-        """Populates the Katz-method-specific ndarrays.
+    def _collapse_geometry_pressure_data(self) -> None:
+        """Populates the ndarrays for the pressure difference calculation, which the
+        Katz and pressure force methods share.
 
         :return: None
         """
@@ -1686,8 +1708,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         """
         if self._force_method == "joukowski":
             self._calculate_loads_joukowski()
-        else:
+        elif self._force_method == "katz":
             self._calculate_loads_katz()
+        else:
+            self._calculate_loads_pressure()
 
     def _calculate_loads_joukowski(self) -> None:
         """Calculates forces using the Kutta Joukowski theorem.
@@ -2020,10 +2044,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
 
         :param forces_GP1: A (N,3) ndarray of floats representing the forces (in the
             first Airplane's geometry axes) on every Panel at the current time step. The
-            units are in Newtons.
+            units are in newtons.
         :param moments_GP1_CgP1: A (N,3) ndarray of floats representing the moments (in
             the first Airplane's geometry axes, relative to the first Airplane's CG) on
-            every Panel at the current time step. The units are in Newton-meters.
+            every Panel at the current time step. The units are in newton meters.
         :return: None
         """
         _functions.process_solver_loads(self, forces_GP1, moments_GP1_CgP1)
@@ -2108,73 +2132,32 @@ class UnsteadyRingVortexLatticeMethodSolver:
         """
         rho = self._current_operating_point.rho
 
-        # Calculate the average bound vorticity densities.
-        chordwise_vorticity_densities = self._calculate_chordwise_vorticity_densities()
-        spanwise_vorticity_densities = self._calculate_spanwise_vorticity_densities()
-
-        # Calculate the apparent velocity due to prescribed motion at each Panel's
-        # collocation point.
-        stackMovementVelocityCpp_GP1__E = self._calculate_current_movement_velocities(
-            self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+        # Calculate the apparent velocity at each Panel's collocation point due to any
+        # motion defined in Movement and, for solvers that model body rotation, due to
+        # the body angular rate (omega cross r).
+        stackApparentVelocityCpp_GP1__E = self._apply_body_rate(
+            self._stackCpp_GP1_CgP1,
+            self._calculate_current_movement_velocities(
+                self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+            ),
         )
 
-        # Calculate the velocity at the Panel collocation points, which feeds the
-        # quasi-steady terms of delta_p below. It includes the bound ring vortices'
-        # induced velocities, intentionally deviating from Katz and Plotkin Eq. 13.150
-        # and Lambert Eq. 2.13, which use only the kinematic and wake velocities. The
-        # circulation gradient factors in delta_p represent the tangential velocity jump
-        # across the surface, so the velocity dotted with them should be the mean flow
-        # past the surface, and on nonplanar geometry the bound vorticity contributes to
-        # that mean. For a planar wing, the bound legs induce no tangential velocity at
-        # the collocation points, and the two forms agree exactly.
+        # Calculate the pressure difference across each Panel (Lambert Eq. 2.13).
         bound_singularity_counts = np.zeros(3, dtype=np.int64)
         wake_singularity_counts = np.zeros(3, dtype=np.int64)
-        stackVelocityCpp_GP1__E = (
-            self._calculate_solution_velocity(
-                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
-                bound_singularity_counts=bound_singularity_counts,
-                wake_singularity_counts=wake_singularity_counts,
-            )
-            + stackMovementVelocityCpp_GP1__E
+        delta_p = self._calculate_pressure_differences(
+            stackApparentVelocityCpp_GP1__E,
+            bound_singularity_counts,
+            wake_singularity_counts,
         )
-
-        # Calculate the chordwise velocity component.
-        chordwiseVelocityComponents__E = np.einsum(
-            "ij,ij->i", stackVelocityCpp_GP1__E, self._stackChordwiseTangents_GP1
-        )
-
-        # Calculate the spanwise velocity component.
-        spanwiseVelocityComponents__E = np.einsum(
-            "ij,ij->i", stackVelocityCpp_GP1__E, self._stackSpanwiseTangents_GP1
-        )
-
-        # Calculate the time derivatives of the vortex strengths.
-        d_gamma_dt = (
-            self._current_bound_vortex_strengths - self._last_bound_vortex_strengths
-        ) / self._delta_time
-
-        # Compute the chordwise and spanwise pressure terms.
-        chord_term = chordwiseVelocityComponents__E * chordwise_vorticity_densities
-        span_term = spanwiseVelocityComponents__E * spanwise_vorticity_densities
-
-        # Calculate the pressure difference across each Panel using Katz and Plotkin Eq.
-        # 13.150. The unsteady term is subtracted instead of added to account for a sign
-        # convention mismatch between Ptera Software and the reference literature. Ptera
-        # Software defines ring vortices with counter-clockwise (CCW) vertex ordering,
-        # while Katz and Plotkin use clockwise (CW) ordering. This affects the unsteady
-        # term because pressure acts in the direction of the Panel normal, and the time
-        # derivative of vorticity has the opposite sign under CCW vs. CW conventions.
-        # See the similar correction in _calculate_loads_joukowski() and issue #27:
-        # https://github.com/camUrban/PteraSoftware/issues/27
-        delta_p = rho * (chord_term + span_term - d_gamma_dt)
 
         # === Induced Drag Correction (Lambert 2015, Eq. 2.13 to 2.16) ===
 
         # Build the decomposition's flow directions from the kinematic velocity (the
-        # freestream plus any apparent velocity due to prescribed motion, excluding
-        # induced velocities), matching Lambert's U_hat^m.
+        # freestream plus any apparent velocity due to prescribed motion and body
+        # rotation, excluding induced velocities), matching Lambert's U_hat^m.
         stackKinematicVelocityCpp_GP1__E = (
-            self._currentVInf_GP1__E + stackMovementVelocityCpp_GP1__E
+            self._currentVInf_GP1__E + stackApparentVelocityCpp_GP1__E
         )
         (
             stackFlowUnitVectors_GP1,
@@ -2257,13 +2240,19 @@ class UnsteadyRingVortexLatticeMethodSolver:
             * self._panel_span_lengths
         )
 
+        # Calculate the time derivatives of the vortex strengths.
+        d_gamma_dt = (
+            self._current_bound_vortex_strengths - self._last_bound_vortex_strengths
+        ) / self._delta_time
+
         # Second term of induced drag (Lambert Eq. 2.15): rho * (dGamma/dt) * S *
         # sin(alpha). This term is the drag direction projection of the same unsteady
-        # pressure term that appears in delta_p above, so it carries the same sign flip
+        # pressure term that appears in delta_p, so it carries the same sign flip
         # relative to the reference literature. The time derivative of vorticity has the
         # opposite sign under Ptera Software's counter-clockwise vertex ordering
         # compared to the clockwise ordering used by Katz and Plotkin and by Lambert.
-        # See the comment above the delta_p calculation and issue #27:
+        # See the comment above the delta_p calculation in
+        # _calculate_pressure_differences and issue #27:
         # https://github.com/camUrban/PteraSoftware/issues/27
         induced_drag_term2 = rho * -d_gamma_dt * self._panel_areas * stackSinLocalAlphas
 
@@ -2290,6 +2279,173 @@ class UnsteadyRingVortexLatticeMethodSolver:
         )
 
         self._process_panel_loads_hook(forces_GP1, moments_GP1_CgP1)
+
+    def _calculate_loads_pressure(self) -> None:
+        """Calculates forces using pressure integration with no induced drag correction.
+
+        Implements Lambert (2015) Eq. 2.13 and applies each Panel's pressure difference
+        to its area along its unit normal, which is the pressure force from Katz and
+        Plotkin Eq. 13.151. Unlike the Katz method, it omits the induced drag correction
+        of Lambert Eq. 2.14 to 2.16, so the loads include no leading edge suction.
+        Lambert notes that this procedure predicts the lifting properties well in
+        general but overestimates the induced drag. It is meant for wings that develop
+        little leading edge suction, such as thin wings at high local angles of attack.
+
+        The loads differ from the Katz method's only in the quasi-steady force along
+        each Panel's local kinematic velocity. The force normal to that velocity and the
+        unsteady force are the same in both methods.
+
+        **Citation:**
+
+        Equations adapted from: "Modeling of aerodynamic forces in flapping flight with
+        the Unsteady Vortex Lattice Method"
+
+        Author: Thomas Lambert
+
+        :return: None
+        """
+        # Calculate the apparent velocity at each Panel's collocation point due to any
+        # motion defined in Movement and, for solvers that model body rotation, due to
+        # the body angular rate (omega cross r).
+        stackApparentVelocityCpp_GP1__E = self._apply_body_rate(
+            self._stackCpp_GP1_CgP1,
+            self._calculate_current_movement_velocities(
+                self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+            ),
+        )
+
+        # Calculate the pressure difference across each Panel (Lambert Eq. 2.13).
+        bound_singularity_counts = np.zeros(3, dtype=np.int64)
+        wake_singularity_counts = np.zeros(3, dtype=np.int64)
+        delta_p = self._calculate_pressure_differences(
+            stackApparentVelocityCpp_GP1__E,
+            bound_singularity_counts,
+            wake_singularity_counts,
+        )
+
+        # Unlike the Joukowski method's leg center evaluations, all of the pressure
+        # method's velocity evaluations are at the collocation points, which lie on no
+        # bound filament, so no structural singularity counts are expected.
+        unexpected_bound_singularity_counts = np.copy(bound_singularity_counts)
+        unexpected_wake_singularity_counts = np.copy(wake_singularity_counts)
+        _functions.log_unexpected_singularity_counts(
+            logger,
+            logging.ERROR,
+            "_calculate_loads (bound)",
+            unexpected_bound_singularity_counts,
+        )
+        _functions.log_unexpected_singularity_counts(
+            logger,
+            logging.INFO,
+            "_calculate_loads (wake)",
+            unexpected_wake_singularity_counts,
+        )
+
+        # Apply each Panel's pressure difference to its area along its unit normal (Katz
+        # and Plotkin Eq. 13.151). This is the whole force, with no induced drag
+        # correction and therefore no leading edge suction.
+        forces_GP1 = (delta_p * self._panel_areas)[
+            :, np.newaxis
+        ] * self._stackUnitNormals_GP1
+
+        # Find the moment due to the force on each Panel, in the first Airplane's
+        # geometry axes, relative to the first Airplane's CG, from forces applied at the
+        # centers of the bound ring vortices' front legs. This is the same placement as
+        # the Katz method's, so the two methods differ only in their forces.
+        moments_GP1_CgP1 = _functions.numba_1d_explicit_cross(
+            self._stackCblvpf_GP1_CgP1, forces_GP1
+        )
+
+        self._process_panel_loads_hook(forces_GP1, moments_GP1_CgP1)
+
+    def _calculate_pressure_differences(
+        self,
+        stackApparentVelocityCpp_GP1__E: np.ndarray,
+        bound_singularity_counts: np.ndarray,
+        wake_singularity_counts: np.ndarray,
+    ) -> np.ndarray:
+        """Calculates the pressure difference across each Panel.
+
+        Implements Lambert (2015) Eq. 2.13, which follows Katz and Plotkin Eq. 13.150.
+        The Katz and pressure force methods both build their loads from it.
+
+        **Citation:**
+
+        Equations adapted from: "Modeling of aerodynamic forces in flapping flight with
+        the Unsteady Vortex Lattice Method"
+
+        Author: Thomas Lambert
+
+        :param stackApparentVelocityCpp_GP1__E: A (num_panels, 3) ndarray of floats for
+            the apparent velocity at each Panel's collocation point due to any motion
+            defined in Movement and, for solvers that model body rotation, due to the
+            body angular rate (in the first Airplane's geometry axes, observed from the
+            Earth frame). The units are in meters per second.
+        :param bound_singularity_counts: A (3,) ndarray of int64 for accumulating
+            singularity event counts from this method's Biot-Savart calls on the bound
+            ring vortices. Counts are incremented in place and accumulate across calls.
+        :param wake_singularity_counts: A (3,) ndarray of int64 for accumulating
+            singularity event counts from this method's Biot-Savart calls on the wake
+            ring vortices. Counts are incremented in place and accumulate across calls.
+        :return: A (num_panels,) ndarray of floats for the pressure difference across
+            each Panel, which is positive when it pushes the Panel along its unit
+            normal. The units are in pascals.
+        """
+        rho = self._current_operating_point.rho
+
+        # Calculate the average bound vorticity densities.
+        chordwise_vorticity_densities = self._calculate_chordwise_vorticity_densities()
+        spanwise_vorticity_densities = self._calculate_spanwise_vorticity_densities()
+
+        # Calculate the velocity at the Panel collocation points, which feeds the
+        # quasi-steady terms of delta_p below. It includes the bound ring vortices'
+        # induced velocities, intentionally deviating from Katz and Plotkin Eq. 13.150
+        # and Lambert Eq. 2.13, which use only the kinematic and wake velocities. The
+        # circulation gradient factors in delta_p represent the tangential velocity jump
+        # across the surface, so the velocity dotted with them should be the mean flow
+        # past the surface, and on nonplanar geometry the bound vorticity contributes to
+        # that mean. For a planar wing, the bound legs induce no tangential velocity at
+        # the collocation points, and the two forms agree exactly.
+        stackVelocityCpp_GP1__E = (
+            self._calculate_solution_velocity(
+                stackP_GP1_CgP1=self._stackCpp_GP1_CgP1,
+                bound_singularity_counts=bound_singularity_counts,
+                wake_singularity_counts=wake_singularity_counts,
+            )
+            + stackApparentVelocityCpp_GP1__E
+        )
+
+        # Calculate the chordwise velocity component.
+        chordwiseVelocityComponents__E = np.einsum(
+            "ij,ij->i", stackVelocityCpp_GP1__E, self._stackChordwiseTangents_GP1
+        )
+
+        # Calculate the spanwise velocity component.
+        spanwiseVelocityComponents__E = np.einsum(
+            "ij,ij->i", stackVelocityCpp_GP1__E, self._stackSpanwiseTangents_GP1
+        )
+
+        # Calculate the time derivatives of the vortex strengths.
+        d_gamma_dt = (
+            self._current_bound_vortex_strengths - self._last_bound_vortex_strengths
+        ) / self._delta_time
+
+        # Compute the chordwise and spanwise pressure terms.
+        chord_term = chordwiseVelocityComponents__E * chordwise_vorticity_densities
+        span_term = spanwiseVelocityComponents__E * spanwise_vorticity_densities
+
+        # Calculate the pressure difference across each Panel using Katz and Plotkin Eq.
+        # 13.150. The unsteady term is subtracted instead of added to account for a sign
+        # convention mismatch between Ptera Software and the reference literature. Ptera
+        # Software defines ring vortices with counter-clockwise (CCW) vertex ordering,
+        # while Katz and Plotkin use clockwise (CW) ordering. This affects the unsteady
+        # term because pressure acts in the direction of the Panel normal, and the time
+        # derivative of vorticity has the opposite sign under CCW vs. CW conventions.
+        # See the similar correction in _calculate_loads_joukowski() and issue #27:
+        # https://github.com/camUrban/PteraSoftware/issues/27
+        delta_p = rho * (chord_term + span_term - d_gamma_dt)
+
+        return cast(np.ndarray, delta_p)
 
     def _calculate_chordwise_vorticity_densities(self) -> np.ndarray:
         """Calculates the average chordwise bound vorticity density for each Panel.

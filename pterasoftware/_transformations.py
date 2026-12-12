@@ -676,14 +676,11 @@ def alpha_and_beta_from_vInf_BP1(
     """Extracts the angle of attack and angle of sideslip from the freestream velocity
     in the first Airplane's body axes.
 
-    Returns (nan, nan) when vCg__E is exactly zero. The freestream has no
-    preferred direction at zero speed, so alpha and beta are physically undefined;
-    NaN is the IEEE representation of an undefined real value. Callers that need to
-    handle the zero-speed case must check for NaN in the result. The broader free
-    flight simulation pipeline is already mathematically degenerate at zero speed
-    (load coefficients are forces / qInf, and qInf = 0.5 * rho * vCg__E**2 = 0), so
-    this function does not attempt to paper over the degeneracy with a substitute
-    value.
+    Returns (0.0, 0.0) when vCg__E is exactly 0.0. The freestream has no direction at
+    zero speed, so there is nothing for alpha and beta to describe. OperatingPoint
+    defines both to be 0.0 there, which makes wind axes coincide with body axes, and
+    this function returns the same pair so that its result can always be stored back on
+    an OperatingPoint.
 
     :param vInf_BP1__E: A (3,) ndarray of floats representing the freestream velocity
         (in the first Airplane's body axes, observed from the Earth frame) in meters per
@@ -693,10 +690,10 @@ def alpha_and_beta_from_vInf_BP1(
     :return: A tuple (alpha, beta) where alpha is the angle of attack in degrees in the
         range (-180.0, 180.0] and beta is the angle of sideslip in degrees in the range
         [-90.0, 90.0]. When the absolute value of beta is 90.0, alpha is 0.0. Both are
-        NaN if vCg__E is zero.
+        0.0 if vCg__E is 0.0.
     """
     if vCg__E == 0.0:
-        return float("nan"), float("nan")
+        return 0.0, 0.0
 
     vCgX_BP1__E, vCgY_BP1__E, vCgZ_BP1__E = -vInf_BP1__E
 

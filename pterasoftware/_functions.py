@@ -260,13 +260,16 @@ def process_solver_loads(
     Airplane's geometry axes, relative to the Airplane's CG), the total moment (in wind
     axes, relative to the Airplane's CG), and their coefficients.
 
+    When the OperatingPoint's speed is 0.0, the freestream dynamic pressure is 0.0 and
+    the coefficients are undefined, so every coefficient is recorded as NaN.
+
     :param solver: The solver whose loads will be processed.
     :param stackPanelForces_GP1: A (N,3) ndarray of floats representing the forces (in
         the first Airplane's geometry axes) on each of the solver's Panels. The units
-        are in Newtons.
+        are in newtons.
     :param stackPanelMoments_GP1_CgP1: A (N,3) ndarray of floats representing the
         moments (in the first Airplane's geometry axes, relative to the first Airplane's
-        CG) on each of the solver's Panels. The units are in Newton-meters.
+        CG) on each of the solver's Panels. The units are in newton meters.
     :return: None
     """
     # Local imports for isinstance() checks (avoids loading all solvers at module
@@ -317,7 +320,13 @@ def process_solver_loads(
             f"got {stackPanelMoments_GP1_CgP1.shape[0]}."
         )
 
+    # At zero speed, the freestream dynamic pressure is 0.0 and the load coefficients
+    # are undefined. Dividing by NaN there makes every coefficient NaN, whether its load
+    # is zero or not, without the inf values and RuntimeWarnings that dividing by 0.0
+    # would produce.
     qInf__E = this_operating_point.qInf__E
+    if qInf__E == 0.0:
+        qInf__E = float("nan")
     T_pas_GP1_CgP1_to_W_CgP1 = this_operating_point.T_pas_GP1_CgP1_to_W_CgP1
 
     # Iterate through this solver's Panels.

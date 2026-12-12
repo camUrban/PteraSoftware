@@ -1,6 +1,6 @@
 """Integration tests for the AeroelasticUnsteadyRingVortexLatticeMethodSolver.
 
-These tests verify five things:
+These tests verify seven things:
 
 1. The solver runs to completion and populates the expected output state.
 2. A wing with higher density deforms more than a wing with lower density when all
@@ -17,6 +17,10 @@ These tests verify five things:
    forcing: the structural solve consumes the SLEP moments that the
    force-method-agnostic load processing hook derives from the per-Panel loads, so
    the run must yield nonzero SLEP moments and nonzero wing deformation.
+6. A run with the pressure force method does the same, for the same reason.
+7. A run at zero speed, where the Airplane flaps while its CG is at rest, completes
+   and produces nonzero aeroelastic forcing and nonzero wing deformation from finite
+   loads, while every load coefficient is NaN.
 
 The second property follows from the torsional spring-damper model. The prescribed
 flapping motion applies an inertial moment M_inertial = I * d^2(theta_prescribed)/dt^2
@@ -55,6 +59,7 @@ def _make_aeroelastic_solver(
     wing_density: float,
     spring_constant_rad: float = 20.0,
     damping_constant_rad: float = 1.0,
+    vCg__E: float = 10.0,
 ) -> ps.AeroelasticUnsteadyRingVortexLatticeMethodSolver:
     """Create a minimal AeroelasticUnsteadyRingVortexLatticeMethodSolver.
 
@@ -73,6 +78,8 @@ def _make_aeroelastic_solver(
         20.0.
     :param damping_constant_rad: The torsional damping constant (N*m*s/rad). The default
         is 1.0.
+    :param vCg__E: The speed of the Airplane's CG (in the Earth frame), in meters per
+        second. The default is 10.0.
     :return: A configured AeroelasticUnsteadyRingVortexLatticeMethodSolver ready to run.
     """
     airfoil = ps.Airfoil(name="naca2412")
@@ -183,7 +190,7 @@ def _make_aeroelastic_solver(
     )
 
     operating_point = ps.OperatingPoint(
-        rho=1.225, vCg__E=10.0, alpha=0.0, beta=0.0, externalFX_W=0.0, nu=14.61e-6
+        rho=1.225, vCg__E=vCg__E, alpha=0.0, beta=0.0, externalFX_W=0.0, nu=14.61e-6
     )
 
     operating_point_movement = ps.OperatingPointMovement(
@@ -360,6 +367,151 @@ class TestAeroelasticUnsteadySolverKatzForceMethod(unittest.TestCase):
             )
         )
         self.assertGreater(deformation_magnitude, 0.0)
+
+
+class TestAeroelasticUnsteadySolverPressureForceMethod(unittest.TestCase):
+    """Verifies that the AeroelasticUnsteadyRingVortexLatticeMethodSolver runs to
+    completion with the pressure force method and produces nonzero aeroelastic forcing.
+
+    The structural solve consumes the SLEP moments that the force-method-agnostic load
+    processing hook derives from the per-Panel loads, so a healthy run with the pressure
+    force method must yield nonzero SLEP moments and nonzero wing deformation. The
+    failure mode this guards against is a run that completes while leaving the SLEP
+    moments at zero, in which case the structural solve sees no aerodynamic forcing and
+    the wing never deforms.
+    """
+
+    def setUp(self) -> None:
+        """Create and run the solver with the pressure force method.
+
+        :return: None
+        """
+        self.solver = _make_aeroelastic_solver(wing_density=0.01)
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+                force_method="pressure",
+            )
+
+    def test_solver_completes_and_deforms(self) -> None:
+        """The solver populates the full deformation angle time series and produces
+        nonzero SLEP moments and nonzero deformation angles.
+
+        The time series is seeded with one initial-state entry at construction, and
+        _initialize_next_problem appends one entry on each step after the first, so a
+        completed 20 step run holds 20 entries.
+
+        :return: None
+        """
+        problem = self.solver.unsteady_problem
+        # One seed entry plus one entry for steps 1 through num_steps - 1.
+        expected_time_series_length = 20  # 1 + (num_steps - 1) = 1 + (20 - 1)
+        self.assertEqual(
+            len(problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[0]),
+            expected_time_series_length,
+        )
+
+        slep_moment_magnitude = float(np.max(np.abs(self.solver._moments_GP1_Slep)))
+        self.assertGreater(slep_moment_magnitude, 0.0)
+
+        deformation_magnitude = float(
+            np.max(
+                np.abs(np.array(problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[0]))
+            )
+        )
+        self.assertGreater(deformation_magnitude, 0.0)
+
+
+class TestAeroelasticUnsteadySolverZeroSpeed(unittest.TestCase):
+    """Verifies that the AeroelasticUnsteadyRingVortexLatticeMethodSolver runs to
+    completion at zero speed and produces nonzero aeroelastic forcing.
+
+    At zero speed the Airplane flaps while its CG is at rest, so the only flow is the
+    flow that the Wings' own motion and wake induce. The structural solve consumes loads
+    rather than load coefficients, so a healthy run must yield finite loads, nonzero
+    SLEP moments, and nonzero wing deformation, even though every load coefficient is
+    NaN because the freestream dynamic pressure that normalizes it is 0.0.
+
+    With no freestream there is far less aerodynamic damping, and the light, soft, and
+    lightly damped wing that the other completion tests use deforms without bound as the
+    speed approaches zero. This test therefore uses the heavier, stiffer, and more
+    heavily damped wing of the mirror symmetry test, whose response stays small.
+    """
+
+    DENSITY = 0.5
+    SPRING_CONSTANT = 500.0
+    DAMPING_CONSTANT = 10.0
+
+    def setUp(self) -> None:
+        """Create and run the solver at zero speed.
+
+        :return: None
+        """
+        self.solver = _make_aeroelastic_solver(
+            self.DENSITY,
+            spring_constant_rad=self.SPRING_CONSTANT,
+            damping_constant_rad=self.DAMPING_CONSTANT,
+            vCg__E=0.0,
+        )
+
+        # A simulation shorter than one LCM period logs a warning. It is expected here,
+        # so capture it to keep it out of the test output.
+        with self.assertLogs(
+            "pterasoftware.unsteady_ring_vortex_lattice_method", level="WARNING"
+        ):
+            self.solver.run(
+                prescribed_wake=False,
+                calculate_streamlines=False,
+                show_progress=False,
+            )
+
+    def test_solver_completes_and_deforms(self) -> None:
+        """The solver populates the full deformation angle time series and produces
+        finite, nonzero SLEP moments and deformation angles.
+
+        The time series is seeded with one initial-state entry at construction, and
+        _initialize_next_problem appends one entry on each step after the first, so a
+        completed 20 step run holds 20 entries.
+
+        :return: None
+        """
+        problem = self.solver.unsteady_problem
+        # One seed entry plus one entry for steps 1 through num_steps - 1.
+        expected_time_series_length = 20  # 1 + (num_steps - 1) = 1 + (20 - 1)
+        self.assertEqual(
+            len(problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[0]),
+            expected_time_series_length,
+        )
+
+        self.assertTrue(np.all(np.isfinite(self.solver._moments_GP1_Slep)))
+        slep_moment_magnitude = float(np.max(np.abs(self.solver._moments_GP1_Slep)))
+        self.assertGreater(slep_moment_magnitude, 0.0)
+
+        deformation_angles = np.array(
+            problem.listDeformationAnglesYRad_Wcsp_to_Wcs_ixyz[0]
+        )
+        self.assertTrue(np.all(np.isfinite(deformation_angles)))
+        self.assertGreater(float(np.max(np.abs(deformation_angles))), 0.0)
+
+    def test_loads_are_finite_and_coefficients_are_nan(self) -> None:
+        """Every time step's loads are finite and its load coefficients are NaN.
+
+        :return: None
+        """
+        for steady_problem in self.solver.steady_problems:
+            airplane = steady_problem.airplanes[0]
+            assert airplane.forces_W is not None
+            assert airplane.forceCoefficients_W is not None
+
+            self.assertTrue(np.all(np.isfinite(airplane.forces_W)))
+            self.assertTrue(np.all(np.isnan(airplane.forceCoefficients_W)))
 
 
 class TestAeroelasticUnsteadySolverPhysics(unittest.TestCase):

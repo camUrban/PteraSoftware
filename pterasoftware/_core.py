@@ -2489,7 +2489,7 @@ class CoreUnsteadyProblem:
         """The final force experienced by each Airplane (in wind axes).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newtons. The ndarrays are read only. Empty until the solver populates it,
+            newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for static motion.
         """
         return self._finalForces_W
@@ -2509,7 +2509,7 @@ class CoreUnsteadyProblem:
         """The final force experienced by each Airplane (in its own geometry axes).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newtons. The ndarrays are read only. Empty until the solver populates it,
+            newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for static motion.
         """
         return self._finalForces_G
@@ -2531,7 +2531,7 @@ class CoreUnsteadyProblem:
         relative to its own CG).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newton-meters. The ndarrays are read only. Empty until the solver populates
+            newton meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for static motion.
         """
         return self._finalMoments_G_Cg
@@ -2553,7 +2553,7 @@ class CoreUnsteadyProblem:
         own CG).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newton-meters. The ndarrays are read only. Empty until the solver populates
+            newton meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for static motion.
         """
         return self._finalMoments_W_Cg
@@ -2574,7 +2574,7 @@ class CoreUnsteadyProblem:
         """The final cycle averaged force experienced by each Airplane (in wind axes).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newtons. The ndarrays are read only. Empty until the solver populates it,
+            newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for cyclic motion.
         """
         return self._finalMeanForces_W
@@ -2596,7 +2596,7 @@ class CoreUnsteadyProblem:
         geometry axes).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newtons. The ndarrays are read only. Empty until the solver populates it,
+            newtons. The ndarrays are read only. Empty until the solver populates it,
             which it does only for cyclic motion.
         """
         return self._finalMeanForces_G
@@ -2618,7 +2618,7 @@ class CoreUnsteadyProblem:
         geometry axes, relative to its own CG).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newton-meters. The ndarrays are read only. Empty until the solver populates
+            newton meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for cyclic motion.
         """
         return self._finalMeanMoments_G_Cg
@@ -2640,7 +2640,7 @@ class CoreUnsteadyProblem:
         relative to its own CG).
 
         :return: A tuple of (3,) ndarrays of floats, one per Airplane. The units are in
-            Newton-meters. The ndarrays are read only. Empty until the solver populates
+            newton meters. The ndarrays are read only. Empty until the solver populates
             it, which it does only for cyclic motion.
         """
         return self._finalMeanMoments_W_Cg
@@ -2683,20 +2683,20 @@ class CoreUnsteadyProblem:
             is what the solver does for cyclic motion. False to record to the final
             tuples, which is what the solver does for static motion.
         :param stackForces_W: A (N,3) ndarray of floats holding each Airplane's force
-            (in wind axes). The units are in Newtons.
+            (in wind axes). The units are in newtons.
         :param stackForceCoefficients_W: A (N,3) ndarray of floats holding each
             Airplane's force coefficients (in wind axes).
         :param stackForces_G: A (N,3) ndarray of floats holding each Airplane's force
-            (in geometry axes). The units are in Newtons.
+            (in geometry axes). The units are in newtons.
         :param stackForceCoefficients_G: A (N,3) ndarray of floats holding each
             Airplane's force coefficients (in geometry axes).
         :param stackMoments_G_Cg: A (N,3) ndarray of floats holding each Airplane's
-            moment (in geometry axes, relative to the CG). The units are in Newton-
+            moment (in geometry axes, relative to the CG). The units are in newton
             meters.
         :param stackMomentCoefficients_G_Cg: A (N,3) ndarray of floats holding each
             Airplane's moment coefficients (in geometry axes, relative to the CG).
         :param stackMoments_W_Cg: A (N,3) ndarray of floats holding each Airplane's
-            moment (in wind axes, relative to the CG). The units are in Newton-meters.
+            moment (in wind axes, relative to the CG). The units are in newton meters.
         :param stackMomentCoefficients_W_Cg: A (N,3) ndarray of floats holding each
             Airplane's moment coefficients (in wind axes, relative to the CG).
         :return: None
@@ -2750,7 +2750,7 @@ class CoreUnsteadyProblem:
         Induced drag points along the wind axes' -x basis direction, so each entry is
         the negative of the corresponding finalForces_W entry's x component.
 
-        :return: The final induced drag forces in Newtons, one entry per Airplane. Empty
+        :return: The final induced drag forces in newtons, one entry per Airplane. Empty
             if finalForces_W has not been populated.
         """
         return tuple(float(-entry[0]) for entry in self._finalForces_W)
@@ -2762,7 +2762,7 @@ class CoreUnsteadyProblem:
         Crosswind force points along the wind axes' -y basis direction, so each entry is
         the negative of the corresponding finalForces_W entry's y component.
 
-        :return: The final crosswind forces in Newtons, one entry per Airplane. Empty if
+        :return: The final crosswind forces in newtons, one entry per Airplane. Empty if
             finalForces_W has not been populated.
         """
         return tuple(float(-entry[1]) for entry in self._finalForces_W)
@@ -2774,7 +2774,7 @@ class CoreUnsteadyProblem:
         Lift points along the wind axes' -z basis direction, so each entry is the
         negative of the corresponding finalForces_W entry's z component.
 
-        :return: The final lift forces in Newtons, one entry per Airplane. Empty if
+        :return: The final lift forces in newtons, one entry per Airplane. Empty if
             finalForces_W has not been populated.
         """
         return tuple(float(-entry[2]) for entry in self._finalForces_W)
@@ -2828,7 +2828,7 @@ class CoreUnsteadyProblem:
         Rolling moment acts about the wind axes' +x basis direction, so each entry
         equals the corresponding finalMoments_W_Cg entry's x component.
 
-        :return: The final rolling moments in Newton-meters, one entry per Airplane.
+        :return: The final rolling moments in newton meters, one entry per Airplane.
             Empty if finalMoments_W_Cg has not been populated.
         """
         return tuple(float(entry[0]) for entry in self._finalMoments_W_Cg)
@@ -2841,7 +2841,7 @@ class CoreUnsteadyProblem:
         Pitching moment acts about the wind axes' +y basis direction, so each entry
         equals the corresponding finalMoments_W_Cg entry's y component.
 
-        :return: The final pitching moments in Newton-meters, one entry per Airplane.
+        :return: The final pitching moments in newton meters, one entry per Airplane.
             Empty if finalMoments_W_Cg has not been populated.
         """
         return tuple(float(entry[1]) for entry in self._finalMoments_W_Cg)
@@ -2854,7 +2854,7 @@ class CoreUnsteadyProblem:
         Yawing moment acts about the wind axes' +z basis direction, so each entry equals
         the corresponding finalMoments_W_Cg entry's z component.
 
-        :return: The final yawing moments in Newton-meters, one entry per Airplane.
+        :return: The final yawing moments in newton meters, one entry per Airplane.
             Empty if finalMoments_W_Cg has not been populated.
         """
         return tuple(float(entry[2]) for entry in self._finalMoments_W_Cg)
@@ -2909,7 +2909,7 @@ class CoreUnsteadyProblem:
         Induced drag points along the wind axes' -x basis direction, so each entry is
         the negative of the corresponding finalMeanForces_W entry's x component.
 
-        :return: The final cycle averaged induced drag forces in Newtons, one entry per
+        :return: The final cycle averaged induced drag forces in newtons, one entry per
             Airplane. Empty if finalMeanForces_W has not been populated.
         """
         return tuple(float(-entry[0]) for entry in self._finalMeanForces_W)
@@ -2922,7 +2922,7 @@ class CoreUnsteadyProblem:
         Crosswind force points along the wind axes' -y basis direction, so each entry is
         the negative of the corresponding finalMeanForces_W entry's y component.
 
-        :return: The final cycle averaged crosswind forces in Newtons, one entry per
+        :return: The final cycle averaged crosswind forces in newtons, one entry per
             Airplane. Empty if finalMeanForces_W has not been populated.
         """
         return tuple(float(-entry[1]) for entry in self._finalMeanForces_W)
@@ -2935,7 +2935,7 @@ class CoreUnsteadyProblem:
         Lift points along the wind axes' -z basis direction, so each entry is the
         negative of the corresponding finalMeanForces_W entry's z component.
 
-        :return: The final cycle averaged lift forces in Newtons, one entry per
+        :return: The final cycle averaged lift forces in newtons, one entry per
             Airplane. Empty if finalMeanForces_W has not been populated.
         """
         return tuple(float(-entry[2]) for entry in self._finalMeanForces_W)
@@ -2990,7 +2990,7 @@ class CoreUnsteadyProblem:
         Rolling moment acts about the wind axes' +x basis direction, so each entry
         equals the corresponding finalMeanMoments_W_Cg entry's x component.
 
-        :return: The final cycle averaged rolling moments in Newton-meters, one entry
+        :return: The final cycle averaged rolling moments in newton meters, one entry
             per Airplane. Empty if finalMeanMoments_W_Cg has not been populated.
         """
         return tuple(float(entry[0]) for entry in self._finalMeanMoments_W_Cg)
@@ -3003,7 +3003,7 @@ class CoreUnsteadyProblem:
         Pitching moment acts about the wind axes' +y basis direction, so each entry
         equals the corresponding finalMeanMoments_W_Cg entry's y component.
 
-        :return: The final cycle averaged pitching moments in Newton-meters, one entry
+        :return: The final cycle averaged pitching moments in newton meters, one entry
             per Airplane. Empty if finalMeanMoments_W_Cg has not been populated.
         """
         return tuple(float(entry[1]) for entry in self._finalMeanMoments_W_Cg)
@@ -3016,7 +3016,7 @@ class CoreUnsteadyProblem:
         Yawing moment acts about the wind axes' +z basis direction, so each entry equals
         the corresponding finalMeanMoments_W_Cg entry's z component.
 
-        :return: The final cycle averaged yawing moments in Newton-meters, one entry per
+        :return: The final cycle averaged yawing moments in newton meters, one entry per
             Airplane. Empty if finalMeanMoments_W_Cg has not been populated.
         """
         return tuple(float(entry[2]) for entry in self._finalMeanMoments_W_Cg)

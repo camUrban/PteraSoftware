@@ -1108,7 +1108,9 @@ class TestGetScalars(unittest.TestCase):
         airplanes = output_rendering_fixtures.make_loaded_airplanes_fixture()
         assert airplanes[0].wings[0]._panels is not None
         panels = np.ravel(airplanes[0].wings[0]._panels)
-        scalars = _output_rendering.get_scalars(airplanes, "induced drag", 2.0)
+        scalars = _output_rendering.get_scalars(
+            airplanes, "induced drag", "coefficients", 2.0
+        )
         expected = [-panel.forces_W[0] / 2.0 / panel.area for panel in panels]
         npt.assert_allclose(scalars, expected)
 
@@ -1121,7 +1123,9 @@ class TestGetScalars(unittest.TestCase):
         airplanes = output_rendering_fixtures.make_loaded_airplanes_fixture()
         assert airplanes[0].wings[0]._panels is not None
         panels = np.ravel(airplanes[0].wings[0]._panels)
-        scalars = _output_rendering.get_scalars(airplanes, "crosswind force", 2.0)
+        scalars = _output_rendering.get_scalars(
+            airplanes, "crosswind force", "coefficients", 2.0
+        )
         expected = [-panel.forces_W[1] / 2.0 / panel.area for panel in panels]
         npt.assert_allclose(scalars, expected)
 
@@ -1133,7 +1137,7 @@ class TestGetScalars(unittest.TestCase):
         airplanes = output_rendering_fixtures.make_loaded_airplanes_fixture()
         assert airplanes[0].wings[0]._panels is not None
         panels = np.ravel(airplanes[0].wings[0]._panels)
-        scalars = _output_rendering.get_scalars(airplanes, "lift", 2.0)
+        scalars = _output_rendering.get_scalars(airplanes, "lift", "coefficients", 2.0)
         expected = [-panel.forces_W[2] / 2.0 / panel.area for panel in panels]
         npt.assert_allclose(scalars, expected)
 
@@ -1145,8 +1149,29 @@ class TestGetScalars(unittest.TestCase):
         """
         airplanes = output_rendering_fixtures.make_loaded_airplanes_fixture()
         self.assertEqual(
-            _output_rendering.get_scalars(airplanes, "not a load", 2.0).shape, (0,)
+            _output_rendering.get_scalars(
+                airplanes, "not a load", "coefficients", 2.0
+            ).shape,
+            (0,),
         )
+
+    def test_loads_are_forces_per_unit_area(self) -> None:
+        """Test that loads read as each Panel's force per unit area, with the same signs
+        as the coefficients and without the dynamic pressure."""
+        airplanes = output_rendering_fixtures.make_loaded_airplanes_fixture()
+        assert airplanes[0].wings[0]._panels is not None
+        panels = np.ravel(airplanes[0].wings[0]._panels)
+        for component_id, scalar_type in enumerate(
+            ("induced drag", "crosswind force", "lift")
+        ):
+            with self.subTest(scalar_type=scalar_type):
+                scalars = _output_rendering.get_scalars(
+                    airplanes, scalar_type, "loads", 2.0
+                )
+                expected = [
+                    -panel.forces_W[component_id] / panel.area for panel in panels
+                ]
+                npt.assert_allclose(scalars, expected)
 
 
 class TestChooseColorMap(unittest.TestCase):

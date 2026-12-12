@@ -4,8 +4,10 @@ UnsteadyProblems."""
 from __future__ import annotations
 
 import time
+import warnings
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -39,6 +41,22 @@ COEFFICIENT_LABELS = (
     "cMZ_W_Cg",
 )
 
+# The labels of the six loads that convergence is checked against when an analysis
+# converges on loads, in the order they are stored: the three forces (in wind axes)
+# followed by the three moments (in wind axes, relative to each Airplane's CG).
+LOAD_LABELS = (
+    "FX_W",
+    "FY_W",
+    "FZ_W",
+    "MX_W_Cg",
+    "MY_W_Cg",
+    "MZ_W_Cg",
+)
+
+# Create a sentinel for detecting use of the deprecated coefficient_mask parameter. It
+# is annotated as Any so the deprecated parameter can carry it as a default.
+UNSET: Any = object()
+
 
 @_deprecation.keyword_only(positional_only=("ref_problem",))
 def analyze_steady_convergence(
@@ -47,10 +65,12 @@ def analyze_steady_convergence(
     panel_aspect_ratio_bounds: tuple[int, int] = (4, 1),
     num_chordwise_panels_bounds: tuple[int, int] = (3, 12),
     rtol: float | int = 0.05,
-    atol: float | int = 0.001,
-    coefficient_mask: tuple[bool, bool, bool, bool, bool, bool] | None = None,
+    atol: float | int | tuple[float | int, float | int] = 0.001,
+    coefficient_mask: Any = UNSET,
     resolve_converged_solver: bool | np.bool = False,
     cache_path: str | Path | None = None,
+    loads_or_coefficients: str = "coefficients",
+    mask: tuple[bool, bool, bool, bool, bool, bool] | None = None,
 ) -> (
     tuple[
         int,
@@ -73,14 +93,18 @@ def analyze_steady_convergence(
     With each new combination of these values, the SteadyProblem is solved, and each
     Airplane's six load coefficients are stored: the three force coefficients (in wind
     axes) and the three moment coefficients (in wind axes, relative to each Airplane's
-    CG), or (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg). Then, convergence is
-    checked per coefficient between this iteration and the iterations with incrementally
-    coarser meshes in the two parameter directions (Panel aspect ratio and number of
-    chordwise Panels). A coefficient is converged in a parameter direction when its
-    absolute change from the coarser iteration is at most atol + rtol * max(abs(this),
-    abs(coarser)). A parameter direction is converged when every unmasked coefficient of
-    every Airplane is converged in that direction, so a multi- Airplane study converges
-    only once all its Airplanes have.
+    CG), or (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg). When
+    loads_or_coefficients is "loads", the analysis instead converges on each Airplane's
+    six loads: the three forces (in wind axes) and the three moments (in wind axes,
+    relative to each Airplane's CG), or (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg, MZ_W_Cg).
+    Everything below that describes a coefficient then describes a load. Then,
+    convergence is checked per coefficient between this iteration and the iterations
+    with incrementally coarser meshes in the two parameter directions (Panel aspect
+    ratio and number of chordwise Panels). A coefficient is converged in a parameter
+    direction when its absolute change from the coarser iteration is at most atol + rtol
+    * max(abs(this), abs(coarser)). A parameter direction is converged when every
+    unmasked coefficient of every Airplane is converged in that direction, so a multi-
+    Airplane study converges only once all its Airplanes have.
 
     If an iteration is converged in both parameter directions, then we exit the nested
     for loops and return the converged parameters. However, the converged parameters are
@@ -128,15 +152,19 @@ def analyze_steady_convergence(
         at most atol + rtol * max(abs(this), abs(coarser)). Set this smaller for a
         stricter convergence. Values are converted to floats internally. The default is
         0.05.
-    :param atol: A positive number (int or float) giving the absolute tolerance floor
-        for the per-coefficient convergence check. It keeps coefficients that sit near
-        zero from being held to an unreachable relative tolerance. Values are converted
-        to floats internally. The default is 0.001.
-    :param coefficient_mask: A tuple of six bools that determines which of the six load
-        coefficients (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg, in that order)
-        must converge, or None to require all six. At least one element must be True.
-        Use this to ignore coefficients that are physically irrelevant to the analysis.
-        The default is None.
+    :param atol: The absolute tolerance floor for the per-coefficient convergence check.
+        It keeps coefficients that sit near zero from being held to an unreachable
+        relative tolerance. When loads_or_coefficients is "coefficients", it must be a
+        positive number (int or float), which applies to all six load coefficients. When
+        loads_or_coefficients is "loads", it must be a tuple of two positive numbers
+        (int or float): the force tolerance, in newtons, and the moment tolerance, in
+        newton meters. Loads have no natural scale, so the default is not accepted for
+        "loads" and the tuple must always be passed. Values are converted to floats
+        internally. The default is 0.001.
+    :param coefficient_mask: A deprecated alias for mask. Passing it emits a
+        DeprecationWarning, and it will be removed in v6.0.0. It must not be passed
+        together with mask. The default is a private sentinel meaning the parameter is
+        unset.
     :param resolve_converged_solver: A bool for whether to recreate and run the solver
         at the converged parameters and return it. Because finding convergence is
         expensive, this defaults to False, in which case the returned solver is None.
@@ -144,25 +172,56 @@ def analyze_steady_convergence(
         frequently coarser than the last iteration run) and run with streamlines
         calculated, so the returned solver is ready to use. The default is False.
     :param cache_path: An optional path (a str or Path, which must end with ".json") to
-        a JSON file that caches each iteration's solved load coefficients and solve
-        time, keyed on the reference problem and the mesh parameters, together with the
-        mesh counts it resolved (the spanwise Panel and WingCrossSection counts). When
-        given, an iteration already in the cache reuses those stored coefficients and
-        counts instead of re-running the solver and re-resolving the mesh, and each new
-        iteration is written through to the file, so an interrupted or repeated study
-        reuses the work it has already done. A cached iteration reports its stored solve
-        time, so a warm run's convergence report still shows how long the converged mesh
-        took to solve. An iteration whose coefficients and counts are all cached also
-        skips building its meshed problem. The mesh counts are keyed on the absolute
-        mesh rather than a sweep index, so a later run over different bounds still
-        reuses any iteration it shares. When None, no cache is read or written. The
-        default is None.
+        a JSON file that caches each iteration's solved load coefficients, loads, and
+        solve time, keyed on the reference problem and the mesh parameters, together
+        with the mesh counts it resolved (the spanwise Panel and WingCrossSection
+        counts). When given, an iteration already in the cache reuses those stored
+        coefficients and counts instead of re-running the solver and re-resolving the
+        mesh, and each new iteration is written through to the file, so an interrupted
+        or repeated study reuses the work it has already done. A cached iteration
+        reports its stored solve time, so a warm run's convergence report still shows
+        how long the converged mesh took to solve. An iteration whose coefficients and
+        counts are all cached also skips building its meshed problem. The mesh counts
+        are keyed on the absolute mesh rather than a sweep index, so a later run over
+        different bounds still reuses any iteration it shares. Each iteration is stored
+        with both its load coefficients and its loads, so a cache written while
+        converging on one also serves an analysis that converges on the other. When
+        None, no cache is read or written. The default is None.
+    :param loads_or_coefficients: Determines what the analysis converges on. The options
+        are "coefficients", which uses each Airplane's six load coefficients, and
+        "loads", which uses each Airplane's six loads, with the forces in newtons and
+        the moments in newton meters. Loads are the better choice when the freestream
+        speed is small compared to the speed of the motion, because the load
+        coefficients then grow large and sensitive to the speed. When this is "loads",
+        atol must be a tuple. The default is "coefficients".
+    :param mask: A tuple of six bools that determines which of the six load coefficients
+        (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg, in that order) must
+        converge, or None to require all six. When loads_or_coefficients is "loads", it
+        applies to the six loads in the same order (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg,
+        MZ_W_Cg). At least one element must be True. Use this to ignore coefficients or
+        loads that are physically irrelevant to the analysis. The default is None.
     :return: A tuple of two ints and a solver, or a tuple of three Nones. In order, the
         first two elements are the converged Panel aspect ratio and the converged number
         of chordwise Panels. The third element is the converged solver if
         resolve_converged_solver is True, otherwise None. If the function could not find
         a set of converged parameters, it returns (None, None, None).
     """
+    # Coverage ignores this branch because the coefficient_mask parameter is deprecated.
+    if coefficient_mask is not UNSET:  # pragma: no cover
+        # The stack level skips this function and the keyword_only wrapper around it, so
+        # the warning is attributed to the caller.
+        warnings.warn(
+            "The coefficient_mask parameter is deprecated and will be removed in "
+            "v6.0.0. Use mask instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        if mask is not None:
+            raise ValueError(
+                "mask and the deprecated coefficient_mask cannot both be passed."
+            )
+        mask = coefficient_mask
+
     # Validate the ref_problem parameter.
     if not isinstance(ref_problem, _problems.SteadyProblem):
         raise TypeError("ref_problem must be a SteadyProblem.")
@@ -188,13 +247,21 @@ def analyze_steady_convergence(
         rtol, "rtol", min_val=0.0, min_inclusive=False
     )
 
-    # Validate the atol parameter.
-    atol = _parameter_validation.number_in_range_return_float(
-        atol, "atol", min_val=0.0, min_inclusive=False
+    # Validate the loads_or_coefficients parameter.
+    loads_or_coefficients = _parameter_validation.str_return_str(
+        loads_or_coefficients, "loads_or_coefficients"
     )
+    if loads_or_coefficients not in ("coefficients", "loads"):
+        raise ValueError(
+            'loads_or_coefficients must be "coefficients" or "loads", got '
+            f'"{loads_or_coefficients}".'
+        )
 
-    # Validate the coefficient_mask parameter.
-    coefficient_mask_array = validate_coefficient_mask(coefficient_mask)
+    # Validate the atol parameter, whose form depends on loads_or_coefficients.
+    atol_array = validate_atol(atol, loads_or_coefficients)
+
+    # Validate the mask parameter.
+    mask_array = validate_mask(mask)
 
     # Validate the resolve_converged_solver parameter.
     resolve_converged_solver = _parameter_validation.boolLike_return_bool(
@@ -217,12 +284,13 @@ def analyze_steady_convergence(
     run_start_time = time.time()
     logger.info(_logging.indent() + "Beginning convergence analysis")
 
-    # Report which load coefficients this analysis requires to converge. The swept
-    # parameters are reported by the loops below as they are reached, but the mask is
-    # otherwise invisible, which leaves a log ambiguous as to whether a case converged
-    # against all six coefficients or a subset.
+    # Report which load coefficients or loads this analysis requires to converge. The
+    # swept parameters are reported by the loops below as they are reached, but the mask
+    # is otherwise invisible, which leaves a log ambiguous as to whether a case
+    # converged against all six values or a subset.
+    labels = LOAD_LABELS if loads_or_coefficients == "loads" else COEFFICIENT_LABELS
     logger.info(_logging.indent(1) + "Converging:")
-    for label, masked_in in zip(COEFFICIENT_LABELS, coefficient_mask_array):
+    for label, masked_in in zip(labels, mask_array):
         if masked_in:
             logger.info(_logging.indent(2) + label)
 
@@ -251,9 +319,11 @@ def analyze_steady_convergence(
         (len(panel_aspect_ratios_list), len(num_chordwise_panels_list)), dtype=float
     )
 
-    # Each iteration stores the six load coefficients (cFX_W, cFY_W, cFZ_W, cMX_W_Cg,
-    # cMY_W_Cg, cMZ_W_Cg) of each Airplane, in that order, along the last axis.
-    coefficients = np.zeros(
+    # Each iteration stores the six values this analysis converges on for each Airplane,
+    # along the last axis. They are the load coefficients (cFX_W, cFY_W, cFZ_W,
+    # cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg) or the loads (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg,
+    # MZ_W_Cg), in that order.
+    values = np.zeros(
         (
             len(panel_aspect_ratios_list),
             len(num_chordwise_panels_list),
@@ -271,8 +341,8 @@ def analyze_steady_convergence(
     ref_problem_hash = _serialization.hash_object(ref_problem)
 
     # Load the JSON solve cache, or start empty when caching is disabled or the file
-    # does not yet exist. Solved coefficients are looked up from and written through to
-    # it.
+    # does not yet exist. Solved coefficients and loads are looked up from and written
+    # through to it.
     solve_cache = _convergence_cache.load_solve_cache(cache_path)
 
     # Pre-populate the in-loop memo caches from the cache file's memo section,
@@ -294,9 +364,10 @@ def analyze_steady_convergence(
         )
     )
 
-    # Persist the whole cache (solved coefficients and memos) to disk on each solve
-    # miss. The memo caches are translated back to their absolute mesh keys at write
-    # time. This is None when caching is disabled, in which case nothing is written.
+    # Persist the whole cache (solved coefficients, loads, and memos) to disk on each
+    # solve miss. The memo caches are translated back to their absolute mesh keys at
+    # write time. This is None when caching is disabled, in which case nothing is
+    # written.
     persist_cache: Callable[[], None] | None = None
     if cache_path is not None:
 
@@ -374,7 +445,7 @@ def analyze_steady_convergence(
                         num_wing_cross_sections_cache,
                     )
 
-            def solve_this_mesh() -> np.ndarray:
+            def solve_this_mesh() -> tuple[np.ndarray, np.ndarray]:
                 # A solve happens only on a solve-cache miss, and on a miss this
                 # iteration's problem is always built above.
                 assert this_problem is not None
@@ -402,10 +473,13 @@ def analyze_steady_convergence(
                 with _logging.nested(4):
                     this_solver.run(calculate_streamlines=False)
 
-                # Create and fill an ndarray with each of this iteration's Airplanes'
+                # Create and fill two ndarrays with each of this iteration's Airplanes'
                 # six load coefficients (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg,
-                # cMZ_W_Cg).
+                # cMZ_W_Cg) and six loads (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg, MZ_W_Cg).
+                # Both are stored regardless of which one this analysis converges on, so
+                # that a cached solve serves either.
                 solved_coefficients = np.zeros((len(these_airplanes), 6), dtype=float)
+                solved_loads = np.zeros((len(these_airplanes), 6), dtype=float)
 
                 for this_airplane_id, this_airplane in enumerate(these_airplanes):
                     _forceCoefficients_W = this_airplane.forceCoefficients_W
@@ -419,19 +493,35 @@ def analyze_steady_convergence(
                         _momentCoefficients_W_Cg
                     )
 
-                return solved_coefficients
+                    _forces_W = this_airplane.forces_W
+                    assert _forces_W is not None
 
-            # Reuse the cached coefficients and solve time on a hit, otherwise solve
-            # this mesh, time the solve, and store both. Either way, this_iter_time
-            # holds the time the solve took when it actually ran, so a warm run reports
-            # the converged mesh's true solve time.
-            these_coefficients, this_iter_time = _convergence_cache.cached_solve(
-                solve_cache, solve_cache_key, solve_this_mesh, persist_cache
+                    _moments_W_Cg = this_airplane.moments_W_Cg
+                    assert _moments_W_Cg is not None
+
+                    solved_loads[this_airplane_id, 0:3] = _forces_W
+                    solved_loads[this_airplane_id, 3:6] = _moments_W_Cg
+
+                return solved_coefficients, solved_loads
+
+            # Reuse the cached coefficients, loads, and solve time on a hit, otherwise
+            # solve this mesh, time the solve, and store all three. Either way,
+            # this_iter_time holds the time the solve took when it actually ran, so a
+            # warm run reports the converged mesh's true solve time.
+            these_coefficients, these_loads, this_iter_time = (
+                _convergence_cache.cached_solve(
+                    solve_cache, solve_cache_key, solve_this_mesh, persist_cache
+                )
+            )
+
+            # Select the values this analysis converges on.
+            these_values = (
+                these_loads if loads_or_coefficients == "loads" else these_coefficients
             )
 
             # Populate the ndarray that stores information from all the iterations with
             # the data from this iteration.
-            coefficients[ar_id, chord_id, :, :] = these_coefficients
+            values[ar_id, chord_id, :, :] = these_values
             iter_times[ar_id, chord_id] = this_iter_time
 
             if cached:
@@ -457,18 +547,19 @@ def analyze_steady_convergence(
             # If this isn't the first Panel aspect ratio, check convergence in the Panel
             # aspect ratio direction.
             if ar_id > 0:
-                ar_converged, ar_metrics = check_coefficient_convergence(
-                    these_coefficients,
-                    coefficients[ar_id - 1, chord_id, :, :],
+                ar_converged, ar_metrics = check_value_convergence(
+                    these_values,
+                    values[ar_id - 1, chord_id, :, :],
                     rtol,
-                    atol,
-                    coefficient_mask_array,
+                    atol_array,
+                    mask_array,
                 )
 
-                log_coefficient_metrics(
+                log_value_metrics(
                     "Panel aspect ratio convergence:",
+                    labels,
                     ar_metrics,
-                    coefficient_mask_array,
+                    mask_array,
                     3,
                 )
             else:
@@ -479,18 +570,19 @@ def analyze_steady_convergence(
             # If this isn't the first number of chordwise Panels, check convergence in
             # the number of chordwise Panels direction.
             if chord_id > 0:
-                chord_converged, chord_metrics = check_coefficient_convergence(
-                    these_coefficients,
-                    coefficients[ar_id, chord_id - 1, :, :],
+                chord_converged, chord_metrics = check_value_convergence(
+                    these_values,
+                    values[ar_id, chord_id - 1, :, :],
                     rtol,
-                    atol,
-                    coefficient_mask_array,
+                    atol_array,
+                    mask_array,
                 )
 
-                log_coefficient_metrics(
+                log_value_metrics(
                     "Number of chordwise Panels convergence:",
+                    labels,
                     chord_metrics,
-                    coefficient_mask_array,
+                    mask_array,
                     3,
                 )
             else:
@@ -695,12 +787,14 @@ def analyze_unsteady_convergence(
     panel_aspect_ratio_bounds: tuple[int, int] = (4, 1),
     num_chordwise_panels_bounds: tuple[int, int] = (3, 12),
     rtol: float | int = 0.05,
-    atol: float | int = 0.001,
-    coefficient_mask: tuple[bool, bool, bool, bool, bool, bool] | None = None,
+    atol: float | int | tuple[float | int, float | int] = 0.001,
+    coefficient_mask: Any = UNSET,
     show_solver_progress: bool | np.bool = True,
     resolve_converged_solver: bool | np.bool = False,
     cache_path: str | Path | None = None,
     force_method: str = "joukowski",
+    loads_or_coefficients: str = "coefficients",
+    mask: tuple[bool, bool, bool, bool, bool, bool] | None = None,
 ) -> (
     tuple[
         bool,
@@ -733,14 +827,18 @@ def analyze_unsteady_convergence(
     function deals with UnsteadyProblems, it considers the final load coefficients to be
     the final cycle's mean load coefficients (the signed time-average over the final
     cycle) for UnsteadyProblems with variable geometry, and the final time step's load
-    coefficients for static geometry cases. Then, convergence is checked per coefficient
-    between this iteration and the iterations with incrementally coarser meshes in all
-    four parameter directions (wake state, wake length, Panel aspect ratio, and number
-    of chordwise Panels). A coefficient is converged in a parameter direction when its
-    absolute change from the coarser iteration is at most atol + rtol * max(abs(this),
-    abs(coarser)). A parameter direction is converged when every unmasked coefficient of
-    every Airplane is converged in that direction, so a multi- Airplane study converges
-    only once all its Airplanes have.
+    coefficients for static geometry cases. When loads_or_coefficients is "loads", the
+    analysis instead converges on each Airplane's six final loads, chosen the same way:
+    the three forces (in wind axes) and the three moments (in wind axes, relative to
+    each Airplane's CG), or (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg, MZ_W_Cg). Everything
+    below that describes a coefficient then describes a load. Then, convergence is
+    checked per coefficient between this iteration and the iterations with incrementally
+    coarser meshes in all four parameter directions (wake state, wake length, Panel
+    aspect ratio, and number of chordwise Panels). A coefficient is converged in a
+    parameter direction when its absolute change from the coarser iteration is at most
+    atol + rtol * max(abs(this), abs(coarser)). A parameter direction is converged when
+    every unmasked coefficient of every Airplane is converged in that direction, so a
+    multi- Airplane study converges only once all its Airplanes have.
 
     If an iteration is converged in all four parameter directions, then we exit the
     nested for loops and return the converged parameters. However, the converged
@@ -821,15 +919,19 @@ def analyze_unsteady_convergence(
         at most atol + rtol * max(abs(this), abs(coarser)). Set this smaller for a
         stricter convergence. Values are converted to floats internally. The default is
         0.05.
-    :param atol: A positive number (int or float) giving the absolute tolerance floor
-        for the per-coefficient convergence check. It keeps coefficients that sit near
-        zero from being held to an unreachable relative tolerance. Values are converted
-        to floats internally. The default is 0.001.
-    :param coefficient_mask: A tuple of six bools that determines which of the six load
-        coefficients (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg, in that order)
-        must converge, or None to require all six. At least one element must be True.
-        Use this to ignore coefficients that are physically irrelevant to the analysis.
-        The default is None.
+    :param atol: The absolute tolerance floor for the per-coefficient convergence check.
+        It keeps coefficients that sit near zero from being held to an unreachable
+        relative tolerance. When loads_or_coefficients is "coefficients", it must be a
+        positive number (int or float), which applies to all six load coefficients. When
+        loads_or_coefficients is "loads", it must be a tuple of two positive numbers
+        (int or float): the force tolerance, in newtons, and the moment tolerance, in
+        newton meters. Loads have no natural scale, so the default is not accepted for
+        "loads" and the tuple must always be passed. Values are converted to floats
+        internally. The default is 0.001.
+    :param coefficient_mask: A deprecated alias for mask. Passing it emits a
+        DeprecationWarning, and it will be removed in v6.0.0. It must not be passed
+        together with mask. The default is a private sentinel meaning the parameter is
+        unset.
     :param show_solver_progress: Set this to True to show the TQDM progress bar during
         each run of the unsteady solver. For showing progress bars and displaying log
         statements, set up logging using the setup_logging function. It can be a bool or
@@ -841,8 +943,8 @@ def analyze_unsteady_convergence(
         frequently coarser than the last iteration run) and run with streamlines
         calculated, so the returned solver is ready to use. The default is False.
     :param cache_path: An optional path (a str or Path, which must end with ".json") to
-        a JSON file that caches each iteration's solved load coefficients and solve
-        time, keyed on the reference problem and the wake state, wake length, mesh
+        a JSON file that caches each iteration's solved load coefficients, loads, and
+        solve time, keyed on the reference problem and the wake state, wake length, mesh
         parameters, and force method, together with the mesh values it resolved (the
         spanwise Panel and WingCrossSection counts and the optimized delta_time). When
         given, an iteration already in the cache reuses those stored coefficients and
@@ -854,13 +956,33 @@ def analyze_unsteady_convergence(
         iteration whose coefficients and values are all cached also skips building its
         meshed problem, which avoids regenerating the geometry at every time step. The
         mesh values are keyed on the absolute mesh rather than a sweep index, so a later
-        run over different bounds still reuses any iteration it shares. When None, no
-        cache is read or written. The default is None.
+        run over different bounds still reuses any iteration it shares. Each iteration
+        is stored with both its load coefficients and its loads, so a cache written
+        while converging on one also serves an analysis that converges on the other.
+        When None, no cache is read or written. The default is None.
     :param force_method: The method each run of the unsteady solver uses for calculating
         aerodynamic forces. Valid options are "joukowski" which uses the Kutta Joukowski
-        theorem on each RingVortex leg, and "katz" which uses the pressure integration
+        theorem on each RingVortex leg, "katz" which uses the pressure integration
         method adapted from "Low Speed Aerodynamics" by Katz and Plotkin (Section 13.12,
-        Eq. 13.150 and 13.151). The default is "joukowski".
+        Eq. 13.150 and 13.151) with an induced drag correction that accounts for leading
+        edge suction, and "pressure" which applies the same pressure differences along
+        the Panels' normals with no such correction, neglecting leading edge suction
+        entirely. The default is "joukowski".
+    :param loads_or_coefficients: Determines what the analysis converges on. The options
+        are "coefficients", which uses each Airplane's six load coefficients, and
+        "loads", which uses each Airplane's six loads, with the forces in newtons and
+        the moments in newton meters. Loads are the better choice when the freestream
+        speed is small compared to the speed of the motion, because the load
+        coefficients then grow large and sensitive to the speed. It must be "loads" when
+        any of ref_problem's time steps has a vCg__E of 0.0, because the load
+        coefficients are undefined there. When this is "loads", atol must be a tuple.
+        The default is "coefficients".
+    :param mask: A tuple of six bools that determines which of the six load coefficients
+        (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg, in that order) must
+        converge, or None to require all six. When loads_or_coefficients is "loads", it
+        applies to the six loads in the same order (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg,
+        MZ_W_Cg). At least one element must be True. Use this to ignore coefficients or
+        loads that are physically irrelevant to the analysis. The default is None.
     :return: A tuple of one bool, three ints, and a solver, or a tuple of five Nones. In
         order, the first four elements are the converged wake state (prescribed=True and
         free=False), the converged wake length (in number of cycles for non static
@@ -870,6 +992,22 @@ def analyze_unsteady_convergence(
         function could not find a set of converged parameters, it returns (None, None,
         None, None, None).
     """
+    # Coverage ignores this branch because the coefficient_mask parameter is deprecated.
+    if coefficient_mask is not UNSET:  # pragma: no cover
+        # The stack level skips this function and the keyword_only wrapper around it, so
+        # the warning is attributed to the caller.
+        warnings.warn(
+            "The coefficient_mask parameter is deprecated and will be removed in "
+            "v6.0.0. Use mask instead.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        if mask is not None:
+            raise ValueError(
+                "mask and the deprecated coefficient_mask cannot both be passed."
+            )
+        mask = coefficient_mask
+
     # Validate the ref_problem parameter.
     if not isinstance(ref_problem, _problems.UnsteadyProblem):
         raise TypeError(
@@ -948,13 +1086,34 @@ def analyze_unsteady_convergence(
         rtol, "rtol", min_val=0.0, min_inclusive=False
     )
 
-    # Validate the atol parameter.
-    atol = _parameter_validation.number_in_range_return_float(
-        atol, "atol", min_val=0.0, min_inclusive=False
+    # Validate the loads_or_coefficients parameter.
+    loads_or_coefficients = _parameter_validation.str_return_str(
+        loads_or_coefficients, "loads_or_coefficients"
     )
+    if loads_or_coefficients not in ("coefficients", "loads"):
+        raise ValueError(
+            'loads_or_coefficients must be "coefficients" or "loads", got '
+            f'"{loads_or_coefficients}".'
+        )
 
-    # Validate the coefficient_mask parameter.
-    coefficient_mask_array = validate_coefficient_mask(coefficient_mask)
+    # Reject converging on the load coefficients when any of the reference problem's
+    # time steps has zero speed. The load coefficients are NaN there, so they could
+    # never converge.
+    if loads_or_coefficients == "coefficients" and any(
+        steady_problem.operating_point.vCg__E == 0.0
+        for steady_problem in ref_problem.steady_problems
+    ):
+        raise ValueError(
+            'loads_or_coefficients must be "loads" when any of ref_problem\'s time '
+            "steps has a vCg__E of 0.0, because the load coefficients are undefined "
+            "at zero speed."
+        )
+
+    # Validate the atol parameter, whose form depends on loads_or_coefficients.
+    atol_array = validate_atol(atol, loads_or_coefficients)
+
+    # Validate the mask parameter.
+    mask_array = validate_mask(mask)
 
     # Validate the show_solver_progress parameter.
     show_solver_progress = _parameter_validation.boolLike_return_bool(
@@ -981,20 +1140,22 @@ def analyze_unsteady_convergence(
 
     # Validate the force_method parameter.
     force_method = _parameter_validation.str_return_str(force_method, "force_method")
-    if force_method not in ("joukowski", "katz"):
+    if force_method not in ("joukowski", "katz", "pressure"):
         raise ValueError(
-            f'force_method must be "joukowski" or "katz", got "{force_method}".'
+            'force_method must be "joukowski", "katz", or "pressure", got '
+            f'"{force_method}".'
         )
 
     run_start_time = time.time()
     logger.info(_logging.indent() + "Beginning convergence analysis")
 
-    # Report which load coefficients this analysis requires to converge. The swept
-    # parameters are reported by the loops below as they are reached, but the mask is
-    # otherwise invisible, which leaves a log ambiguous as to whether a case converged
-    # against all six coefficients or a subset.
+    # Report which load coefficients or loads this analysis requires to converge. The
+    # swept parameters are reported by the loops below as they are reached, but the mask
+    # is otherwise invisible, which leaves a log ambiguous as to whether a case
+    # converged against all six values or a subset.
+    labels = LOAD_LABELS if loads_or_coefficients == "loads" else COEFFICIENT_LABELS
     logger.info(_logging.indent(1) + "Converging:")
-    for label, masked_in in zip(COEFFICIENT_LABELS, coefficient_mask_array):
+    for label, masked_in in zip(labels, mask_array):
         if masked_in:
             logger.info(_logging.indent(2) + label)
 
@@ -1048,10 +1209,11 @@ def analyze_unsteady_convergence(
         ),
         dtype=float,
     )
-    # Each iteration stores the six final load coefficients (cFX_W, cFY_W, cFZ_W,
-    # cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg) of each Airplane, in that order, along the last
-    # axis.
-    final_coefficients = np.zeros(
+    # Each iteration stores the six final values this analysis converges on for each
+    # Airplane, along the last axis. They are the final load coefficients (cFX_W, cFY_W,
+    # cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg) or the final loads (FX_W, FY_W, FZ_W,
+    # MX_W_Cg, MY_W_Cg, MZ_W_Cg), in that order.
+    final_values = np.zeros(
         (
             len(wake_list),
             len(wake_lengths_list),
@@ -1076,8 +1238,8 @@ def analyze_unsteady_convergence(
     ref_problem_hash = _serialization.hash_object(ref_problem)
 
     # Load the JSON solve cache, or start empty when caching is disabled or the file
-    # does not yet exist. Solved coefficients are looked up from and written through to
-    # it.
+    # does not yet exist. Solved coefficients and loads are looked up from and written
+    # through to it.
     solve_cache = _convergence_cache.load_solve_cache(cache_path)
 
     # Pre-populate the in-loop memo caches from the cache file's memo section,
@@ -1104,9 +1266,10 @@ def analyze_unsteady_convergence(
         num_chordwise_panels_list,
     )
 
-    # Persist the whole cache (solved coefficients and memos) to disk on each solve
-    # miss. The memo caches are translated back to their absolute mesh keys at write
-    # time. This is None when caching is disabled, in which case nothing is written.
+    # Persist the whole cache (solved coefficients, loads, and memos) to disk on each
+    # solve miss. The memo caches are translated back to their absolute mesh keys at
+    # write time. This is None when caching is disabled, in which case nothing is
+    # written.
     persist_cache: Callable[[], None] | None = None
     if cache_path is not None:
 
@@ -1217,7 +1380,7 @@ def analyze_unsteady_convergence(
                                 delta_time_cache,
                             )
 
-                    def solve_this_mesh() -> np.ndarray:
+                    def solve_this_mesh() -> tuple[np.ndarray, np.ndarray]:
                         # A solve happens only on a solve-cache miss, and on a miss this
                         # iteration's problem is always built above.
                         assert this_problem is not None
@@ -1240,17 +1403,23 @@ def analyze_unsteady_convergence(
                                 force_method=force_method,
                             )
 
-                        # Create and fill an ndarray with each of this iteration's
+                        # Create and fill two ndarrays with each of this iteration's
                         # Airplanes' six final load coefficients (cFX_W, cFY_W, cFZ_W,
-                        # cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg).
+                        # cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg) and six final loads (FX_W, FY_W,
+                        # FZ_W, MX_W_Cg, MY_W_Cg, MZ_W_Cg). Both are stored regardless
+                        # of which one this analysis converges on, so that a cached
+                        # solve serves either.
                         solved_coefficients = np.zeros(
+                            (len(ref_airplane_movements), 6), dtype=float
+                        )
+                        solved_loads = np.zeros(
                             (len(ref_airplane_movements), 6), dtype=float
                         )
 
                         for airplane_id in range(len(ref_airplane_movements)):
-                            # For static geometry, the final load coefficients are the
-                            # final time step's. For variable geometry, they are the
-                            # mean over the final cycle (the signed time-average).
+                            # For static geometry, the final load coefficients and loads
+                            # are the final time step's. For variable geometry, they are
+                            # the mean over the final cycle (the signed time-average).
                             if static:
                                 solved_coefficients[airplane_id, 0:3] = (
                                     this_problem.finalForceCoefficients_W[airplane_id]
@@ -1259,6 +1428,12 @@ def analyze_unsteady_convergence(
                                     this_problem.finalMomentCoefficients_W_Cg[
                                         airplane_id
                                     ]
+                                )
+                                solved_loads[airplane_id, 0:3] = (
+                                    this_problem.finalForces_W[airplane_id]
+                                )
+                                solved_loads[airplane_id, 3:6] = (
+                                    this_problem.finalMoments_W_Cg[airplane_id]
                                 )
                             else:
                                 solved_coefficients[airplane_id, 0:3] = (
@@ -1271,23 +1446,37 @@ def analyze_unsteady_convergence(
                                         airplane_id
                                     ]
                                 )
+                                solved_loads[airplane_id, 0:3] = (
+                                    this_problem.finalMeanForces_W[airplane_id]
+                                )
+                                solved_loads[airplane_id, 3:6] = (
+                                    this_problem.finalMeanMoments_W_Cg[airplane_id]
+                                )
 
-                        return solved_coefficients
+                        return solved_coefficients, solved_loads
 
-                    # Reuse the cached coefficients and solve time on a hit, otherwise
-                    # solve this mesh, time the solve, and store both. Either way,
-                    # this_iter_time holds the time the solve took when it actually ran,
-                    # so a warm run reports the converged mesh's true solve time.
-                    these_final_coefficients, this_iter_time = (
+                    # Reuse the cached coefficients, loads, and solve time on a hit,
+                    # otherwise solve this mesh, time the solve, and store all three.
+                    # Either way, this_iter_time holds the time the solve took when it
+                    # actually ran, so a warm run reports the converged mesh's true
+                    # solve time.
+                    these_final_coefficients, these_final_loads, this_iter_time = (
                         _convergence_cache.cached_solve(
                             solve_cache, solve_cache_key, solve_this_mesh, persist_cache
                         )
                     )
 
+                    # Select the values this analysis converges on.
+                    these_final_values = (
+                        these_final_loads
+                        if loads_or_coefficients == "loads"
+                        else these_final_coefficients
+                    )
+
                     # Populate the ndarray that stores information from all the
                     # iterations with the data from this iteration.
-                    final_coefficients[wake_id, length_id, ar_id, chord_id, :, :] = (
-                        these_final_coefficients
+                    final_values[wake_id, length_id, ar_id, chord_id, :, :] = (
+                        these_final_values
                     )
                     iter_times[wake_id, length_id, ar_id, chord_id] = this_iter_time
 
@@ -1316,20 +1505,19 @@ def analyze_unsteady_convergence(
                     # If this isn't the first wake state, check convergence in the wake
                     # state direction.
                     if wake_id > 0:
-                        wake_converged, wake_metrics = check_coefficient_convergence(
-                            these_final_coefficients,
-                            final_coefficients[
-                                wake_id - 1, length_id, ar_id, chord_id, :, :
-                            ],
+                        wake_converged, wake_metrics = check_value_convergence(
+                            these_final_values,
+                            final_values[wake_id - 1, length_id, ar_id, chord_id, :, :],
                             rtol,
-                            atol,
-                            coefficient_mask_array,
+                            atol_array,
+                            mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Wake type convergence:",
+                            labels,
                             wake_metrics,
-                            coefficient_mask_array,
+                            mask_array,
                             5,
                         )
                     else:
@@ -1340,22 +1528,19 @@ def analyze_unsteady_convergence(
                     # If this isn't the first wake length, check convergence in the wake
                     # length direction.
                     if length_id > 0:
-                        length_converged, length_metrics = (
-                            check_coefficient_convergence(
-                                these_final_coefficients,
-                                final_coefficients[
-                                    wake_id, length_id - 1, ar_id, chord_id, :, :
-                                ],
-                                rtol,
-                                atol,
-                                coefficient_mask_array,
-                            )
+                        length_converged, length_metrics = check_value_convergence(
+                            these_final_values,
+                            final_values[wake_id, length_id - 1, ar_id, chord_id, :, :],
+                            rtol,
+                            atol_array,
+                            mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Wake length convergence:",
+                            labels,
                             length_metrics,
-                            coefficient_mask_array,
+                            mask_array,
                             5,
                         )
                     else:
@@ -1366,20 +1551,19 @@ def analyze_unsteady_convergence(
                     # If this isn't the first Panel aspect ratio, check convergence in
                     # the Panel aspect ratio direction.
                     if ar_id > 0:
-                        ar_converged, ar_metrics = check_coefficient_convergence(
-                            these_final_coefficients,
-                            final_coefficients[
-                                wake_id, length_id, ar_id - 1, chord_id, :, :
-                            ],
+                        ar_converged, ar_metrics = check_value_convergence(
+                            these_final_values,
+                            final_values[wake_id, length_id, ar_id - 1, chord_id, :, :],
                             rtol,
-                            atol,
-                            coefficient_mask_array,
+                            atol_array,
+                            mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Panel aspect ratio convergence:",
+                            labels,
                             ar_metrics,
-                            coefficient_mask_array,
+                            mask_array,
                             5,
                         )
                     else:
@@ -1391,20 +1575,19 @@ def analyze_unsteady_convergence(
                     # If this isn't the first number of chordwise Panels, check
                     # convergence in the number of chordwise Panels direction.
                     if chord_id > 0:
-                        chord_converged, chord_metrics = check_coefficient_convergence(
-                            these_final_coefficients,
-                            final_coefficients[
-                                wake_id, length_id, ar_id, chord_id - 1, :, :
-                            ],
+                        chord_converged, chord_metrics = check_value_convergence(
+                            these_final_values,
+                            final_values[wake_id, length_id, ar_id, chord_id - 1, :, :],
                             rtol,
-                            atol,
-                            coefficient_mask_array,
+                            atol_array,
+                            mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Number of chordwise Panels convergence:",
+                            labels,
                             chord_metrics,
-                            coefficient_mask_array,
+                            mask_array,
                             5,
                         )
                     else:
@@ -1758,81 +1941,131 @@ def reject_unrefinable_wings(
                 )
 
 
-def validate_coefficient_mask(
-    coefficient_mask: tuple[bool, bool, bool, bool, bool, bool] | None,
+def validate_atol(
+    atol: float | int | tuple[float | int, float | int],
+    loads_or_coefficients: str,
 ) -> np.ndarray:
-    """Validates the coefficient_mask parameter shared by the convergence analysis
-    functions and returns it as an ndarray.
+    """Validates the atol parameter shared by the convergence analysis functions and
+    returns it as an ndarray holding the absolute tolerance of each of the six load
+    coefficients or loads.
 
-    :param coefficient_mask: A tuple of six bools that determines which of the six load
-        coefficients (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg) must converge,
-        or None to require all six. At least one element must be True.
+    :param atol: The absolute tolerance floor. When loads_or_coefficients is
+        "coefficients", it must be a positive number (int or float), which applies to
+        all six load coefficients. When loads_or_coefficients is "loads", it must be a
+        tuple of two positive numbers (int or float): the force tolerance, in newtons,
+        and the moment tolerance, in newton meters.
+    :param loads_or_coefficients: Whether the analysis converges on "coefficients" or
+        "loads". It must already be validated.
+    :return: A (6,) ndarray of floats representing the absolute tolerances of the three
+        force coefficients followed by the three moment coefficients, or of the three
+        forces followed by the three moments.
+    """
+    if loads_or_coefficients == "coefficients":
+        if isinstance(atol, tuple):
+            raise TypeError(
+                "atol must be a number, not a tuple, when loads_or_coefficients is "
+                '"coefficients".'
+            )
+        coefficient_atol = _parameter_validation.number_in_range_return_float(
+            atol, "atol", min_val=0.0, min_inclusive=False
+        )
+        return np.full(6, coefficient_atol, dtype=float)
+
+    if not (isinstance(atol, tuple) and len(atol) == 2):
+        raise TypeError(
+            "atol must be a tuple of two numbers (the force tolerance in newtons and "
+            "the moment tolerance in newton meters) when loads_or_coefficients is "
+            '"loads".'
+        )
+    force_atol = _parameter_validation.number_in_range_return_float(
+        atol[0], "atol[0]", min_val=0.0, min_inclusive=False
+    )
+    moment_atol = _parameter_validation.number_in_range_return_float(
+        atol[1], "atol[1]", min_val=0.0, min_inclusive=False
+    )
+    return np.array([force_atol] * 3 + [moment_atol] * 3, dtype=float)
+
+
+def validate_mask(
+    mask: tuple[bool, bool, bool, bool, bool, bool] | None,
+) -> np.ndarray:
+    """Validates the mask parameter shared by the convergence analysis functions and
+    returns it as an ndarray.
+
+    :param mask: A tuple of six bools that determines which of the six load coefficients
+        (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg) or loads (FX_W, FY_W, FZ_W,
+        MX_W_Cg, MY_W_Cg, MZ_W_Cg) must converge, or None to require all six. At least
+        one element must be True.
     :return: A (6,) ndarray of bools representing the validated mask.
     """
-    if coefficient_mask is None:
+    if mask is None:
         return np.ones(6, dtype=bool)
-    if not isinstance(coefficient_mask, tuple):
-        raise TypeError("coefficient_mask must be a tuple or None.")
-    if len(coefficient_mask) != 6:
-        raise ValueError("coefficient_mask must have exactly six elements.")
-    if not all(isinstance(element, bool) for element in coefficient_mask):
-        raise TypeError("Every element in coefficient_mask must be a bool.")
-    if not any(coefficient_mask):
-        raise ValueError("At least one element in coefficient_mask must be True.")
-    return np.array(coefficient_mask, dtype=bool)
+    if not isinstance(mask, tuple):
+        raise TypeError("mask must be a tuple or None.")
+    if len(mask) != 6:
+        raise ValueError("mask must have exactly six elements.")
+    if not all(isinstance(element, bool) for element in mask):
+        raise TypeError("Every element in mask must be a bool.")
+    if not any(mask):
+        raise ValueError("At least one element in mask must be True.")
+    return np.array(mask, dtype=bool)
 
 
-def check_coefficient_convergence(
-    these_coefficients: np.ndarray,
-    coarser_coefficients: np.ndarray,
+def check_value_convergence(
+    these_values: np.ndarray,
+    coarser_values: np.ndarray,
     rtol: float,
-    atol: float,
-    coefficient_mask: np.ndarray,
+    atol: np.ndarray,
+    mask: np.ndarray,
 ) -> tuple[bool, np.ndarray]:
-    """Checks per-coefficient convergence between an iteration's load coefficients and
-    those of an incrementally coarser iteration.
+    """Checks per-value convergence between an iteration's values and those of an
+    incrementally coarser iteration.
 
-    For each of the six load coefficients of each Airplane, the error is the absolute
-    difference between this iteration's coefficient and the coarser iteration's, and the
-    tolerance is atol + rtol * max(abs(this), abs(coarser)). A coefficient is converged
-    when its error is less than or equal to its tolerance. The iteration is converged
-    only when every unmasked coefficient of every Airplane has converged, so a multi-
-    Airplane study converges only once all its Airplanes have.
+    The values are whichever the analysis converges on: each Airplane's six load
+    coefficients or its six loads.
+
+    For each of the six values of each Airplane, the error is the absolute difference
+    between this iteration's value and the coarser iteration's, and the tolerance is
+    atol + rtol * max(abs(this), abs(coarser)), using that value's own atol. A value is
+    converged when its error is less than or equal to its tolerance. The iteration is
+    converged only when every unmasked value of every Airplane has converged, so a
+    multi-Airplane study converges only once all its Airplanes have.
 
     A convergence metric accompanies the result for logging. It is a percentage that is
-    100.0 when a coefficient has converged and falls toward 0.0 as its error grows past
-    its tolerance, so a lower metric means a coefficient is further from converging.
-    Each coefficient's metric is minimized across the Airplanes, so a multi-Airplane
-    study reports each coefficient's furthest-from-converged value.
+    100.0 when a value has converged and falls toward 0.0 as its error grows past its
+    tolerance, so a lower metric means a value is further from converging. Each value's
+    metric is minimized across the Airplanes, so a multi-Airplane study reports each
+    value's furthest-from-converged metric.
 
-    :param these_coefficients: A (M,6) ndarray of floats, where M is the number of
-        Airplanes, of this iteration's six load coefficients for each Airplane: the
-        three force coefficients (in wind axes) and the three moment coefficients (in
-        wind axes, relative to each Airplane's CG), or (cFX_W, cFY_W, cFZ_W, cMX_W_Cg,
-        cMY_W_Cg, cMZ_W_Cg).
-    :param coarser_coefficients: A (M,6) ndarray of floats, of the same shape, of the
-        incrementally coarser iteration's six load coefficients for each Airplane.
+    :param these_values: A (M,6) ndarray of floats, where M is the number of Airplanes,
+        of this iteration's six values for each Airplane. They are the three force
+        coefficients (in wind axes) and the three moment coefficients (in wind axes,
+        relative to each Airplane's CG), or (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg,
+        cMZ_W_Cg). For an analysis that converges on loads, they are instead the three
+        forces (in wind axes) and the three moments (in wind axes, relative to each
+        Airplane's CG), or (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg, MZ_W_Cg).
+    :param coarser_values: A (M,6) ndarray of floats, of the same shape, of the
+        incrementally coarser iteration's six values for each Airplane.
     :param rtol: The relative tolerance. It must be a positive float.
-    :param atol: The absolute tolerance floor for coefficients near zero. It must be a
-        positive float.
-    :param coefficient_mask: A (6,) ndarray of bools that determines which of the six
-        load coefficients must converge. At least one element is True.
+    :param atol: A (6,) ndarray of floats representing each of the six values' absolute
+        tolerance floor, which applies when the value is near zero, as returned by
+        validate_atol. Every element must be positive.
+    :param mask: A (6,) ndarray of bools that determines which of the six values must
+        converge, as returned by validate_mask. At least one element is True.
     :return: A tuple of a bool and a (6,) ndarray of floats. In order, whether every
-        unmasked coefficient of every Airplane has converged, and each of the six load
-        coefficients' convergence metrics (percentages), minimized across the Airplanes.
-        The metrics of every coefficient are returned, including the masked-out ones,
-        which do not gate convergence.
+        unmasked value of every Airplane has converged, and each of the six values'
+        convergence metrics (percentages), minimized across the Airplanes. The metrics
+        of every value are returned, including the masked-out ones, which do not gate
+        convergence.
     """
-    errors = np.abs(these_coefficients - coarser_coefficients)
-    tolerances = atol + rtol * np.maximum(
-        np.abs(these_coefficients), np.abs(coarser_coefficients)
-    )
+    errors = np.abs(these_values - coarser_values)
+    tolerances = atol + rtol * np.maximum(np.abs(these_values), np.abs(coarser_values))
     converged = errors <= tolerances
 
-    all_converged = bool(np.all(converged[:, coefficient_mask]))
+    all_converged = bool(np.all(converged[:, mask]))
 
-    # The metric is 100.0 for a converged coefficient (including one with zero error)
-    # and falls toward 0.0 as the error grows past its tolerance.
+    # The metric is 100.0 for a converged value (including one with zero error) and
+    # falls toward 0.0 as the error grows past its tolerance.
     with np.errstate(divide="ignore", invalid="ignore"):
         metrics = np.where(
             errors == 0.0,
@@ -1840,39 +2073,39 @@ def check_coefficient_convergence(
             100.0 * np.minimum(1.0, tolerances / errors),
         )
 
-    # Aggregate each coefficient's metric across the Airplanes by its minimum, so a
-    # multi-Airplane study reports each coefficient's furthest-from-converged value.
-    coefficient_metrics = np.min(metrics, axis=0)
+    # Aggregate each value's metric across the Airplanes by its minimum, so a
+    # multi-Airplane study reports each value's furthest-from-converged metric.
+    value_metrics = np.min(metrics, axis=0)
 
-    return all_converged, coefficient_metrics
+    return all_converged, value_metrics
 
 
-def log_coefficient_metrics(
+def log_value_metrics(
     header: str,
-    coefficient_metrics: np.ndarray,
-    coefficient_mask: np.ndarray,
+    labels: tuple[str, ...],
+    value_metrics: np.ndarray,
+    mask: np.ndarray,
     levels: int,
 ) -> None:
-    """Logs one convergence direction's per-coefficient convergence metrics.
+    """Logs one convergence direction's per-value convergence metrics.
 
-    The header is logged first, then each unmasked load coefficient's metric on its own
-    line, one level deeper. The masked-out coefficients do not gate convergence, so they
-    are skipped.
+    The header is logged first, then each unmasked value's metric on its own line, one
+    level deeper. The masked-out values do not gate convergence, so they are skipped.
 
     :param header: The message introducing the direction, for example "Panel aspect
         ratio convergence:".
-    :param coefficient_metrics: A (6,) ndarray of floats of each load coefficient's
-        convergence metric (percentage), as returned by check_coefficient_convergence.
-    :param coefficient_mask: A (6,) ndarray of bools that determines which of the six
-        load coefficients must converge.
+    :param labels: A tuple of six strs holding the label logged with each metric, which
+        is COEFFICIENT_LABELS or LOAD_LABELS.
+    :param value_metrics: A (6,) ndarray of floats of each value's convergence metric
+        (percentage), as returned by check_value_convergence.
+    :param mask: A (6,) ndarray of bools that determines which of the six values must
+        converge.
     :param levels: The number of levels to indent the header beyond the current nesting
         level. It must be a non negative int.
     :return: None
     """
     logger.info(_logging.indent(levels) + header)
-    for label, metric, masked_in in zip(
-        COEFFICIENT_LABELS, coefficient_metrics, coefficient_mask
-    ):
+    for label, metric, masked_in in zip(labels, value_metrics, mask):
         if masked_in:
             logger.info(
                 _logging.indent(levels + 1) + label + ": " + f"{metric:#.4G}" + "%"

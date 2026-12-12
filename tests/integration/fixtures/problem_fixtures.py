@@ -212,14 +212,21 @@ def make_edge_defined_non_static_unsteady_validation_problem() -> ps.UnsteadyPro
     return edge_defined_non_static_unsteady_validation_problem
 
 
-def make_unsteady_validation_problem_with_variable_geometry() -> ps.UnsteadyProblem:
+def make_unsteady_validation_problem_with_variable_geometry(
+    zero_speed: bool = False,
+) -> ps.UnsteadyProblem:
     """This function creates an UnsteadyProblem with variable geometry to be used as a
     fixture.
 
+    :param zero_speed: bool Whether the UnsteadyProblem's OperatingPoints have zero
+        speed, which models the Airplane moving its Wing while its CG is at rest. The
+        default is False.
     :return unsteady_validation_problem: UnsteadyProblem This is the UnsteadyProblem
         fixture.
     """
-    unsteady_validation_movement = movement_fixtures.make_variable_validation_movement()
+    unsteady_validation_movement = movement_fixtures.make_variable_validation_movement(
+        zero_speed=zero_speed
+    )
 
     unsteady_validation_problem = ps.UnsteadyProblem(
         movement=unsteady_validation_movement
@@ -391,7 +398,9 @@ def make_simple_glider_free_flight_problem(
     return simple_glider_free_flight_problem
 
 
-def make_flapping_free_flight_problem() -> ps.FreeFlightUnsteadyProblem:
+def make_flapping_free_flight_problem(
+    from_rest: bool = False,
+) -> ps.FreeFlightUnsteadyProblem:
     """This function creates the flapping-wing FreeFlightUnsteadyProblem to be used as a
     fixture.
 
@@ -402,11 +411,13 @@ def make_flapping_free_flight_problem() -> ps.FreeFlightUnsteadyProblem:
     terms are the body-axes products of inertia. No external loads are applied, so the
     airplane is driven only by its flapping aerodynamics, gravity, and inertia.
 
+    :param from_rest: bool Whether the airplane starts level with zero speed instead of
+        at its initial flight speed. The default is False.
     :return flapping_free_flight_problem: FreeFlightUnsteadyProblem This is the
         flapping-wing FreeFlightUnsteadyProblem fixture.
     """
     flapping_free_flight_movement = (
-        movement_fixtures.make_flapping_free_flight_movement()
+        movement_fixtures.make_flapping_free_flight_movement(from_rest=from_rest)
     )
 
     # Derive the mass from the airplane's weight and gravitational field so that the

@@ -48,7 +48,7 @@ VALIDATION_VELOCITY = 2.9
 # into the wind axes.
 VALIDATION_ALPHA = 0
 
-# Set the given flapping frequency in Hertz.
+# Set the given flapping frequency in hertz.
 VALIDATION_FLAPPING_FREQUENCY = 3.3
 
 # This wing planform has a rounded tip so the outermost WingCrossSection needs to be
@@ -545,7 +545,7 @@ exp_green_leading_point_pressures_norm = np.interp(
     exp_green_leading_point_pressures[:, 1],
 )
 
-# Find the normal force time history on each of the experimental panels in Newtons.
+# Find the normal force time history on each of the experimental panels in newtons.
 exp_blue_trailing_normal_forces = (
     248.84 * exp_blue_trailing_point_pressures_norm * BLUE_TRAILING_AREA
 )

@@ -108,7 +108,7 @@ class TestUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
     def test_run_rejects_invalid_force_method_strings(self) -> None:
         """Test that run raises ValueError for invalid force_method strings."""
         solver = solver_fixtures.make_unsteady_ring_solver_fixture()
-        invalid_values = ["invalid", "JOUKOWSKI", "Katz", "both", ""]
+        invalid_values = ["invalid", "JOUKOWSKI", "Katz", "Pressure", "both", ""]
         for invalid in invalid_values:
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):
@@ -129,6 +129,16 @@ class TestUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
             with self.subTest(invalid=invalid):
                 with self.assertRaises(TypeError):
                     solver.run(force_method=invalid, show_progress=False)
+
+    def test_run_rejects_prescribed_wake_at_zero_speed(self) -> None:
+        """Test that run raises ValueError for a prescribed wake when a time step's
+        operating point has a vCg__E of 0.0, where there is no freestream to move the
+        wake."""
+        solver = ps.UnsteadyRingVortexLatticeMethodSolver(
+            unsteady_problem=problem_fixtures.make_zero_speed_unsteady_problem_fixture()
+        )
+        with self.assertRaises(ValueError):
+            solver.run(prescribed_wake=True, show_progress=False)
 
 
 class TestUnsteadyRingVortexLatticeMethodSolverWakeCoreRadii(unittest.TestCase):

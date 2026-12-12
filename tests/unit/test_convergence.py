@@ -161,9 +161,8 @@ class TestValidateMask(unittest.TestCase):
             _convergence.validate_mask((False,) * 6)
 
 
-class TestCheckCoefficientConvergence(unittest.TestCase):
-    """This class contains methods for testing
-    convergence.check_coefficient_convergence."""
+class TestCheckValueConvergence(unittest.TestCase):
+    """This class contains methods for testing convergence.check_value_convergence."""
 
     def setUp(self) -> None:
         """Set up a full mask and the tolerances used across the tests.
@@ -177,7 +176,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
     def test_identical_coefficients_converge(self) -> None:
         """Test that identical coefficients converge with perfect metrics."""
         these = np.array([[1.0, 0.0, 2.0, 0.1, 0.0, 0.05]])
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, these.copy(), self.rtol, self.atol, self.mask
         )
         self.assertTrue(converged)
@@ -190,7 +189,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         coarser = np.array([[1.0, 0.0, 2.0, 0.1, 0.0, 0.05]])
         these = coarser.copy()
         these[0, 2] = 2.5
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, self.mask
         )
         self.assertFalse(converged)
@@ -204,7 +203,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         these = coarser.copy()
         these[0, 2] = 2.5
         mask = np.array([True, True, False, True, True, True], dtype=bool)
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, mask
         )
         self.assertTrue(converged)
@@ -216,7 +215,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         these = np.zeros((1, 6), dtype=float)
         coarser = np.zeros((1, 6), dtype=float)
         coarser[0, 0] = 0.5 * self.atol[0]
-        converged, _ = _convergence.check_coefficient_convergence(
+        converged, _ = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, self.mask
         )
         self.assertTrue(converged)
@@ -230,14 +229,14 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
 
         force_change = np.zeros((1, 6), dtype=float)
         force_change[0, 0] = 0.5
-        converged, _ = _convergence.check_coefficient_convergence(
+        converged, _ = _convergence.check_value_convergence(
             these, force_change, self.rtol, atol, self.mask
         )
         self.assertTrue(converged)
 
         moment_change = np.zeros((1, 6), dtype=float)
         moment_change[0, 3] = 0.5
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, moment_change, self.rtol, atol, self.mask
         )
         self.assertFalse(converged)
@@ -254,7 +253,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         )
         these = coarser.copy()
         these[1, 0] = 2.0
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, self.mask
         )
         self.assertFalse(converged)
@@ -263,7 +262,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
     def test_returns_bool_and_metrics_array(self) -> None:
         """Test that the result is a bool and a (6,) ndarray of floats."""
         these = np.array([[1.0, 0.0, 2.0, 0.1, 0.0, 0.05]])
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, these.copy(), self.rtol, self.atol, self.mask
         )
         self.assertIsInstance(converged, bool)

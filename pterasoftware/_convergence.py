@@ -547,7 +547,7 @@ def analyze_steady_convergence(
             # If this isn't the first Panel aspect ratio, check convergence in the Panel
             # aspect ratio direction.
             if ar_id > 0:
-                ar_converged, ar_metrics = check_coefficient_convergence(
+                ar_converged, ar_metrics = check_value_convergence(
                     these_values,
                     values[ar_id - 1, chord_id, :, :],
                     rtol,
@@ -555,7 +555,7 @@ def analyze_steady_convergence(
                     mask_array,
                 )
 
-                log_coefficient_metrics(
+                log_value_metrics(
                     "Panel aspect ratio convergence:",
                     labels,
                     ar_metrics,
@@ -570,7 +570,7 @@ def analyze_steady_convergence(
             # If this isn't the first number of chordwise Panels, check convergence in
             # the number of chordwise Panels direction.
             if chord_id > 0:
-                chord_converged, chord_metrics = check_coefficient_convergence(
+                chord_converged, chord_metrics = check_value_convergence(
                     these_values,
                     values[ar_id, chord_id - 1, :, :],
                     rtol,
@@ -578,7 +578,7 @@ def analyze_steady_convergence(
                     mask_array,
                 )
 
-                log_coefficient_metrics(
+                log_value_metrics(
                     "Number of chordwise Panels convergence:",
                     labels,
                     chord_metrics,
@@ -1490,7 +1490,7 @@ def analyze_unsteady_convergence(
                     # If this isn't the first wake state, check convergence in the wake
                     # state direction.
                     if wake_id > 0:
-                        wake_converged, wake_metrics = check_coefficient_convergence(
+                        wake_converged, wake_metrics = check_value_convergence(
                             these_final_values,
                             final_values[wake_id - 1, length_id, ar_id, chord_id, :, :],
                             rtol,
@@ -1498,7 +1498,7 @@ def analyze_unsteady_convergence(
                             mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Wake type convergence:",
                             labels,
                             wake_metrics,
@@ -1513,19 +1513,15 @@ def analyze_unsteady_convergence(
                     # If this isn't the first wake length, check convergence in the wake
                     # length direction.
                     if length_id > 0:
-                        length_converged, length_metrics = (
-                            check_coefficient_convergence(
-                                these_final_values,
-                                final_values[
-                                    wake_id, length_id - 1, ar_id, chord_id, :, :
-                                ],
-                                rtol,
-                                atol_array,
-                                mask_array,
-                            )
+                        length_converged, length_metrics = check_value_convergence(
+                            these_final_values,
+                            final_values[wake_id, length_id - 1, ar_id, chord_id, :, :],
+                            rtol,
+                            atol_array,
+                            mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Wake length convergence:",
                             labels,
                             length_metrics,
@@ -1540,7 +1536,7 @@ def analyze_unsteady_convergence(
                     # If this isn't the first Panel aspect ratio, check convergence in
                     # the Panel aspect ratio direction.
                     if ar_id > 0:
-                        ar_converged, ar_metrics = check_coefficient_convergence(
+                        ar_converged, ar_metrics = check_value_convergence(
                             these_final_values,
                             final_values[wake_id, length_id, ar_id - 1, chord_id, :, :],
                             rtol,
@@ -1548,7 +1544,7 @@ def analyze_unsteady_convergence(
                             mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Panel aspect ratio convergence:",
                             labels,
                             ar_metrics,
@@ -1564,7 +1560,7 @@ def analyze_unsteady_convergence(
                     # If this isn't the first number of chordwise Panels, check
                     # convergence in the number of chordwise Panels direction.
                     if chord_id > 0:
-                        chord_converged, chord_metrics = check_coefficient_convergence(
+                        chord_converged, chord_metrics = check_value_convergence(
                             these_final_values,
                             final_values[wake_id, length_id, ar_id, chord_id - 1, :, :],
                             rtol,
@@ -1572,7 +1568,7 @@ def analyze_unsteady_convergence(
                             mask_array,
                         )
 
-                        log_coefficient_metrics(
+                        log_value_metrics(
                             "Number of chordwise Panels convergence:",
                             labels,
                             chord_metrics,
@@ -2000,62 +1996,61 @@ def validate_mask(
     return np.array(mask, dtype=bool)
 
 
-def check_coefficient_convergence(
-    these_coefficients: np.ndarray,
-    coarser_coefficients: np.ndarray,
+def check_value_convergence(
+    these_values: np.ndarray,
+    coarser_values: np.ndarray,
     rtol: float,
     atol: np.ndarray,
-    coefficient_mask: np.ndarray,
+    mask: np.ndarray,
 ) -> tuple[bool, np.ndarray]:
-    """Checks per-coefficient convergence between an iteration's load coefficients and
-    those of an incrementally coarser iteration.
+    """Checks per-value convergence between an iteration's values and those of an
+    incrementally coarser iteration.
 
-    An analysis that converges on loads passes its loads in place of the load
-    coefficients, and everything below applies to them in the same way.
+    The values are whichever the analysis converges on: each Airplane's six load
+    coefficients or its six loads.
 
-    For each of the six load coefficients of each Airplane, the error is the absolute
-    difference between this iteration's coefficient and the coarser iteration's, and the
-    tolerance is atol + rtol * max(abs(this), abs(coarser)), using that coefficient's
-    own atol. A coefficient is converged when its error is less than or equal to its
-    tolerance. The iteration is converged only when every unmasked coefficient of every
-    Airplane has converged, so a multi- Airplane study converges only once all its
-    Airplanes have.
+    For each of the six values of each Airplane, the error is the absolute difference
+    between this iteration's value and the coarser iteration's, and the tolerance is
+    atol + rtol * max(abs(this), abs(coarser)), using that value's own atol. A value is
+    converged when its error is less than or equal to its tolerance. The iteration is
+    converged only when every unmasked value of every Airplane has converged, so a
+    multi-Airplane study converges only once all its Airplanes have.
 
     A convergence metric accompanies the result for logging. It is a percentage that is
-    100.0 when a coefficient has converged and falls toward 0.0 as its error grows past
-    its tolerance, so a lower metric means a coefficient is further from converging.
-    Each coefficient's metric is minimized across the Airplanes, so a multi-Airplane
-    study reports each coefficient's furthest-from-converged value.
+    100.0 when a value has converged and falls toward 0.0 as its error grows past its
+    tolerance, so a lower metric means a value is further from converging. Each value's
+    metric is minimized across the Airplanes, so a multi-Airplane study reports each
+    value's furthest-from-converged metric.
 
-    :param these_coefficients: A (M,6) ndarray of floats, where M is the number of
-        Airplanes, of this iteration's six load coefficients for each Airplane: the
-        three force coefficients (in wind axes) and the three moment coefficients (in
-        wind axes, relative to each Airplane's CG), or (cFX_W, cFY_W, cFZ_W, cMX_W_Cg,
-        cMY_W_Cg, cMZ_W_Cg).
-    :param coarser_coefficients: A (M,6) ndarray of floats, of the same shape, of the
-        incrementally coarser iteration's six load coefficients for each Airplane.
+    :param these_values: A (M,6) ndarray of floats, where M is the number of Airplanes,
+        of this iteration's six values for each Airplane. They are the three force
+        coefficients (in wind axes) and the three moment coefficients (in wind axes,
+        relative to each Airplane's CG), or (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg,
+        cMZ_W_Cg). For an analysis that converges on loads, they are instead the three
+        forces (in wind axes) and the three moments (in wind axes, relative to each
+        Airplane's CG), or (FX_W, FY_W, FZ_W, MX_W_Cg, MY_W_Cg, MZ_W_Cg).
+    :param coarser_values: A (M,6) ndarray of floats, of the same shape, of the
+        incrementally coarser iteration's six values for each Airplane.
     :param rtol: The relative tolerance. It must be a positive float.
-    :param atol: A (6,) ndarray of floats representing each of the six load
-        coefficients' absolute tolerance floor, which applies when the coefficient is
-        near zero, as returned by validate_atol. Every element must be positive.
-    :param coefficient_mask: A (6,) ndarray of bools that determines which of the six
-        load coefficients must converge. At least one element is True.
+    :param atol: A (6,) ndarray of floats representing each of the six values' absolute
+        tolerance floor, which applies when the value is near zero, as returned by
+        validate_atol. Every element must be positive.
+    :param mask: A (6,) ndarray of bools that determines which of the six values must
+        converge, as returned by validate_mask. At least one element is True.
     :return: A tuple of a bool and a (6,) ndarray of floats. In order, whether every
-        unmasked coefficient of every Airplane has converged, and each of the six load
-        coefficients' convergence metrics (percentages), minimized across the Airplanes.
-        The metrics of every coefficient are returned, including the masked-out ones,
-        which do not gate convergence.
+        unmasked value of every Airplane has converged, and each of the six values'
+        convergence metrics (percentages), minimized across the Airplanes. The metrics
+        of every value are returned, including the masked-out ones, which do not gate
+        convergence.
     """
-    errors = np.abs(these_coefficients - coarser_coefficients)
-    tolerances = atol + rtol * np.maximum(
-        np.abs(these_coefficients), np.abs(coarser_coefficients)
-    )
+    errors = np.abs(these_values - coarser_values)
+    tolerances = atol + rtol * np.maximum(np.abs(these_values), np.abs(coarser_values))
     converged = errors <= tolerances
 
-    all_converged = bool(np.all(converged[:, coefficient_mask]))
+    all_converged = bool(np.all(converged[:, mask]))
 
-    # The metric is 100.0 for a converged coefficient (including one with zero error)
-    # and falls toward 0.0 as the error grows past its tolerance.
+    # The metric is 100.0 for a converged value (including one with zero error) and
+    # falls toward 0.0 as the error grows past its tolerance.
     with np.errstate(divide="ignore", invalid="ignore"):
         metrics = np.where(
             errors == 0.0,
@@ -2063,41 +2058,39 @@ def check_coefficient_convergence(
             100.0 * np.minimum(1.0, tolerances / errors),
         )
 
-    # Aggregate each coefficient's metric across the Airplanes by its minimum, so a
-    # multi-Airplane study reports each coefficient's furthest-from-converged value.
-    coefficient_metrics = np.min(metrics, axis=0)
+    # Aggregate each value's metric across the Airplanes by its minimum, so a
+    # multi-Airplane study reports each value's furthest-from-converged metric.
+    value_metrics = np.min(metrics, axis=0)
 
-    return all_converged, coefficient_metrics
+    return all_converged, value_metrics
 
 
-def log_coefficient_metrics(
+def log_value_metrics(
     header: str,
     labels: tuple[str, ...],
-    coefficient_metrics: np.ndarray,
-    coefficient_mask: np.ndarray,
+    value_metrics: np.ndarray,
+    mask: np.ndarray,
     levels: int,
 ) -> None:
-    """Logs one convergence direction's per-coefficient convergence metrics.
+    """Logs one convergence direction's per-value convergence metrics.
 
-    The header is logged first, then each unmasked load coefficient's metric on its own
-    line, one level deeper. The masked-out coefficients do not gate convergence, so they
-    are skipped. An analysis that converges on loads passes its loads' labels and
-    metrics in place of the load coefficients'.
+    The header is logged first, then each unmasked value's metric on its own line, one
+    level deeper. The masked-out values do not gate convergence, so they are skipped.
 
     :param header: The message introducing the direction, for example "Panel aspect
         ratio convergence:".
     :param labels: A tuple of six strs holding the label logged with each metric, which
         is COEFFICIENT_LABELS or LOAD_LABELS.
-    :param coefficient_metrics: A (6,) ndarray of floats of each load coefficient's
-        convergence metric (percentage), as returned by check_coefficient_convergence.
-    :param coefficient_mask: A (6,) ndarray of bools that determines which of the six
-        load coefficients must converge.
+    :param value_metrics: A (6,) ndarray of floats of each value's convergence metric
+        (percentage), as returned by check_value_convergence.
+    :param mask: A (6,) ndarray of bools that determines which of the six values must
+        converge.
     :param levels: The number of levels to indent the header beyond the current nesting
         level. It must be a non negative int.
     :return: None
     """
     logger.info(_logging.indent(levels) + header)
-    for label, metric, masked_in in zip(labels, coefficient_metrics, coefficient_mask):
+    for label, metric, masked_in in zip(labels, value_metrics, mask):
         if masked_in:
             logger.info(
                 _logging.indent(levels + 1) + label + ": " + f"{metric:#.4G}" + "%"

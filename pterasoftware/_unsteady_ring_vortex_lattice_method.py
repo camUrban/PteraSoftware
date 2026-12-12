@@ -2112,10 +2112,14 @@ class UnsteadyRingVortexLatticeMethodSolver:
         chordwise_vorticity_densities = self._calculate_chordwise_vorticity_densities()
         spanwise_vorticity_densities = self._calculate_spanwise_vorticity_densities()
 
-        # Calculate the apparent velocity due to prescribed motion at each Panel's
-        # collocation point.
-        stackMovementVelocityCpp_GP1__E = self._calculate_current_movement_velocities(
-            self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+        # Calculate the apparent velocity at each Panel's collocation point due to any
+        # motion defined in Movement and, for solvers that model body rotation, due to
+        # the body angular rate (omega cross r).
+        stackApparentVelocityCpp_GP1__E = self._apply_body_rate(
+            self._stackCpp_GP1_CgP1,
+            self._calculate_current_movement_velocities(
+                self._stackCpp_GP1_CgP1, self._stackLastCpp_GP1_CgP1
+            ),
         )
 
         # Calculate the velocity at the Panel collocation points, which feeds the
@@ -2135,7 +2139,7 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 bound_singularity_counts=bound_singularity_counts,
                 wake_singularity_counts=wake_singularity_counts,
             )
-            + stackMovementVelocityCpp_GP1__E
+            + stackApparentVelocityCpp_GP1__E
         )
 
         # Calculate the chordwise velocity component.
@@ -2171,10 +2175,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         # === Induced Drag Correction (Lambert 2015, Eq. 2.13 to 2.16) ===
 
         # Build the decomposition's flow directions from the kinematic velocity (the
-        # freestream plus any apparent velocity due to prescribed motion, excluding
-        # induced velocities), matching Lambert's U_hat^m.
+        # freestream plus any apparent velocity due to prescribed motion and body
+        # rotation, excluding induced velocities), matching Lambert's U_hat^m.
         stackKinematicVelocityCpp_GP1__E = (
-            self._currentVInf_GP1__E + stackMovementVelocityCpp_GP1__E
+            self._currentVInf_GP1__E + stackApparentVelocityCpp_GP1__E
         )
         (
             stackFlowUnitVectors_GP1,

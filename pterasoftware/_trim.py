@@ -601,9 +601,12 @@ def analyze_unsteady_trim(
         a numpy bool and will be converted internally to a bool. The default is True.
     :param force_method: The method each run of the unsteady solver uses for calculating
         aerodynamic forces. Valid options are "joukowski" which uses the Kutta Joukowski
-        theorem on each RingVortex leg, and "katz" which uses the pressure integration
+        theorem on each RingVortex leg, "katz" which uses the pressure integration
         method adapted from "Low Speed Aerodynamics" by Katz and Plotkin (Section 13.12,
-        Eq. 13.150 and 13.151). The default is "joukowski".
+        Eq. 13.150 and 13.151) with an induced drag correction that accounts for leading
+        edge suction, and "pressure" which applies the same pressure differences along
+        the Panels' normals with no such correction, neglecting leading edge suction
+        entirely. The default is "joukowski".
     :return: A tuple of four floats representing the trimmed parameters found. In order,
         they are: vCg__E (in meters per second), alpha (in degrees), beta (in degrees),
         and externalFX_W (in Newtons). If no trim condition was found, it will instead
@@ -717,9 +720,10 @@ def analyze_unsteady_trim(
 
     # Validate the force_method parameter.
     force_method = _parameter_validation.str_return_str(force_method, "force_method")
-    if force_method not in ("joukowski", "katz"):
+    if force_method not in ("joukowski", "katz", "pressure"):
         raise ValueError(
-            f'force_method must be "joukowski" or "katz", got "{force_method}".'
+            'force_method must be "joukowski", "katz", or "pressure", got '
+            f'"{force_method}".'
         )
 
     base_operating_point = (

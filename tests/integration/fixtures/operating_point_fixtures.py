@@ -14,6 +14,20 @@ def make_validation_operating_point() -> ps.OperatingPoint:
     return operating_point_fixture
 
 
+def make_zero_speed_validation_operating_point() -> ps.OperatingPoint:
+    """This method makes an OperatingPoint with zero speed for use in tests of an
+    Airplane whose CG is at rest.
+
+    The angle of attack and the sideslip angle are both 0.0, which zero speed requires.
+
+    :return operating_point_fixture: OperatingPoint This is an OperatingPoint fixture.
+    """
+    operating_point_fixture = ps.OperatingPoint(
+        rho=1.225, vCg__E=0.0, alpha=0.0, beta=0.0, externalFX_W=0.0, nu=14.61e-6
+    )
+    return operating_point_fixture
+
+
 def make_xflr5_validation_operating_point() -> ps.OperatingPoint:
     """This method makes an OperatingPoint matching the flow conditions of the XFLR5
     cases that the solvers' outputs are compared against.
@@ -114,6 +128,28 @@ def make_flapping_free_flight_operating_point() -> ps.OperatingPoint:
         alpha=3.3,
         beta=0.0,
         angles_E_to_BP1_izyx=(0.0, 3.3, 0.0),
+        g_E=(0.0, 0.0, 9.80665),
+    )
+    return operating_point_fixture
+
+
+def make_flapping_free_flight_from_rest_operating_point() -> ps.OperatingPoint:
+    """This function creates the initial OperatingPoint for the flapping-wing free
+    flight test that starts from rest.
+
+    The airplane starts level with zero speed, so the angle of attack and the sideslip
+    angle are both 0.0, which zero speed requires. No external thrust is applied. In
+    free flight the airplane is driven only by its flapping aerodynamics and gravity.
+
+    :return operating_point_fixture: OperatingPoint This is the flapping-wing
+        OperatingPoint fixture that starts from rest.
+    """
+    operating_point_fixture = ps.OperatingPoint(
+        rho=1.225,
+        vCg__E=0.0,
+        alpha=0.0,
+        beta=0.0,
+        angles_E_to_BP1_izyx=(0.0, 0.0, 0.0),
         g_E=(0.0, 0.0, 9.80665),
     )
     return operating_point_fixture

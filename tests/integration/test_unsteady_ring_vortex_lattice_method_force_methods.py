@@ -1,9 +1,11 @@
 """This module tests that the Joukowski and Katz force methods produce comparable
-results for the UnsteadyRingVortexLatticeMethodSolver.
+results for the UnsteadyRingVortexLatticeMethodSolver, and that the pressure force
+method differs from them only as its neglect of leading edge suction predicts.
 
-The tests verify that both methods complete without errors on static and variable
-geometry cases, and that they produce forces within a reasonable tolerance of each
-other.
+The tests verify that all three methods complete without errors on static and variable
+geometry cases, that the Joukowski and Katz methods produce forces within a reasonable
+tolerance of each other, and that the pressure method matches the Katz method's lift
+while producing more drag.
 """
 
 import unittest
@@ -15,11 +17,12 @@ from tests.integration.fixtures import solver_fixtures
 
 
 class TestForceMethodsComparison(unittest.TestCase):
-    """This is a class for comparing the Joukowski and Katz force calculation
+    """This is a class for comparing the Joukowski, Katz, and pressure force calculation
     methods."""
 
     static_solver_joukowski: ps.UnsteadyRingVortexLatticeMethodSolver
     static_solver_katz: ps.UnsteadyRingVortexLatticeMethodSolver
+    static_solver_pressure: ps.UnsteadyRingVortexLatticeMethodSolver
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -31,8 +34,11 @@ class TestForceMethodsComparison(unittest.TestCase):
         cls.static_solver_katz = (
             solver_fixtures.make_unsteady_ring_vortex_lattice_method_validation_solver_with_static_geometry()
         )
+        cls.static_solver_pressure = (
+            solver_fixtures.make_unsteady_ring_vortex_lattice_method_validation_solver_with_static_geometry()
+        )
 
-        # Run both solvers.
+        # Run all three solvers.
         cls.static_solver_joukowski.run(
             prescribed_wake=True,
             show_progress=False,
@@ -42,6 +48,11 @@ class TestForceMethodsComparison(unittest.TestCase):
             prescribed_wake=True,
             show_progress=False,
             force_method="katz",
+        )
+        cls.static_solver_pressure.run(
+            prescribed_wake=True,
+            show_progress=False,
+            force_method="pressure",
         )
 
     def test_static_geometry_methods_produce_similar_lift(self) -> None:
@@ -184,9 +195,83 @@ class TestForceMethodsComparison(unittest.TestCase):
             f"Joukowski={c_m_joukowski:.4f}, Katz={c_m_katz:.4f}",
         )
 
+    def test_static_geometry_pressure_and_katz_produce_same_lift(self) -> None:
+        """Test that the pressure and Katz methods produce the same lift."""
+        katz_airplane = self.static_solver_katz._current_airplanes[0]
+        pressure_airplane = self.static_solver_pressure._current_airplanes[0]
+        assert katz_airplane.forceCoefficients_W is not None
+        assert pressure_airplane.forceCoefficients_W is not None
+
+        c_l_katz = -katz_airplane.forceCoefficients_W[2]
+        c_l_pressure = -pressure_airplane.forceCoefficients_W[2]
+
+        # The pressure method's force on each Panel differs from the Katz method's only
+        # along the Panel's local kinematic velocity, which for static geometry is the
+        # freestream velocity. Lift is normal to the freestream, so the two methods
+        # should agree on it to within round-off.
+        self.assertAlmostEqual(
+            c_l_pressure,
+            c_l_katz,
+            places=12,
+            msg=f"Lift coefficients differ: Katz={c_l_katz:.4f}, "
+            f"pressure={c_l_pressure:.4f}",
+        )
+
+    def test_static_geometry_pressure_produces_more_drag_than_katz(self) -> None:
+        """Test that the pressure method produces more drag than the Katz method."""
+        katz_airplane = self.static_solver_katz._current_airplanes[0]
+        pressure_airplane = self.static_solver_pressure._current_airplanes[0]
+        assert katz_airplane.forceCoefficients_W is not None
+        assert pressure_airplane.forceCoefficients_W is not None
+
+        c_di_katz = -katz_airplane.forceCoefficients_W[0]
+        c_di_pressure = -pressure_airplane.forceCoefficients_W[0]
+
+        # The pressure method omits the induced drag correction that accounts for
+        # leading edge suction, so it should overestimate the induced drag of this
+        # attached flow case. It predicts about twice the Katz method's drag here.
+        self.assertGreater(
+            c_di_pressure,
+            c_di_katz,
+            f"Drag coefficients are out of order: Katz={c_di_katz:.4f}, "
+            f"pressure={c_di_pressure:.4f}",
+        )
+
+    def test_static_geometry_pressure_and_joukowski_produce_similar_moment(
+        self,
+    ) -> None:
+        """Test that the pressure and Joukowski methods produce moment within 5% of each
+        other."""
+        joukowski_airplane = self.static_solver_joukowski._current_airplanes[0]
+        pressure_airplane = self.static_solver_pressure._current_airplanes[0]
+        assert joukowski_airplane.momentCoefficients_W_CgP1 is not None
+        assert pressure_airplane.momentCoefficients_W_CgP1 is not None
+
+        c_m_joukowski = joukowski_airplane.momentCoefficients_W_CgP1[1]
+        c_m_pressure = pressure_airplane.momentCoefficients_W_CgP1[1]
+
+        # Calculate relative difference.
+        avg_c_m = (abs(c_m_joukowski) + abs(c_m_pressure)) / 2
+        if avg_c_m > 0:
+            relative_diff = abs(c_m_joukowski - c_m_pressure) / avg_c_m
+        else:
+            relative_diff = 0.0
+
+        # The pressure method applies its forces at the same points as the Katz method,
+        # the centers of the bound ring vortices' front legs, so this tolerance guards
+        # the pressure method's moment arm placement in the same way. The two methods
+        # agree on this case's moment to within about 1.4%.
+        allowable_difference = 0.05
+        self.assertLess(
+            relative_diff,
+            allowable_difference,
+            f"Moment coefficients differ by {relative_diff:.1%}: "
+            f"Joukowski={c_m_joukowski:.4f}, pressure={c_m_pressure:.4f}",
+        )
+
 
 class TestForceMethodsVariableGeometry(unittest.TestCase):
-    """This is a class for testing that both force methods work with variable
+    """This is a class for testing that all three force methods work with variable
     geometry."""
 
     def test_variable_geometry_joukowski_completes(self) -> None:
@@ -210,5 +295,17 @@ class TestForceMethodsVariableGeometry(unittest.TestCase):
             prescribed_wake=True,
             show_progress=False,
             force_method="katz",
+        )
+        self.assertTrue(solver.ran)
+
+    def test_variable_geometry_pressure_completes(self) -> None:
+        """Test that pressure method completes on variable geometry."""
+        solver = (
+            solver_fixtures.make_unsteady_ring_vortex_lattice_method_validation_solver_with_variable_geometry()
+        )
+        solver.run(
+            prescribed_wake=True,
+            show_progress=False,
+            force_method="pressure",
         )
         self.assertTrue(solver.ran)

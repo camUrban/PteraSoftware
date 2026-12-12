@@ -108,7 +108,7 @@ class TestUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
     def test_run_rejects_invalid_force_method_strings(self) -> None:
         """Test that run raises ValueError for invalid force_method strings."""
         solver = solver_fixtures.make_unsteady_ring_solver_fixture()
-        invalid_values = ["invalid", "JOUKOWSKI", "Katz", "both", ""]
+        invalid_values = ["invalid", "JOUKOWSKI", "Katz", "Pressure", "both", ""]
         for invalid in invalid_values:
             with self.subTest(invalid=invalid):
                 with self.assertRaises(ValueError):

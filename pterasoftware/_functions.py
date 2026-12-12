@@ -263,10 +263,10 @@ def process_solver_loads(
     :param solver: The solver whose loads will be processed.
     :param stackPanelForces_GP1: A (N,3) ndarray of floats representing the forces (in
         the first Airplane's geometry axes) on each of the solver's Panels. The units
-        are in Newtons.
+        are in newtons.
     :param stackPanelMoments_GP1_CgP1: A (N,3) ndarray of floats representing the
         moments (in the first Airplane's geometry axes, relative to the first Airplane's
-        CG) on each of the solver's Panels. The units are in Newton-meters.
+        CG) on each of the solver's Panels. The units are in newton meters.
     :return: None
     """
     # Local imports for isinstance() checks (avoids loading all solvers at module

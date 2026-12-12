@@ -67,7 +67,7 @@ Verification: with the body rotated 90 degrees about the y axis (so the body's +
 
 ### Applied Forces (`xfrc_applied[body_id][0:3]`)
 
-`xfrc_applied[body_id][0:3]` is the external force applied to the body at its CG (in Earth axes), in Newtons. No transformation is needed when the force is already in Earth axes.
+`xfrc_applied[body_id][0:3]` is the external force applied to the body at its CG (in Earth axes), in newtons. No transformation is needed when the force is already in Earth axes.
 
 ```python
 xfrc_applied[body_id][0:3] = forces_E
@@ -75,7 +75,7 @@ xfrc_applied[body_id][0:3] = forces_E
 
 ### Applied Torques (`xfrc_applied[body_id][3:6]`)
 
-`xfrc_applied[body_id][3:6]` is the external torque applied to the body about its CG (in Earth axes, relative to the first `Airplane`'s CG), in Newton meters. No transformation is needed when the moment is already in Earth axes.
+`xfrc_applied[body_id][3:6]` is the external torque applied to the body about its CG (in Earth axes, relative to the first `Airplane`'s CG), in newton meters. No transformation is needed when the moment is already in Earth axes.
 
 ```python
 xfrc_applied[body_id][3:6] = moments_E_CgP1

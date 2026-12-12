@@ -508,7 +508,7 @@ This is allocated in `__init__` (the validation guard as `False`) and updated by
 | `wings`       | `tuple[Wing, ...]` | Processed for symmetry during init (tuple prevents mutation)                         |
 | `name`        | `str`              | Airplane identifier                                                                  |
 | `Cg_GP1_CgP1` | `np.ndarray`       | CG position in formation coordinates                                                 |
-| `weight`      | `float`            | Aircraft weight in Newtons                                                           |
+| `weight`      | `float`            | Aircraft weight in newtons                                                           |
 | `s_ref`       | `float`            | Reference area (defaults to the reference planform's area)                           |
 | `c_ref`       | `float`            | Reference chord length (defaults to the reference planform's mean aerodynamic chord) |
 | `b_ref`       | `float`            | Reference span (defaults to the reference planform's extent along the y axis)        |

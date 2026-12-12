@@ -564,8 +564,8 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         :param external_loads_fn: A callable that computes additional forces and moments
             to apply to the Airplane during the simulation. It takes an OperatingPoint
             and an Airplane and returns a tuple of two (3,) ndarrays of floats: the
-            additional force (in wind axes, in Newtons) and the additional moment (in
-            wind axes, relative to the first Airplane's CG, in Newton meters). The
+            additional force (in wind axes, in newtons) and the additional moment (in
+            wind axes, relative to the first Airplane's CG, in newton meters). The
             return value is validated on the callable's first invocation; a return that
             is not a pair of (3,) finite numeric vectors raises a descriptive error. The
             physical correctness of the forces and moments themselves is not checked.
@@ -862,8 +862,8 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         """Validates the structure of a value returned by the external_loads_fn.
 
         The external_loads_fn must return a (force, moment) pair, where each is a (3,)
-        array-like of finite numbers (the force in wind axes in Newtons, the moment in
-        wind axes relative to the first Airplane's CG in Newton meters). This checks
+        array-like of finite numbers (the force in wind axes in newtons, the moment in
+        wind axes relative to the first Airplane's CG in newton meters). This checks
         only the shape and finiteness of the return value, not the physical correctness
         of the forces and moments, which cannot be validated in general. It is called
         once, on the external_loads_fn's first invocation, because the return contract
@@ -918,7 +918,7 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
         :param step: The current time step index (zero indexed).
         :return: A tuple of two (3,) ndarrays of floats representing the total force and
             moment (in Earth axes, relative to the first Airplane's CG) to apply, in
-            Newtons and Newton meters, or None to withhold the loads in the prescribed
+            newtons and newton meters, or None to withhold the loads in the prescribed
             phase.
         """
         in_free_phase = step >= self.movement.prescribed_num_steps
@@ -988,7 +988,7 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
 
         :param interval_loads_E: A tuple of two (3,) ndarrays of floats representing the
             force and moment (in Earth axes, relative to the first Airplane's CG) to
-            apply over the interval, in Newtons and Newton meters, or None to apply no
+            apply over the interval, in newtons and newton meters, or None to apply no
             load.
         :return: The MuJoCo model's state after the step, as returned by
             MuJoCoModel.get_state.

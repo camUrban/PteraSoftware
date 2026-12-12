@@ -145,7 +145,7 @@ class OperatingPoint:
         :param externalFX_W: The additional thrust or drag on a problem's Airplane(s)
             (in wind axes) not due to the Airplanes' Wings. It is useful for trim
             analyses. It must be a number (int or float) and will be converted
-            internally to a float. The units are in Newtons. The default is 0.0. The
+            internally to a float. The units are in newtons. The default is 0.0. The
             free-flight solver never applies externalFX_W and raises if it is non-zero;
             model thrust there with FreeFlightUnsteadyProblem's external_loads_fn
             instead.
@@ -560,7 +560,7 @@ class OperatingPoint:
         Earth frame).
 
         :return: The freestream dynamic pressure (observed in the Earth frame). Its
-            units are in Pascals.
+            units are in pascals.
         """
         if self._qInf__E is None:
             self._qInf__E = 0.5 * self._rho * self._vCg__E**2

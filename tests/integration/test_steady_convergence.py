@@ -97,6 +97,36 @@ class TestSteadyConvergence(unittest.TestCase):
         self.assertEqual(converged_num_chordwise, num_chordwise_ans)
         self.assertIsNone(converged_parameters[2])
 
+    def test_steady_ring_loads_convergence(self) -> None:
+        """This method tests that the function finds pre-known convergence parameters
+        for a SteadyRingVortexLatticeMethodSolver when it converges on loads.
+
+        The force tolerance is tight enough that the induced drag, which the load
+        coefficients' tolerance absorbs one mesh earlier, holds convergence back by one
+        chordwise Panel.
+
+        :return: None
+        """
+        converged_parameters = ps.analyze_steady_convergence(
+            self.steady_validation_problem,
+            solver_type="steady ring vortex lattice method",
+            panel_aspect_ratio_bounds=(4, 2),
+            num_chordwise_panels_bounds=(1, 4),
+            rtol=0.05,
+            atol=(0.1, 0.1),
+            loads_or_coefficients="loads",
+        )
+
+        converged_panel_ar = converged_parameters[0]
+        converged_num_chordwise = converged_parameters[1]
+
+        panel_ar_ans = 4
+        num_chordwise_ans = 3
+
+        self.assertEqual(converged_panel_ar, panel_ar_ans)
+        self.assertEqual(converged_num_chordwise, num_chordwise_ans)
+        self.assertIsNone(converged_parameters[2])
+
     def test_steady_horseshoe_convergence_resolves_solver(self) -> None:
         """This method tests that the function returns the converged, run solver for a
         SteadyHorseshoeVortexLatticeMethodSolver when resolve_converged_solver is True.
@@ -299,6 +329,48 @@ class TestSteadyConvergence(unittest.TestCase):
 
         self.assertEqual(warm_parameters[0], cold_parameters[0])
         self.assertEqual(warm_parameters[1], cold_parameters[1])
+
+    def test_steady_cache_warm_run_serves_loads_after_coefficients(self) -> None:
+        """This method tests that a cache written while converging on coefficients also
+        serves a run that converges on loads, which does not run the solver again.
+
+        :return: None
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_path = Path(tmp) / "cache.json"
+
+            ps.analyze_steady_convergence(
+                self.steady_validation_problem,
+                solver_type="steady ring vortex lattice method",
+                panel_aspect_ratio_bounds=(4, 2),
+                num_chordwise_panels_bounds=(1, 4),
+                rtol=0.05,
+                atol=0.001,
+                cache_path=cache_path,
+            )
+
+            # Each cached solve holds its loads alongside its load coefficients, so the
+            # loads run should find every mesh it needs in the cache. Patching run to
+            # raise turns any solve into a test failure.
+            solver_class = ps.SteadyRingVortexLatticeMethodSolver
+            with mock.patch.object(
+                solver_class,
+                "run",
+                side_effect=AssertionError("The solver ran despite a warm cache."),
+            ):
+                warm_parameters = ps.analyze_steady_convergence(
+                    self.steady_validation_problem,
+                    solver_type="steady ring vortex lattice method",
+                    panel_aspect_ratio_bounds=(4, 2),
+                    num_chordwise_panels_bounds=(1, 4),
+                    rtol=0.05,
+                    atol=(1.0, 1.0),
+                    cache_path=cache_path,
+                    loads_or_coefficients="loads",
+                )
+
+        self.assertEqual(warm_parameters[0], 4)
+        self.assertEqual(warm_parameters[1], 2)
 
     def test_steady_cache_warm_run_skips_panel_resolution(self) -> None:
         """This method tests that a second run against a warm cache reuses each mesh's

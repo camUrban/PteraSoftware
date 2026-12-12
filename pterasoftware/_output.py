@@ -607,6 +607,7 @@ def draw(
     cameraViewUp_D: np.ndarray | Sequence[float | int] | None = None,
     camera_parallel_scale: int | float | None = None,
     return_camera_state: bool | np.bool = False,
+    loads_or_coefficients: str = "coefficients",
 ) -> dict[str, Any] | None:
     """Draws a solver's Airplane(s).
 
@@ -632,7 +633,8 @@ def draw(
     :param scalar_type: Determines how to color the Panels. Setting this to None colors
         the Panels uniformly. If the solver has been run, it can also be "induced drag",
         "crosswind force", or "lift", which respectively use each Panel's induced drag,
-        crosswind force, and lift coefficient. The default is None.
+        crosswind force, and lift coefficient, or the matching forces per unit area when
+        loads_or_coefficients is "loads". The default is None.
     :param show_streamlines: Set this to True to show the streamlines emanating from the
         back of the Wings. If True, the solver's streamlines must have already been
         calculated. Can be a bool or a numpy bool and will be converted internally to a
@@ -697,6 +699,13 @@ def draw(
         view up direction, and parallel scale after the preview interaction. The
         returned dictionary can be unpacked as keyword arguments into a later call to
         reuse the view. The default is False.
+    :param loads_or_coefficients: Determines what scalar_type colors the Panels by. The
+        options are "coefficients", which uses each Panel's force coefficient, and
+        "loads", which uses each Panel's force per unit area, in pascals. Either way the
+        force is divided by the Panel's area, so that the coloring does not follow the
+        Panels' sizes. Loads are the better choice when the freestream speed is small
+        compared to the speed of the motion, because the coefficients then grow large.
+        This has no effect when scalar_type is None. The default is "coefficients".
     :return: If return_camera_state is True, a dictionary of the final camera state,
         whose keys are cameraPosition_D_Do, cameraFocalPoint_D_Do, and cameraViewUp_D
         (each a tuple of 3 floats) and camera_parallel_scale (a float). Otherwise None.
@@ -729,6 +738,15 @@ def draw(
             raise ValueError(
                 f'scalar_type must be None, {valid_types}, got "{scalar_type}".'
             )
+
+    loads_or_coefficients = _parameter_validation.str_return_str(
+        loads_or_coefficients, "loads_or_coefficients"
+    )
+    if loads_or_coefficients not in ("coefficients", "loads"):
+        raise ValueError(
+            'loads_or_coefficients must be "coefficients" or "loads", got '
+            f'"{loads_or_coefficients}".'
+        )
 
     show_streamlines = _parameter_validation.boolLike_return_bool(
         show_streamlines, "show_streamlines"
@@ -884,11 +902,14 @@ def draw(
     # uniformly.
     coloring: _output_rendering.ScalarColoring | None = None
     if scalar_type in ("induced drag", "crosswind force", "lift"):
-        these_scalars = _output_rendering.get_scalars(airplanes, scalar_type, qInf__E)
+        these_scalars = _output_rendering.get_scalars(
+            airplanes, scalar_type, loads_or_coefficients, qInf__E
+        )
         color_map, c_min, c_max = _output_rendering.choose_color_map(these_scalars)
         coloring = _output_rendering.ScalarColoring(
             scalars=these_scalars,
             scalar_type=scalar_type,
+            loads_or_coefficients=loads_or_coefficients,
             min_scalar=float(min(these_scalars)),
             max_scalar=float(max(these_scalars)),
             color_map=color_map,
@@ -1219,6 +1240,7 @@ def animate(
     cameraViewUp_D: np.ndarray | Sequence[float | int] | None = None,
     camera_parallel_scale: int | float | None = None,
     return_camera_state: bool | np.bool = False,
+    loads_or_coefficients: str = "coefficients",
 ) -> dict[str, Any] | None:
     """Animates the Airplane(s) of an UnsteadyRingVortexLatticeMethodSolver or one of
     its subclasses (the aeroelastic or free flight solver).
@@ -1235,7 +1257,8 @@ def animate(
     :param scalar_type: Determines how to color the Panels. Setting this to None colors
         the Panels uniformly. If the solver has been run, it can also be "induced drag",
         "crosswind force", or "lift", which respectively use each Panel's induced drag,
-        crosswind force, and lift coefficient. The default is None.
+        crosswind force, and lift coefficient, or the matching forces per unit area when
+        loads_or_coefficients is "loads". The default is None.
     :param show_wake_vortices: Set this to True to show any wake ring vortices. If True,
         the solver must have already been run. Can be a bool or a numpy bool and will be
         converted internally to a bool. The default is False.
@@ -1311,6 +1334,13 @@ def animate(
         view up direction, and parallel scale after the preview interaction. The
         returned dictionary can be unpacked as keyword arguments into a later call to
         reuse the view. The default is False.
+    :param loads_or_coefficients: Determines what scalar_type colors the Panels by. The
+        options are "coefficients", which uses each Panel's force coefficient, and
+        "loads", which uses each Panel's force per unit area, in pascals. Either way the
+        force is divided by the Panel's area, so that the coloring does not follow the
+        Panels' sizes. Loads are the better choice when the freestream speed is small
+        compared to the speed of the motion, because the coefficients then grow large.
+        This has no effect when scalar_type is None. The default is "coefficients".
     :return: If return_camera_state is True, a dictionary of the final camera state,
         whose keys are cameraPosition_D_Do, cameraFocalPoint_D_Do, and cameraViewUp_D
         (each a tuple of 3 floats) and camera_parallel_scale (a float). Otherwise None.
@@ -1338,6 +1368,15 @@ def animate(
             raise ValueError(
                 f'scalar_type must be None, {valid_types}, got "{scalar_type}".'
             )
+
+    loads_or_coefficients = _parameter_validation.str_return_str(
+        loads_or_coefficients, "loads_or_coefficients"
+    )
+    if loads_or_coefficients not in ("coefficients", "loads"):
+        raise ValueError(
+            'loads_or_coefficients must be "coefficients" or "loads", got '
+            f'"{loads_or_coefficients}".'
+        )
 
     show_wake_vortices = _parameter_validation.boolLike_return_bool(
         show_wake_vortices, "show_wake_vortices"
@@ -1478,6 +1517,7 @@ def animate(
             scalars_to_add = _output_rendering.get_scalars(
                 airplanes,
                 scalar_type,
+                loads_or_coefficients,
                 unsteady_solver.steady_problems[step_id].operating_point.qInf__E,
             )
             all_scalars = np.hstack((all_scalars, scalars_to_add))
@@ -1639,9 +1679,11 @@ def animate(
             _output_rendering.get_scalars(
                 step_airplanes[0],
                 scalar_type,
+                loads_or_coefficients,
                 unsteady_solver.steady_problems[0].operating_point.qInf__E,
             ),
             scalar_type,
+            loads_or_coefficients,
             min_scalar,
             max_scalar,
             color_map,
@@ -1695,9 +1737,11 @@ def animate(
                 _output_rendering.get_scalars(
                     step_airplanes[last_step],
                     scalar_type,
+                    loads_or_coefficients,
                     unsteady_solver.steady_problems[last_step].operating_point.qInf__E,
                 ),
                 scalar_type,
+                loads_or_coefficients,
                 min_scalar,
                 max_scalar,
                 color_map,
@@ -2027,11 +2071,13 @@ def animate(
                 _output_rendering.get_scalars(
                     airplanes,
                     scalar_type,
+                    loads_or_coefficients,
                     unsteady_solver.steady_problems[
                         current_step
                     ].operating_point.qInf__E,
                 ),
                 scalar_type,
+                loads_or_coefficients,
                 min_scalar,
                 max_scalar,
                 color_map,

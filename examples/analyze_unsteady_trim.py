@@ -12,7 +12,7 @@ import pterasoftware as ps
 # the console instead, omit the handler argument.
 ps.set_up_logging(level="Info", handler=logging.FileHandler("example_trim.log"))
 
-# Create an Airplane. We must specify a weight (in Newtons) for the Airplane. We will
+# Create an Airplane. We must specify a weight (in newtons) for the Airplane. We will
 # later find a trim condition where the weight is exactly balanced by lift.
 trim_airplane = ps.Airplane(
     wings=[

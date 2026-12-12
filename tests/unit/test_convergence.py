@@ -71,19 +71,69 @@ class TestConvergedParameterId(unittest.TestCase):
         self.assertIsInstance(result, int)
 
 
-class TestValidateCoefficientMask(unittest.TestCase):
-    """This class contains methods for testing convergence.validate_coefficient_mask."""
+class TestValidateAtol(unittest.TestCase):
+    """This class contains methods for testing convergence.validate_atol."""
+
+    def test_number_for_coefficients_returns_uniform_array(self) -> None:
+        """Test that a number is returned as a (6,) float ndarray holding it at every
+        position when converging on coefficients."""
+        for atol in (0.001, 1):
+            with self.subTest(atol=atol):
+                result = _convergence.validate_atol(atol, "coefficients")
+                self.assertEqual(result.dtype, np.dtype(float))
+                np.testing.assert_array_equal(result, np.full(6, float(atol)))
+
+    def test_tuple_for_loads_returns_force_then_moment_tolerances(self) -> None:
+        """Test that a tuple is returned as a (6,) float ndarray holding the force
+        tolerance three times and then the moment tolerance three times when converging
+        on loads."""
+        result = _convergence.validate_atol((0.5, 2), "loads")
+        self.assertEqual(result.dtype, np.dtype(float))
+        np.testing.assert_array_equal(
+            result, np.array([0.5, 0.5, 0.5, 2.0, 2.0, 2.0], dtype=float)
+        )
+
+    def test_tuple_for_coefficients_raises_type_error(self) -> None:
+        """Test that a tuple raises a TypeError when converging on coefficients."""
+        with self.assertRaises(TypeError):
+            _convergence.validate_atol((0.5, 2.0), "coefficients")
+
+    def test_number_for_loads_raises_type_error(self) -> None:
+        """Test that a number raises a TypeError when converging on loads."""
+        with self.assertRaises(TypeError):
+            _convergence.validate_atol(0.001, "loads")
+
+    def test_wrong_length_tuple_for_loads_raises_type_error(self) -> None:
+        """Test that a tuple without exactly two elements raises a TypeError when
+        converging on loads."""
+        bad_atol: Any = (0.5, 2.0, 2.0)
+        with self.assertRaises(TypeError):
+            _convergence.validate_atol(bad_atol, "loads")
+
+    def test_non_positive_tolerance_raises_value_error(self) -> None:
+        """Test that a tolerance at or below zero raises a ValueError."""
+        cases: tuple[tuple[float | tuple[float, float], str], ...] = (
+            (0.0, "coefficients"),
+            ((0.0, 2.0), "loads"),
+            ((0.5, -2.0), "loads"),
+        )
+        for atol, loads_or_coefficients in cases:
+            with self.subTest(atol=atol, loads_or_coefficients=loads_or_coefficients):
+                with self.assertRaises(ValueError):
+                    _convergence.validate_atol(atol, loads_or_coefficients)
+
+
+class TestValidateMask(unittest.TestCase):
+    """This class contains methods for testing convergence.validate_mask."""
 
     def test_none_returns_all_true(self) -> None:
         """Test that None returns a (6,) mask of all True."""
-        result = _convergence.validate_coefficient_mask(None)
+        result = _convergence.validate_mask(None)
         self.assertTrue(np.array_equal(result, np.ones(6, dtype=bool)))
 
     def test_tuple_is_returned_as_bool_array(self) -> None:
         """Test that a valid tuple is returned as an equivalent (6,) bool ndarray."""
-        result = _convergence.validate_coefficient_mask(
-            (True, False, True, False, True, False)
-        )
+        result = _convergence.validate_mask((True, False, True, False, True, False))
         self.assertTrue(
             np.array_equal(result, np.array([1, 0, 1, 0, 1, 0], dtype=bool))
         )
@@ -91,31 +141,28 @@ class TestValidateCoefficientMask(unittest.TestCase):
     def test_non_tuple_raises_type_error(self) -> None:
         """Test that a non-tuple, non-None mask raises a TypeError."""
         with self.assertRaises(TypeError):
-            _convergence.validate_coefficient_mask([True] * 6)  # type: ignore[arg-type]
+            _convergence.validate_mask([True] * 6)  # type: ignore[arg-type]
 
     def test_wrong_length_raises_value_error(self) -> None:
         """Test that a mask without exactly six elements raises a ValueError."""
         with self.assertRaises(ValueError):
-            _convergence.validate_coefficient_mask(
-                (True, True, True)  # type: ignore[arg-type]
-            )
+            _convergence.validate_mask((True, True, True))  # type: ignore[arg-type]
 
     def test_non_bool_element_raises_type_error(self) -> None:
         """Test that a mask with a non-bool element raises a TypeError."""
         with self.assertRaises(TypeError):
-            _convergence.validate_coefficient_mask(
+            _convergence.validate_mask(
                 (True, 1, True, True, True, True)  # type: ignore[arg-type]
             )
 
     def test_all_false_raises_value_error(self) -> None:
         """Test that a mask with no True element raises a ValueError."""
         with self.assertRaises(ValueError):
-            _convergence.validate_coefficient_mask((False,) * 6)
+            _convergence.validate_mask((False,) * 6)
 
 
-class TestCheckCoefficientConvergence(unittest.TestCase):
-    """This class contains methods for testing
-    convergence.check_coefficient_convergence."""
+class TestCheckValueConvergence(unittest.TestCase):
+    """This class contains methods for testing convergence.check_value_convergence."""
 
     def setUp(self) -> None:
         """Set up a full mask and the tolerances used across the tests.
@@ -124,12 +171,12 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         """
         self.mask = np.ones(6, dtype=bool)
         self.rtol = 0.05
-        self.atol = 0.001
+        self.atol = np.full(6, 0.001, dtype=float)
 
     def test_identical_coefficients_converge(self) -> None:
         """Test that identical coefficients converge with perfect metrics."""
         these = np.array([[1.0, 0.0, 2.0, 0.1, 0.0, 0.05]])
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, these.copy(), self.rtol, self.atol, self.mask
         )
         self.assertTrue(converged)
@@ -142,7 +189,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         coarser = np.array([[1.0, 0.0, 2.0, 0.1, 0.0, 0.05]])
         these = coarser.copy()
         these[0, 2] = 2.5
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, self.mask
         )
         self.assertFalse(converged)
@@ -156,7 +203,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         these = coarser.copy()
         these[0, 2] = 2.5
         mask = np.array([True, True, False, True, True, True], dtype=bool)
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, mask
         )
         self.assertTrue(converged)
@@ -167,11 +214,33 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         even though its relative change is large."""
         these = np.zeros((1, 6), dtype=float)
         coarser = np.zeros((1, 6), dtype=float)
-        coarser[0, 0] = 0.5 * self.atol
-        converged, _ = _convergence.check_coefficient_convergence(
+        coarser[0, 0] = 0.5 * self.atol[0]
+        converged, _ = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, self.mask
         )
         self.assertTrue(converged)
+
+    def test_absolute_tolerance_applies_per_position(self) -> None:
+        """Test that each position is floored by its own absolute tolerance, so a change
+        that one position's tolerance absorbs does not converge at a position with a
+        tighter tolerance."""
+        atol = np.array([1.0, 1.0, 1.0, 0.001, 0.001, 0.001], dtype=float)
+        these = np.zeros((1, 6), dtype=float)
+
+        force_change = np.zeros((1, 6), dtype=float)
+        force_change[0, 0] = 0.5
+        converged, _ = _convergence.check_value_convergence(
+            these, force_change, self.rtol, atol, self.mask
+        )
+        self.assertTrue(converged)
+
+        moment_change = np.zeros((1, 6), dtype=float)
+        moment_change[0, 3] = 0.5
+        converged, metrics = _convergence.check_value_convergence(
+            these, moment_change, self.rtol, atol, self.mask
+        )
+        self.assertFalse(converged)
+        self.assertLess(metrics[3], 100.0)
 
     def test_all_airplanes_must_converge(self) -> None:
         """Test that the check fails when any one Airplane has an unconverged
@@ -184,7 +253,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
         )
         these = coarser.copy()
         these[1, 0] = 2.0
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, coarser, self.rtol, self.atol, self.mask
         )
         self.assertFalse(converged)
@@ -193,7 +262,7 @@ class TestCheckCoefficientConvergence(unittest.TestCase):
     def test_returns_bool_and_metrics_array(self) -> None:
         """Test that the result is a bool and a (6,) ndarray of floats."""
         these = np.array([[1.0, 0.0, 2.0, 0.1, 0.0, 0.05]])
-        converged, metrics = _convergence.check_coefficient_convergence(
+        converged, metrics = _convergence.check_value_convergence(
             these, these.copy(), self.rtol, self.atol, self.mask
         )
         self.assertIsInstance(converged, bool)
@@ -431,6 +500,65 @@ class TestAnalyzeSteadyConvergenceValidation(unittest.TestCase):
                 solver_type="unsteady ring vortex lattice method",
             )
 
+    def test_non_string_loads_or_coefficients_raises_type_error(self) -> None:
+        """Test that a loads_or_coefficients that is not a str raises a TypeError."""
+        bad_loads_or_coefficients: Any = 42
+        with self.assertRaises(TypeError):
+            _convergence.analyze_steady_convergence(
+                self.steady_problem,
+                solver_type="steady ring vortex lattice method",
+                loads_or_coefficients=bad_loads_or_coefficients,
+            )
+
+    def test_invalid_loads_or_coefficients_string_raises_value_error(self) -> None:
+        """Test that a loads_or_coefficients that is not a valid option raises a
+        ValueError."""
+        with self.assertRaises(ValueError):
+            _convergence.analyze_steady_convergence(
+                self.steady_problem,
+                solver_type="steady ring vortex lattice method",
+                loads_or_coefficients="invalid",
+            )
+
+    def test_loads_without_atol_tuple_raises_type_error(self) -> None:
+        """Test that converging on loads with the default atol raises a TypeError."""
+        with self.assertRaises(TypeError):
+            _convergence.analyze_steady_convergence(
+                self.steady_problem,
+                solver_type="steady ring vortex lattice method",
+                loads_or_coefficients="loads",
+            )
+
+    def test_coefficients_with_atol_tuple_raises_type_error(self) -> None:
+        """Test that converging on coefficients with a tuple atol raises a TypeError."""
+        with self.assertRaises(TypeError):
+            _convergence.analyze_steady_convergence(
+                self.steady_problem,
+                solver_type="steady ring vortex lattice method",
+                atol=(0.5, 2.0),
+            )
+
+    def test_deprecated_coefficient_mask_warns_and_is_used_as_mask(self) -> None:
+        """Test that passing coefficient_mask warns and is validated as mask."""
+        with self.assertWarns(DeprecationWarning):
+            with self.assertRaisesRegex(ValueError, "element in mask must be True"):
+                _convergence.analyze_steady_convergence(
+                    self.steady_problem,
+                    solver_type="steady ring vortex lattice method",
+                    coefficient_mask=(False,) * 6,
+                )
+
+    def test_rejects_both_mask_parameters(self) -> None:
+        """Test that passing both mask and coefficient_mask raises a ValueError."""
+        with self.assertWarns(DeprecationWarning):
+            with self.assertRaisesRegex(ValueError, "cannot both be passed"):
+                _convergence.analyze_steady_convergence(
+                    self.steady_problem,
+                    solver_type="steady ring vortex lattice method",
+                    mask=(True,) * 6,
+                    coefficient_mask=(True,) * 6,
+                )
+
 
 class TestAnalyzeUnsteadyConvergenceValidation(unittest.TestCase):
     """This class contains methods for testing the input validation of
@@ -483,6 +611,65 @@ class TestAnalyzeUnsteadyConvergenceValidation(unittest.TestCase):
                 num_cycles_bounds=(1, 2),
                 force_method="invalid",
             )
+
+    def test_non_string_loads_or_coefficients_raises_type_error(self) -> None:
+        """Test that a loads_or_coefficients that is not a str raises a TypeError."""
+        bad_loads_or_coefficients: Any = 42
+        with self.assertRaises(TypeError):
+            _convergence.analyze_unsteady_convergence(
+                self.variable_problem,
+                num_cycles_bounds=(1, 2),
+                loads_or_coefficients=bad_loads_or_coefficients,
+            )
+
+    def test_invalid_loads_or_coefficients_string_raises_value_error(self) -> None:
+        """Test that a loads_or_coefficients that is not a valid option raises a
+        ValueError."""
+        with self.assertRaises(ValueError):
+            _convergence.analyze_unsteady_convergence(
+                self.variable_problem,
+                num_cycles_bounds=(1, 2),
+                loads_or_coefficients="invalid",
+            )
+
+    def test_loads_without_atol_tuple_raises_type_error(self) -> None:
+        """Test that converging on loads with the default atol raises a TypeError."""
+        with self.assertRaises(TypeError):
+            _convergence.analyze_unsteady_convergence(
+                self.variable_problem,
+                num_cycles_bounds=(1, 2),
+                loads_or_coefficients="loads",
+            )
+
+    def test_coefficients_with_atol_tuple_raises_type_error(self) -> None:
+        """Test that converging on coefficients with a tuple atol raises a TypeError."""
+        with self.assertRaises(TypeError):
+            _convergence.analyze_unsteady_convergence(
+                self.variable_problem,
+                num_cycles_bounds=(1, 2),
+                atol=(0.5, 2.0),
+            )
+
+    def test_deprecated_coefficient_mask_warns_and_is_used_as_mask(self) -> None:
+        """Test that passing coefficient_mask warns and is validated as mask."""
+        with self.assertWarns(DeprecationWarning):
+            with self.assertRaisesRegex(ValueError, "element in mask must be True"):
+                _convergence.analyze_unsteady_convergence(
+                    self.variable_problem,
+                    num_cycles_bounds=(1, 2),
+                    coefficient_mask=(False,) * 6,
+                )
+
+    def test_rejects_both_mask_parameters(self) -> None:
+        """Test that passing both mask and coefficient_mask raises a ValueError."""
+        with self.assertWarns(DeprecationWarning):
+            with self.assertRaisesRegex(ValueError, "cannot both be passed"):
+                _convergence.analyze_unsteady_convergence(
+                    self.variable_problem,
+                    num_cycles_bounds=(1, 2),
+                    mask=(True,) * 6,
+                    coefficient_mask=(True,) * 6,
+                )
 
     def test_max_wake_cycles_raises_value_error(self) -> None:
         """Test that a variable-geometry ref_problem whose wake is truncated by

@@ -61,6 +61,45 @@ class TestUnsteadyConvergence(unittest.TestCase):
         self.assertEqual(converged_num_chordwise, num_chordwise_ans)
         self.assertIsNone(converged_parameters[4])
 
+    def test_unsteady_loads_convergence(self) -> None:
+        """This method tests that the function finds pre-known convergence parameters
+        for an UnsteadyRingVortexLatticeMethodSolver when it converges on loads.
+
+        The moment tolerance is tight enough that the pitching moment, which the load
+        coefficients' tolerance absorbs one mesh earlier, holds convergence back by one
+        chordwise Panel.
+
+        :return: None
+        """
+        converged_parameters = ps.analyze_unsteady_convergence(
+            self.unsteady_validation_problem,
+            prescribed_wake=True,
+            free_wake=True,
+            num_chords_bounds=(1, 4),
+            panel_aspect_ratio_bounds=(4, 2),
+            num_chordwise_panels_bounds=(1, 5),
+            rtol=0.05,
+            atol=(1.0, 1.0),
+            show_solver_progress=False,
+            loads_or_coefficients="loads",
+        )
+
+        converged_wake_state = converged_parameters[0]
+        converged_num_chords = converged_parameters[1]
+        converged_panel_ar = converged_parameters[2]
+        converged_num_chordwise = converged_parameters[3]
+
+        wake_state_ans = True
+        num_chords_ans = 2
+        panel_ar_ans = 4
+        num_chordwise_ans = 3
+
+        self.assertEqual(converged_wake_state, wake_state_ans)
+        self.assertEqual(converged_num_chords, num_chords_ans)
+        self.assertEqual(converged_panel_ar, panel_ar_ans)
+        self.assertEqual(converged_num_chordwise, num_chordwise_ans)
+        self.assertIsNone(converged_parameters[4])
+
     def test_variable_geometry_unsteady_convergence(self) -> None:
         """This method tests that a variable-geometry UnsteadyProblem runs through
         convergence to completion, exercising the signed cycle-mean final-coefficient
@@ -172,6 +211,56 @@ class TestUnsteadyConvergence(unittest.TestCase):
                     atol=0.001,
                     show_solver_progress=False,
                     cache_path=cache_path,
+                )
+
+        self.assertEqual(warm_parameters[0], cold_parameters[0])
+        self.assertEqual(warm_parameters[1], cold_parameters[1])
+        self.assertEqual(warm_parameters[2], cold_parameters[2])
+        self.assertEqual(warm_parameters[3], cold_parameters[3])
+
+    def test_unsteady_cache_warm_run_serves_loads_after_coefficients(self) -> None:
+        """This method tests that a cache written while converging on coefficients also
+        serves a run that converges on loads, which does not run the solver again.
+
+        :return: None
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_path = Path(tmp) / "cache.json"
+
+            cold_parameters = ps.analyze_unsteady_convergence(
+                self.unsteady_validation_problem,
+                prescribed_wake=True,
+                free_wake=False,
+                num_chords_bounds=(1, 2),
+                panel_aspect_ratio_bounds=(4, 3),
+                num_chordwise_panels_bounds=(1, 2),
+                rtol=0.05,
+                atol=0.001,
+                show_solver_progress=False,
+                cache_path=cache_path,
+            )
+
+            # Each cached solve holds its loads alongside its load coefficients, so the
+            # loads run should find every mesh it needs in the cache. Patching run to
+            # raise turns any solve into a test failure.
+            solver_class = ps.UnsteadyRingVortexLatticeMethodSolver
+            with mock.patch.object(
+                solver_class,
+                "run",
+                side_effect=AssertionError("The solver ran despite a warm cache."),
+            ):
+                warm_parameters = ps.analyze_unsteady_convergence(
+                    self.unsteady_validation_problem,
+                    prescribed_wake=True,
+                    free_wake=False,
+                    num_chords_bounds=(1, 2),
+                    panel_aspect_ratio_bounds=(4, 3),
+                    num_chordwise_panels_bounds=(1, 2),
+                    rtol=0.05,
+                    atol=(1.0, 1.0),
+                    show_solver_progress=False,
+                    cache_path=cache_path,
+                    loads_or_coefficients="loads",
                 )
 
         self.assertEqual(warm_parameters[0], cold_parameters[0])

@@ -798,7 +798,7 @@ class Panel:
         Induced drag points along the wind axes' -x basis direction, so it is the
         negative of the wind axes' x force component.
 
-        :return: The induced drag force in Newtons, or None if forces_W has not been
+        :return: The induced drag force in newtons, or None if forces_W has not been
             set.
         """
         if self.forces_W is None:
@@ -812,7 +812,7 @@ class Panel:
         Crosswind force points along the wind axes' -y basis direction, so it is the
         negative of the wind axes' y force component.
 
-        :return: The crosswind force in Newtons, or None if forces_W has not been set.
+        :return: The crosswind force in newtons, or None if forces_W has not been set.
         """
         if self.forces_W is None:
             return None
@@ -825,7 +825,7 @@ class Panel:
         Lift points along the wind axes' -z basis direction, so it is the negative of
         the wind axes' z force component.
 
-        :return: The lift force in Newtons, or None if forces_W has not been set.
+        :return: The lift force in newtons, or None if forces_W has not been set.
         """
         if self.forces_W is None:
             return None

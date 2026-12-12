@@ -191,6 +191,36 @@ class TestOutput(unittest.TestCase):
             testing=True,
         )
 
+    def test_animate_with_loads_scalars_does_not_throw(self) -> None:
+        """This method tests that the animate function does not throw any errors when it
+        colors the Panels by their forces per unit area.
+
+        :return: None
+        """
+        ps.animate(
+            self.unsteady_solver,
+            scalar_type="lift",
+            show_wake_vortices=False,
+            save=False,
+            testing=True,
+            loads_or_coefficients="loads",
+        )
+
+    def test_draw_with_loads_scalars_does_not_throw(self) -> None:
+        """This method tests that the draw function does not throw any errors when it
+        colors the Panels by their forces per unit area.
+
+        :return: None
+        """
+        ps.draw(
+            self.unsteady_solver,
+            scalar_type="lift",
+            show_wake_vortices=False,
+            show_streamlines=False,
+            testing=True,
+            loads_or_coefficients="loads",
+        )
+
     def test_draw_and_animate_preserve_original_default_camera_framing(self) -> None:
         """Both rendering methods preserve the original default camera framing."""
         expected_camera_state = {

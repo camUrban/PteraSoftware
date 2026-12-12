@@ -294,21 +294,21 @@ class MuJoCoModel:
         """Applies loads to the model.
 
         xfrc_applied[0:3] = forces_E: The current force applied to the first Airplane's
-        CG (in Earth axes) in Newtons.
+        CG (in Earth axes) in newtons.
 
         xfrc_applied[3:6] = moments_E_CgP1: The current moment applied to the first
-        Airplane's CG (in Earth axes, relative to the first Airplane's CG) in Newton
+        Airplane's CG (in Earth axes, relative to the first Airplane's CG) in newton
         meters.
 
         The loads will persist until the next call to apply_loads or until they are
         explicitly cleared.
 
         :param forces_E: A (3,) ndarray of floats representing the forces (in Earth
-            axes) to apply to the first Airplane at the first Airplane's CG, in Newtons.
+            axes) to apply to the first Airplane at the first Airplane's CG, in newtons.
             Supplied by FreeFlightUnsteadyProblem._initialize_next_problem.
         :param moments_E_CgP1: A (3,) ndarray of floats representing the moments (in
             Earth axes, relative to the first Airplane's CG) to apply to the first
-            Airplane at the first Airplane's CG, in Newton meters. Supplied by
+            Airplane at the first Airplane's CG, in newton meters. Supplied by
             FreeFlightUnsteadyProblem._initialize_next_problem.
         :return: None
         """

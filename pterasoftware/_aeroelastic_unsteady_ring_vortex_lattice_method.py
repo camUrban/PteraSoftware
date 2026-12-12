@@ -153,10 +153,10 @@ class AeroelasticUnsteadyRingVortexLatticeMethodSolver(
 
         :param forces_GP1: A (N,3) ndarray of floats representing the forces (in the
             first Airplane's geometry axes) on every Panel at the current time step. The
-            units are in Newtons.
+            units are in newtons.
         :param moments_GP1_CgP1: A (N,3) ndarray of floats representing the moments (in
             the first Airplane's geometry axes, relative to the first Airplane's CG) on
-            every Panel at the current time step. The units are in Newton-meters.
+            every Panel at the current time step. The units are in newton meters.
         :return: None
         """
         self._populate_slep_positions()

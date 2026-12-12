@@ -87,9 +87,15 @@ class OperatingPoint:
             vector, and (2) we always assume a still fluid in our simulations, this
             value is equivalent to the freestream speed (the speed of the apparent wind,
             infinitely far away from the Airplane or Airplanes, observed while moving at
-            the same speed as the non accelerating CG or CGs). It must be a positive
-            number (int or float) and will be converted internally to a float. Its units
-            are in meters per second. The default is 10.0.
+            the same speed as the non accelerating CG or CGs). It must be a non negative
+            number (int or float) and will be converted internally to a float. A value
+            of 0.0 models an Airplane whose CG is at rest, such as one that is hovering.
+            Only the unsteady solvers accept it, and only with a free wake and a
+            Movement that is not static (a static FreeFlightMovement is accepted). At
+            0.0, alpha and beta must both be passed as 0.0, and every load coefficient
+            is NaN because the freestream dynamic pressure is 0.0, so only the loads
+            themselves are meaningful. Its units are in meters per second. The default
+            is 10.0.
         :param alpha: The angle of attack for the problem's Airplane(s). For more
             details on the exact interpretation of this value, see the description of
             wind axes in docs/AXES_POINTS_AND_FRAMES.md. It must be a number (int or
@@ -98,13 +104,17 @@ class OperatingPoint:
             along its body y axis and every alpha describes that same velocity
             direction. So that each velocity direction in body axes corresponds to
             exactly one pair of alpha and beta, we define alpha to be 0.0 there, and any
-            other value raises a ValueError. The units are in degrees. The default is
-            5.0.
+            other value raises a ValueError. When vCg__E is 0.0, there is no velocity
+            direction for alpha to describe, so we define alpha to be 0.0 there as well,
+            and any other value raises a ValueError. The units are in degrees. The
+            default is 5.0.
         :param beta: The sideslip angle for the problem's Airplane(s). For more details
             on the exact interpretation of this value, see the description of wind axes
             in docs/AXES_POINTS_AND_FRAMES.md. It must be a number (int or float) in the
-            range [-90.0, 90.0] and will be converted internally to a float. The units
-            are in degrees. The default is 0.0.
+            range [-90.0, 90.0] and will be converted internally to a float. When vCg__E
+            is 0.0, there is no velocity direction for beta to describe, so we define
+            beta to be 0.0 there, and any other value raises a ValueError. The units are
+            in degrees. The default is 0.0.
         :param angles_E_to_BP1_izyx: None, or an array-like object of 3 numbers
             representing the angles from Earth axes to the first Airplane's body axes
             using an intrinsic zy'x" sequence. Can be None, a tuple, list, or ndarray.
@@ -181,9 +191,8 @@ class OperatingPoint:
         self._rho = _parameter_validation.number_in_range_return_float(
             rho, "rho", min_val=0.0, min_inclusive=False
         )
-        # TODO: In the future, test what happens with vCg__E = 0.
         self._vCg__E = _parameter_validation.number_in_range_return_float(
-            vCg__E, "vCg__E", min_val=0.0, min_inclusive=False
+            vCg__E, "vCg__E", min_val=0.0, min_inclusive=True
         )
         # Beta is the angle from the body xz plane to the velocity, and alpha is the
         # angle from the body x axis to the velocity's projection onto the body xz
@@ -205,6 +214,13 @@ class OperatingPoint:
             raise ValueError(
                 "alpha must be 0.0 when the absolute value of beta is 90.0."
             )
+        # Speed, alpha, and beta are spherical coordinates for the velocity, and zero
+        # speed is their origin, where there is no velocity direction for alpha and beta
+        # to describe. As at the poles, we define them to be 0.0 there, so that zero
+        # speed corresponds to exactly one pair of alpha and beta. Wind axes then
+        # coincide with body axes.
+        if self._vCg__E == 0.0 and (self._alpha != 0.0 or self._beta != 0.0):
+            raise ValueError("alpha and beta must both be 0.0 when vCg__E is 0.0.")
         if angles_E_to_BP1_izyx is None:
             # Resolve the default attitude to the one that makes wind axes coincide with
             # Earth axes, which places the first Airplane in level flight along Earth +x

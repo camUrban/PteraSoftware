@@ -107,6 +107,11 @@ class SteadyRingVortexLatticeMethodSolver:
                 "operating_point.omegas_BP1__E must be all zeros for the steady ring "
                 "vortex lattice method solver."
             )
+        if self._operating_point.vCg__E == 0.0:
+            raise ValueError(
+                "operating_point.vCg__E must be positive for the steady ring vortex "
+                "lattice method solver."
+            )
         self._reynolds_numbers = self._steady_problem.reynolds_numbers
         self._num_airplanes = len(self._airplanes)
         self._num_panels = 0

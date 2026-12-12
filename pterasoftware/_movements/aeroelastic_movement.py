@@ -48,7 +48,10 @@ class AeroelasticMovement(_core.CoreMovement):
         :param airplane_movements: A list of the AeroelasticAirplaneMovements associated
             with each of the AeroelasticUnsteadyProblem's Airplanes.
         :param operating_point_movement: An OperatingPointMovement holding the
-            oscillation parameters for prescribing OperatingPoints at each time step.
+            oscillation parameters for prescribing OperatingPoints at each time step. If
+            AeroelasticMovement is static, its base OperatingPoint's vCg__E must be
+            positive, because with no motion and no freestream there is no flow to
+            simulate.
         :param delta_time: The time, in seconds, between each time step. It must be a
             positive number (int or float). It will be converted internally to a float.
         :param num_steps: The number of time steps to simulate. It must be a positive
@@ -89,6 +92,15 @@ class AeroelasticMovement(_core.CoreMovement):
             num_steps=num_steps,
             max_wake_rows=max_wake_rows,
         )
+
+        # Reject a static AeroelasticMovement at zero speed, where nothing moves and
+        # nothing flows.
+        if self._static and operating_point_movement.base_operating_point.vCg__E == 0.0:
+            raise ValueError(
+                "A static AeroelasticMovement's base OperatingPoint must have a "
+                "positive vCg__E, because with no motion and no freestream there is no "
+                "flow to simulate."
+            )
 
         # --- Batch generate OperatingPoints ---
         # OperatingPoints are prescribed in aeroelastic simulations, so generate them

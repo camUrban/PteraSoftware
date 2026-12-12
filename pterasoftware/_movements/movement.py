@@ -31,6 +31,12 @@ MIN_INTERVALS_PER_LCM_PERIOD: int = 30
 # time.
 NON_STATIC_CACHE_OVERSAMPLE: int = 2
 
+# The maximum number of times the non static delta_time search doubles its upper bound
+# when its best candidate lands on that bound. The search starts at 2 times the initial
+# estimate's number of time intervals per LCM period, so this limit lets it reach 16
+# times that number.
+MAX_NON_STATIC_SEARCH_EXTENSIONS: int = 3
+
 
 class Movement(_core.CoreMovement):
     """A class used to contain an UnsteadyProblem's movement."""
@@ -67,7 +73,9 @@ class Movement(_core.CoreMovement):
         :param airplane_movements: A list of the AirplaneMovements associated with each
             of the UnsteadyProblem's Airplanes.
         :param operating_point_movement: An OperatingPointMovement characterizing any
-            changes to the UnsteadyProblem's operating conditions.
+            changes to the UnsteadyProblem's operating conditions. If Movement is
+            static, its base OperatingPoint's vCg__E must be positive, because with no
+            motion and no freestream there is no flow to simulate.
         :param delta_time: The time between each time step. Accepts the following: None
             (default): Movement analytically estimates the delta_time that produces wake
             ring vortices with roughly the same chord length as the bound trailing edge
@@ -152,6 +160,17 @@ class Movement(_core.CoreMovement):
         )
         _static = _max_period == 0
 
+        # Reject a static Movement at zero speed, where nothing moves and nothing flows.
+        # This comes before the delta_time and num_steps estimates below, which divide
+        # by the speed for static Movements.
+        _base_vCg__E = operating_point_movement.base_operating_point.vCg__E
+        if _static and _base_vCg__E == 0.0:
+            raise ValueError(
+                "A static Movement's base OperatingPoint must have a positive vCg__E, "
+                "because with no motion and no freestream there is no flow to "
+                "simulate."
+            )
+
         _lcm_period: float = 0.0
         if not _static:
             _all_periods: list[float] = []
@@ -195,11 +214,13 @@ class Movement(_core.CoreMovement):
                         mean_trailing_edge_panel_chord(wing) * _num_spanwise
                     )
                     total_num_spanwise += _num_spanwise
-            fast_estimate = (
-                total_weighted_chord
-                / total_num_spanwise
-                / operating_point_movement.base_operating_point.vCg__E
-            )
+
+            # At zero speed the freestream never travels a chord, so there is no fast
+            # estimate, and the analytical optimization raises if it would have fallen
+            # back to one.
+            fast_estimate: float | None = None
+            if _base_vCg__E != 0.0:
+                fast_estimate = total_weighted_chord / total_num_spanwise / _base_vCg__E
 
             # Run analytical optimization to get a better delta_time that accounts for
             # both freestream and geometry motion velocities.
@@ -1090,8 +1111,9 @@ def optimize_delta_time(
     Strouhal numbers where motion induced velocity is significant.
 
     For non static Movements, the optimization uses a brute force search over integer
-    num_intervals_per_lcm_period values (from 0.5x to 2x the initial estimate). This
-    ensures the resulting delta_time divides the LCM period evenly.
+    num_intervals_per_lcm_period values (from 0.5x to 2x the initial estimate, with the
+    upper bound doubled a limited number of times while the best value lands on it).
+    This ensures the resulting delta_time divides the LCM period evenly.
 
     For static Movements, the optimization uses scipy.optimize.minimize_scalar with
     early termination if the mismatch falls below the specified cutoff value.
@@ -1288,6 +1310,10 @@ def optimize_delta_time_non_static(
     initial estimate. This ensures the resulting delta_time divides the LCM period
     evenly, which is important for clean cycle boundaries when averaging.
 
+    If the best value lands on the upper bound, the search doubles that bound and scores
+    the new values, repeating until the best value is inside the range or the bound has
+    been doubled MAX_NON_STATIC_SEARCH_EXTENSIONS times.
+
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
     :param initial_delta_time: The initial estimate. It must be a positive float. Its
@@ -1325,29 +1351,60 @@ def optimize_delta_time_non_static(
 
     candidates = list(range(min_num_intervals, max_num_intervals + 1))
 
-    # Build one high resolution Movement and score every integer candidate against it by
-    # linearly interpolating the cached panel corners. This collapses the per candidate
-    # Movement and UnsteadyProblem cost into a single up front build for the entire
-    # bracket.
-    cached_mismatches = compute_wake_area_mismatches_cached_non_static(
-        airplane_movements=airplane_movements,
-        operating_point_movement=operating_point_movement,
-        lcm_period=lcm_period,
-        num_intervals_candidates=candidates,
-    )
     best_num_intervals = min_num_intervals
     best_mismatch = float("inf")
-    for num_intervals in candidates:
-        mismatch = cached_mismatches[num_intervals]
-        delta_time = lcm_period / num_intervals
-        logger.info(
-            _logging.indent(1) + "num_intervals_per_lcm_period: " + str(num_intervals)
+    num_extensions = 0
+    while True:
+        # Build one high resolution Movement and score every integer candidate against
+        # it by linearly interpolating the cached panel corners. This collapses the per
+        # candidate Movement and UnsteadyProblem cost into a single up front build for
+        # the entire bracket.
+        cached_mismatches = compute_wake_area_mismatches_cached_non_static(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            lcm_period=lcm_period,
+            num_intervals_candidates=candidates,
         )
-        logger.info(_logging.indent(2) + "delta_time: " + f"{delta_time:#.3G}" + " s")
-        logger.info(_logging.indent(2) + "Mismatch: " + f"{mismatch:#.3G}")
-        if mismatch < best_mismatch:
-            best_mismatch = mismatch
-            best_num_intervals = num_intervals
+        for num_intervals in candidates:
+            mismatch = cached_mismatches[num_intervals]
+            delta_time = lcm_period / num_intervals
+            logger.info(
+                _logging.indent(1)
+                + "num_intervals_per_lcm_period: "
+                + str(num_intervals)
+            )
+            logger.info(
+                _logging.indent(2) + "delta_time: " + f"{delta_time:#.3G}" + " s"
+            )
+            logger.info(_logging.indent(2) + "Mismatch: " + f"{mismatch:#.3G}")
+            if mismatch < best_mismatch:
+                best_mismatch = mismatch
+                best_num_intervals = num_intervals
+
+        # A best candidate on the upper bound means the minimum may lie above the search
+        # range, which happens when the motion spreads the wake ring vortex sizes widely
+        # over the span and the cycle, as it does at low speeds. Extend the search by
+        # doubling the upper bound and scoring only the new candidates, until the best
+        # candidate is inside the range or the extension limit is reached. Each
+        # extension builds a new high resolution Movement, because the previous one is
+        # sized to its largest candidate.
+        if (
+            best_num_intervals != max_num_intervals
+            or num_extensions == MAX_NON_STATIC_SEARCH_EXTENSIONS
+        ):
+            break
+        num_extensions += 1
+        candidates = list(range(max_num_intervals + 1, 2 * max_num_intervals + 1))
+        max_num_intervals = 2 * max_num_intervals
+
+        logger.info(_logging.indent(1) + "Extending the search:")
+        logger.info(
+            _logging.indent(2)
+            + "num_intervals_per_lcm_period: "
+            + str(candidates[0])
+            + " to "
+            + str(max_num_intervals)
+        )
 
     optimized_delta_time = lcm_period / best_num_intervals
 
@@ -1361,7 +1418,8 @@ def optimize_delta_time_non_static(
     logger.info(_logging.indent(1) + "Mismatch: " + f"{best_mismatch:#.3G}")
     logger.info(_logging.indent() + "Optimization complete")
 
-    # Warn if the optimized value is at one of the bounds.
+    # Warn if the optimized value is at one of the bounds. It is only at the upper bound
+    # if the search reached its extension limit.
     if best_num_intervals == min_num_intervals:
         logger.warning(
             _logging.indent() + "num_intervals_per_lcm_period is at the lower bound"
@@ -1413,7 +1471,7 @@ def mean_trailing_edge_panel_chord(wing: _geometry.wing.Wing) -> float:
 def analytically_optimize_delta_time(
     airplane_movements: list[airplane_movement_mod.AirplaneMovement],
     operating_point_movement: operating_point_movement_mod.OperatingPointMovement,
-    initial_delta_time: float,
+    initial_delta_time: float | None,
 ) -> float:
     """Analytically estimates the optimal delta_time from wake displacement.
 
@@ -1435,9 +1493,11 @@ def analytically_optimize_delta_time(
 
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
-    :param initial_delta_time: The initial estimate from the chord-based seed. It must
-        be a positive float. Its units are in seconds. Used as a fallback for static
-        Movements or degenerate cases.
+    :param initial_delta_time: The initial estimate from the chord-based seed, or None
+        if there is no such estimate because the base OperatingPoint's speed is 0.0. If
+        not None, it must be a positive float. Its units are in seconds. Used as a
+        fallback for static Movements or degenerate cases.
+    :raises ValueError: If the fallback is needed and initial_delta_time is None.
     :return: The analytically optimized delta_time value. Its units are in seconds.
     """
     logger.info(_logging.indent() + "Starting analytical delta_time optimization")
@@ -1453,6 +1513,11 @@ def analytically_optimize_delta_time(
 
     # If there is no motion, fall back to the initial estimate.
     if not non_zero_periods:
+        if initial_delta_time is None:
+            raise ValueError(
+                "delta_time can't be estimated at zero speed without motion that "
+                "moves the trailing edges. Set delta_time to a number instead."
+            )
         logger.info(_logging.indent() + "All motion is static")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time
@@ -1595,6 +1660,11 @@ def analytically_optimize_delta_time(
     # Step 4: Compute the weighted average of the number of intervals per LCM period
     # across all Wings.
     if not wing_num_intervals_values:
+        if initial_delta_time is None:
+            raise ValueError(
+                "delta_time can't be estimated at zero speed without motion that "
+                "moves the trailing edges. Set delta_time to a number instead."
+            )
         logger.info(_logging.indent() + "No valid wake displacement data")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time
@@ -1609,6 +1679,11 @@ def analytically_optimize_delta_time(
     )
 
     if weighted_num_intervals <= 0.0:
+        if initial_delta_time is None:
+            raise ValueError(
+                "delta_time can't be estimated at zero speed without motion that "
+                "moves the trailing edges. Set delta_time to a number instead."
+            )
         logger.info(_logging.indent() + "Computed num_intervals is non positive")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time

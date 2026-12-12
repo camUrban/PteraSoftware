@@ -432,7 +432,10 @@ class UnsteadyRingVortexLatticeMethodSolver:
         :param prescribed_wake: Set this to True to solve using a prescribed wake model.
             Set to False to use a free-wake, which may be more accurate but will make
             the fun method significantly slower. Can be a bool or a numpy bool and will
-            be converted internally to a bool. The default is True.
+            be converted internally to a bool. It must be False if any time step whose
+            OperatingPoint is known when the run starts has a vCg__E of 0.0, because a
+            prescribed wake moves only with the freestream and so would never leave the
+            surface swept by the trailing edges. The default is True.
         :param calculate_streamlines: Determines whether to calculate the streamlines
             emanating from the back of the wing after running the solver. Can be a bool
             or a numpy bool and will be converted internally to a bool. The default is
@@ -469,6 +472,19 @@ class UnsteadyRingVortexLatticeMethodSolver:
                 f'"{force_method}".'
             )
         self._force_method = force_method
+
+        # A prescribed wake moves only with the freestream, so at zero speed it would
+        # never leave the surface swept by the trailing edges. Reject it for every time
+        # step whose OperatingPoint is known before the run starts. For a coupled
+        # problem, that is only the first time step.
+        if self._prescribed_wake:
+            for steady_problem in self._unsteady_problem.steady_problems:
+                if steady_problem.operating_point.vCg__E == 0.0:
+                    raise ValueError(
+                        "prescribed_wake must be False when a time step has a vCg__E "
+                        "of 0.0, because a prescribed wake moves only with the "
+                        "freestream."
+                    )
 
         run_start_time = time.time()
 

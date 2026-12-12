@@ -26,7 +26,7 @@ logger = _logging.get_logger("_convergence_cache")
 # scratch. This is independent of the serialization format version that hash_object
 # folds into each key, which guards against changes to the reference problem's
 # serialized structure.
-SOLVE_CACHE_VERSION = 11
+SOLVE_CACHE_VERSION = 12
 
 
 def solve_cache_key(ref_problem_hash: str, *components: object) -> str:

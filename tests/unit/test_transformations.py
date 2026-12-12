@@ -2275,12 +2275,12 @@ class TestAlphaAndBetaFromVInfBP1(unittest.TestCase):
                 npt.assert_allclose(alpha_out, alpha_in, atol=1e-12)
                 npt.assert_allclose(beta_out, beta_in, atol=1e-12)
 
-    def test_zero_speed_returns_nan(self) -> None:
-        """Tests that zero speed yields NaN for both alpha and beta.
+    def test_zero_speed_returns_zero_alpha_and_beta(self) -> None:
+        """Tests that zero speed yields 0.0 for both alpha and beta.
 
-        Alpha and beta are physically undefined at zero speed (no preferred freestream
-        direction), and the helper returns NaN to make that explicit rather than
-        substituting a finite placeholder.
+        There is no velocity direction for alpha and beta to describe at zero speed, so
+        both are defined to be 0.0 there, which matches the only pair that
+        OperatingPoint accepts at zero speed.
 
         :return: None
         """
@@ -2289,8 +2289,11 @@ class TestAlphaAndBetaFromVInfBP1(unittest.TestCase):
 
         alpha, beta = _transformations.alpha_and_beta_from_vInf_BP1(vInf_BP1__E, vCg__E)
 
-        self.assertTrue(np.isnan(alpha))
-        self.assertTrue(np.isnan(beta))
+        self.assertEqual(alpha, 0.0)
+        self.assertEqual(beta, 0.0)
+
+        # OperatingPoint must accept the result.
+        ps.OperatingPoint(vCg__E=vCg__E, alpha=alpha, beta=beta)
 
 
 class TestComputeOffsetRotationAdjustment(unittest.TestCase):

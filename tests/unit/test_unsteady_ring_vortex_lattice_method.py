@@ -130,6 +130,16 @@ class TestUnsteadyRingVortexLatticeMethodSolver(unittest.TestCase):
                 with self.assertRaises(TypeError):
                     solver.run(force_method=invalid, show_progress=False)
 
+    def test_run_rejects_prescribed_wake_at_zero_speed(self) -> None:
+        """Test that run raises ValueError for a prescribed wake when a time step's
+        operating point has a vCg__E of 0.0, where there is no freestream to move the
+        wake."""
+        solver = ps.UnsteadyRingVortexLatticeMethodSolver(
+            unsteady_problem=problem_fixtures.make_zero_speed_unsteady_problem_fixture()
+        )
+        with self.assertRaises(ValueError):
+            solver.run(prescribed_wake=True, show_progress=False)
+
 
 class TestUnsteadyRingVortexLatticeMethodSolverWakeCoreRadii(unittest.TestCase):
     """Tests that each wake ring vortex keeps the initial core radius it was shed with,

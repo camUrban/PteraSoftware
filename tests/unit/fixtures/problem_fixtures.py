@@ -289,6 +289,46 @@ def make_with_body_rates_unsteady_problem_fixture() -> ps.UnsteadyProblem:
     )
 
 
+def make_zero_speed_steady_problem_fixture() -> ps.SteadyProblem:
+    """This method makes a fixture that is a SteadyProblem with a vCg__E of 0.0 for
+    testing that the steady solvers reject zero speed.
+
+    :return zero_speed_steady_problem_fixture: SteadyProblem This is the SteadyProblem
+        whose OperatingPoint has zero speed.
+    """
+    return ps.SteadyProblem(
+        airplanes=[geometry_fixtures.make_first_airplane_fixture()],
+        operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture(),
+    )
+
+
+def make_zero_speed_unsteady_problem_fixture() -> ps.UnsteadyProblem:
+    """This method makes a fixture that is an UnsteadyProblem whose Movement has a
+    vCg__E of 0.0 on its base OperatingPoint, for testing the unsteady solver at zero
+    speed.
+
+    :return zero_speed_unsteady_problem_fixture: UnsteadyProblem This is the
+        UnsteadyProblem with variable geometry, 4 time steps, and per-step
+        OperatingPoints that all have zero speed.
+    """
+    airplane_movement = (
+        airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+    )
+    operating_point_movement = ps.OperatingPointMovement(
+        base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+    )
+    movement = ps.Movement(
+        airplane_movements=[airplane_movement],
+        operating_point_movement=operating_point_movement,
+        delta_time=0.05,
+        num_steps=4,
+    )
+    return ps.UnsteadyProblem(
+        movement=movement,
+        only_final_results=False,
+    )
+
+
 def make_basic_free_flight_unsteady_problem_fixture(
     base_operating_point: ps.OperatingPoint | None = None,
     external_loads_fn: (

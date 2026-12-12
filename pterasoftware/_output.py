@@ -705,7 +705,9 @@ def draw(
         force is divided by the Panel's area, so that the coloring does not follow the
         Panels' sizes. Loads are the better choice when the freestream speed is small
         compared to the speed of the motion, because the coefficients then grow large.
-        This has no effect when scalar_type is None. The default is "coefficients".
+        It must be "loads" when the drawn time step has a vCg__E of 0.0, because the
+        coefficients are undefined there. This has no effect when scalar_type is None.
+        The default is "coefficients".
     :return: If return_camera_state is True, a dictionary of the final camera state,
         whose keys are cameraPosition_D_Do, cameraFocalPoint_D_Do, and cameraViewUp_D
         (each a tuple of 3 floats) and camera_parallel_scale (a float). Otherwise None.
@@ -746,6 +748,25 @@ def draw(
         raise ValueError(
             'loads_or_coefficients must be "coefficients" or "loads", got '
             f'"{loads_or_coefficients}".'
+        )
+
+    # Reject coloring by force coefficients when the drawn time step has zero speed,
+    # where the freestream dynamic pressure is 0.0 and the coefficients are undefined.
+    # Only an unsteady solver can hold a zero speed OperatingPoint, and its last time
+    # step is the one drawn.
+    if (
+        scalar_type is not None
+        and loads_or_coefficients == "coefficients"
+        and isinstance(
+            solver,
+            _unsteady_ring_vortex_lattice_method.UnsteadyRingVortexLatticeMethodSolver,
+        )
+        and solver.steady_problems[solver._num_steps - 1].operating_point.vCg__E == 0.0
+    ):
+        raise ValueError(
+            'loads_or_coefficients must be "loads" to draw with scalar_type not None '
+            "when the drawn time step has a vCg__E of 0.0, because the force "
+            "coefficients are undefined at zero speed."
         )
 
     show_streamlines = _parameter_validation.boolLike_return_bool(
@@ -1340,7 +1361,9 @@ def animate(
         force is divided by the Panel's area, so that the coloring does not follow the
         Panels' sizes. Loads are the better choice when the freestream speed is small
         compared to the speed of the motion, because the coefficients then grow large.
-        This has no effect when scalar_type is None. The default is "coefficients".
+        It must be "loads" when any time step has a vCg__E of 0.0, because the
+        coefficients are undefined there. This has no effect when scalar_type is None.
+        The default is "coefficients".
     :return: If return_camera_state is True, a dictionary of the final camera state,
         whose keys are cameraPosition_D_Do, cameraFocalPoint_D_Do, and cameraViewUp_D
         (each a tuple of 3 floats) and camera_parallel_scale (a float). Otherwise None.
@@ -1376,6 +1399,24 @@ def animate(
         raise ValueError(
             'loads_or_coefficients must be "coefficients" or "loads", got '
             f'"{loads_or_coefficients}".'
+        )
+
+    # Reject coloring by force coefficients when any time step has zero speed, where the
+    # freestream dynamic pressure is 0.0 and the coefficients are undefined. Every time
+    # step is checked because the color map's limits are set from the scalars at every
+    # time step.
+    if (
+        scalar_type is not None
+        and loads_or_coefficients == "coefficients"
+        and any(
+            steady_problem.operating_point.vCg__E == 0.0
+            for steady_problem in unsteady_solver.steady_problems
+        )
+    ):
+        raise ValueError(
+            'loads_or_coefficients must be "loads" to animate with scalar_type not '
+            "None when any time step has a vCg__E of 0.0, because the force "
+            "coefficients are undefined at zero speed."
         )
 
     show_wake_vortices = _parameter_validation.boolLike_return_bool(
@@ -2166,6 +2207,10 @@ def plot_results_versus_time(
     Airplane, the rigid body the dynamics integrate, so they are plotted once for the
     whole simulation rather than per Airplane.
 
+    The load coefficients are NaN at any time step whose speed is 0.0. A coefficient
+    figure with some NaN values is plotted with gaps, and one whose values are all NaN
+    is skipped. The CSVs keep the coefficient columns either way.
+
     Each file is named after the Airplane it describes, so an Airplane whose name holds
     a path separator is rejected when save or save_csv is True. Such a name would
     compose a destination outside the directory that was asked for.
@@ -2442,27 +2487,30 @@ def plot_results_versus_time(
             text_rgba,
             validated_line_width,
         )
-        _output_plotting.plot_time_history(
-            times,
-            [
-                namedForceCoefficients_W[airplane_id, 0],
-                namedForceCoefficients_W[airplane_id, 1],
-                namedForceCoefficients_W[airplane_id, 2],
-            ],
-            FORCE_COEFFICIENT_LABELS,
-            [LINEAR_X_COLOR, LINEAR_Y_COLOR, LINEAR_Z_COLOR],
-            airplane_name + " Force Coefficients",
-            WIND_AXES_SUBTITLE,
-            FORCE_COEFFICIENT_Y_LABEL,
-            (figure_width_in, figure_height_in),
-            save,
-            directory / (file_stem + "_force_coefficients." + file_format),
-            resolution_dpi,
-            show_titles,
-            validated_font_size,
-            text_rgba,
-            validated_line_width,
-        )
+        # The two coefficient figures are skipped when all their values are NaN, which
+        # happens when every time step with results has zero speed.
+        if not np.all(np.isnan(namedForceCoefficients_W[airplane_id])):
+            _output_plotting.plot_time_history(
+                times,
+                [
+                    namedForceCoefficients_W[airplane_id, 0],
+                    namedForceCoefficients_W[airplane_id, 1],
+                    namedForceCoefficients_W[airplane_id, 2],
+                ],
+                FORCE_COEFFICIENT_LABELS,
+                [LINEAR_X_COLOR, LINEAR_Y_COLOR, LINEAR_Z_COLOR],
+                airplane_name + " Force Coefficients",
+                WIND_AXES_SUBTITLE,
+                FORCE_COEFFICIENT_Y_LABEL,
+                (figure_width_in, figure_height_in),
+                save,
+                directory / (file_stem + "_force_coefficients." + file_format),
+                resolution_dpi,
+                show_titles,
+                validated_font_size,
+                text_rgba,
+                validated_line_width,
+            )
         _output_plotting.plot_time_history(
             times,
             [
@@ -2484,27 +2532,28 @@ def plot_results_versus_time(
             text_rgba,
             validated_line_width,
         )
-        _output_plotting.plot_time_history(
-            times,
-            [
-                namedMomentCoefficients_W_Cg[airplane_id, 0],
-                namedMomentCoefficients_W_Cg[airplane_id, 1],
-                namedMomentCoefficients_W_Cg[airplane_id, 2],
-            ],
-            MOMENT_COEFFICIENT_LABELS,
-            [ANGULAR_X_COLOR, ANGULAR_Y_COLOR, ANGULAR_Z_COLOR],
-            airplane_name + " Moment Coefficients",
-            WIND_AXES_CG_SUBTITLE,
-            MOMENT_COEFFICIENT_Y_LABEL,
-            (figure_width_in, figure_height_in),
-            save,
-            directory / (file_stem + "_moment_coefficients." + file_format),
-            resolution_dpi,
-            show_titles,
-            validated_font_size,
-            text_rgba,
-            validated_line_width,
-        )
+        if not np.all(np.isnan(namedMomentCoefficients_W_Cg[airplane_id])):
+            _output_plotting.plot_time_history(
+                times,
+                [
+                    namedMomentCoefficients_W_Cg[airplane_id, 0],
+                    namedMomentCoefficients_W_Cg[airplane_id, 1],
+                    namedMomentCoefficients_W_Cg[airplane_id, 2],
+                ],
+                MOMENT_COEFFICIENT_LABELS,
+                [ANGULAR_X_COLOR, ANGULAR_Y_COLOR, ANGULAR_Z_COLOR],
+                airplane_name + " Moment Coefficients",
+                WIND_AXES_CG_SUBTITLE,
+                MOMENT_COEFFICIENT_Y_LABEL,
+                (figure_width_in, figure_height_in),
+                save,
+                directory / (file_stem + "_moment_coefficients." + file_format),
+                resolution_dpi,
+                show_titles,
+                validated_font_size,
+                text_rgba,
+                validated_line_width,
+            )
 
         # Write this Airplane's twelve plotted load series to one CSV. A reader
         # comparing induced drag against pitching moment should read one table rather

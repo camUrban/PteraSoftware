@@ -136,8 +136,12 @@ class TestOperatingPoint(unittest.TestCase):
                 op = ps.OperatingPoint(vCg__E=vCg__E)
                 self.assertEqual(op.vCg__E, float(vCg__E))
 
-        # Test invalid values (negative, zero, non-numeric)
-        invalid_vCg_values: list[Any] = [-10.0, 0.0, -0.1, "invalid", None]
+        # Test that zero speed is valid. Use alpha = 0.0 because zero speed requires it.
+        op = ps.OperatingPoint(vCg__E=0.0, alpha=0.0)
+        self.assertEqual(op.vCg__E, 0.0)
+
+        # Test invalid values (negative, non-numeric)
+        invalid_vCg_values: list[Any] = [-10.0, -0.1, "invalid", None]
 
         for invalid_vCg in invalid_vCg_values:
             with self.subTest(invalid_vCg=invalid_vCg):
@@ -203,6 +207,28 @@ class TestOperatingPoint(unittest.TestCase):
                     with self.subTest(invalid_alpha=invalid_alpha):
                         with self.assertRaises(ValueError):
                             ps.OperatingPoint(alpha=invalid_alpha, beta=beta)
+
+    def test_alpha_and_beta_at_zero_speed(self) -> None:
+        """Test that alpha and beta must both be 0.0 when vCg__E is 0.0."""
+        op = ps.OperatingPoint(vCg__E=0.0, alpha=0.0, beta=0.0)
+        self.assertEqual(op.vCg__E, 0.0)
+        self.assertEqual(op.alpha, 0.0)
+        self.assertEqual(op.beta, 0.0)
+        self.assertEqual(op.qInf__E, 0.0)
+
+        for invalid_alpha, invalid_beta in [
+            (5.0, 0.0),
+            (-5.0, 0.0),
+            (180.0, 0.0),
+            (0.0, 5.0),
+            (0.0, -90.0),
+            (5.0, 5.0),
+        ]:
+            with self.subTest(invalid_alpha=invalid_alpha, invalid_beta=invalid_beta):
+                with self.assertRaises(ValueError):
+                    ps.OperatingPoint(
+                        vCg__E=0.0, alpha=invalid_alpha, beta=invalid_beta
+                    )
 
     def test_externalFX_W_parameter_validation(self) -> None:
         """Test externalFX_W parameter validation."""

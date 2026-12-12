@@ -973,8 +973,10 @@ def analyze_unsteady_convergence(
         "loads", which uses each Airplane's six loads, with the forces in newtons and
         the moments in newton meters. Loads are the better choice when the freestream
         speed is small compared to the speed of the motion, because the load
-        coefficients then grow large and sensitive to the speed. When this is "loads",
-        atol must be a tuple. The default is "coefficients".
+        coefficients then grow large and sensitive to the speed. It must be "loads" when
+        any of ref_problem's time steps has a vCg__E of 0.0, because the load
+        coefficients are undefined there. When this is "loads", atol must be a tuple.
+        The default is "coefficients".
     :param mask: A tuple of six bools that determines which of the six load coefficients
         (cFX_W, cFY_W, cFZ_W, cMX_W_Cg, cMY_W_Cg, cMZ_W_Cg, in that order) must
         converge, or None to require all six. When loads_or_coefficients is "loads", it
@@ -1092,6 +1094,19 @@ def analyze_unsteady_convergence(
         raise ValueError(
             'loads_or_coefficients must be "coefficients" or "loads", got '
             f'"{loads_or_coefficients}".'
+        )
+
+    # Reject converging on the load coefficients when any of the reference problem's
+    # time steps has zero speed. The load coefficients are NaN there, so they could
+    # never converge.
+    if loads_or_coefficients == "coefficients" and any(
+        steady_problem.operating_point.vCg__E == 0.0
+        for steady_problem in ref_problem.steady_problems
+    ):
+        raise ValueError(
+            'loads_or_coefficients must be "loads" when any of ref_problem\'s time '
+            "steps has a vCg__E of 0.0, because the load coefficients are undefined "
+            "at zero speed."
         )
 
     # Validate the atol parameter, whose form depends on loads_or_coefficients.

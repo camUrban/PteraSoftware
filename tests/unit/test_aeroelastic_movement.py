@@ -13,6 +13,7 @@ from tests.unit.fixtures import (
     airplane_movement_fixtures,
     free_flight_operating_point_movement_fixtures,
     movement_fixtures,
+    operating_point_fixtures,
     operating_point_movement_fixtures,
 )
 
@@ -73,6 +74,24 @@ class TestAeroelasticMovement(unittest.TestCase):
         )
 
         with self.assertRaises(TypeError):
+            ps.AeroelasticMovement(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                delta_time=0.1,
+                num_steps=1,
+            )
+
+    def test_rejects_static_movement_at_zero_speed(self) -> None:
+        """Test that a static AeroelasticMovement raises a ValueError when its base
+        OperatingPoint's vCg__E is 0.0."""
+        airplane_movements = [
+            aeroelastic_airplane_movement_fixtures.make_static_aeroelastic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        with self.assertRaises(ValueError):
             ps.AeroelasticMovement(
                 airplane_movements=airplane_movements,
                 operating_point_movement=operating_point_movement,

@@ -10,6 +10,7 @@ import pterasoftware as ps
 from pterasoftware import _core
 from pterasoftware._movements.movement import (
     MAX_NON_STATIC_SEARCH_EXTENSIONS,
+    analytically_optimize_delta_time,
     compute_wake_area_mismatch,
     evaluate_cached_wake_area_mismatch,
     mean_trailing_edge_panel_chord,
@@ -363,6 +364,52 @@ class TestMovement(unittest.TestCase):
         # Check that delta_time was calculated and is positive.
         self.assertIsInstance(movement.delta_time, float)
         self.assertGreater(movement.delta_time, 0.0)
+
+    def test_delta_time_automatic_calculation_at_zero_speed(self) -> None:
+        """Test that delta_time is automatically calculated from the motion alone when
+        the base OperatingPoint's vCg__E is 0.0."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        movement = ps.Movement(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            num_cycles=1,
+        )
+
+        # Check that delta_time was calculated and is positive.
+        self.assertIsInstance(movement.delta_time, float)
+        self.assertGreater(movement.delta_time, 0.0)
+
+    def test_static_movement_at_zero_speed_raises_error(self) -> None:
+        """Test that a static Movement raises a ValueError when its base
+        OperatingPoint's vCg__E is 0.0."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_static_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        with self.assertRaises(ValueError):
+            ps.Movement(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                num_chords=10,
+            )
+
+        # An explicit delta_time and num_steps don't make it valid.
+        with self.assertRaises(ValueError):
+            ps.Movement(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                delta_time=0.01,
+                num_steps=1,
+            )
 
     def test_num_steps_automatic_calculation_for_static(self) -> None:
         """Test that num_steps is automatically calculated for static Movement."""
@@ -836,6 +883,28 @@ class TestMovement(unittest.TestCase):
         self.assertIsInstance(movement.delta_time, float)
         self.assertGreater(movement.delta_time, 0.0)
         self.assertTrue(movement._static)
+
+    def test_delta_time_optimize_at_zero_speed(self) -> None:
+        """Test that delta_time="optimize" works when the base OperatingPoint's vCg__E
+        is 0.0."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        movement = ps.Movement(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            delta_time="optimize",
+            num_cycles=1,
+        )
+
+        # Verify the Movement was created and delta_time is a positive float.
+        self.assertIsInstance(movement, ps.Movement)
+        self.assertIsInstance(movement.delta_time, float)
+        self.assertGreater(movement.delta_time, 0.0)
 
     def test_delta_time_optimize_calls_both_optimizers(self) -> None:
         """Test that delta_time="optimize" calls both analytical and iterative
@@ -1514,6 +1583,24 @@ class TestAnalyticallyOptimizeDeltaTime(unittest.TestCase):
 
         # For static movement, should return the initial estimate.
         self.assertEqual(optimized_delta_time, initial_delta_time)
+
+    def test_raises_for_static_movement_without_initial_estimate(self) -> None:
+        """Test that analytically_optimize_delta_time raises a ValueError for static
+        Movement when initial_delta_time is None, which leaves it nothing to fall back
+        to."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_static_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_zero_speed_operating_point_fixture()
+        )
+
+        with self.assertRaises(ValueError):
+            analytically_optimize_delta_time(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                initial_delta_time=None,
+            )
 
     def test_result_is_reasonable(self) -> None:
         """Test that analytically_optimize_delta_time produces a reasonable result.

@@ -282,6 +282,26 @@ def make_very_low_speed_operating_point_fixture() -> ps.OperatingPoint:
     return very_low_speed_operating_point_fixture
 
 
+def make_zero_speed_operating_point_fixture() -> ps.OperatingPoint:
+    """This method makes a fixture that is an OperatingPoint with zero speed for testing
+    an Airplane whose CG is at rest.
+
+    :return zero_speed_operating_point_fixture: OperatingPoint This is the
+        OperatingPoint with zero speed, and with the zero alpha and beta that zero speed
+        requires.
+    """
+    zero_speed_operating_point_fixture = ps.OperatingPoint(
+        rho=1.225,
+        vCg__E=0.0,
+        alpha=0.0,
+        beta=0.0,
+        externalFX_W=0.0,
+        nu=14.61e-6,
+    )
+
+    return zero_speed_operating_point_fixture
+
+
 def make_integer_parameters_operating_point_fixture() -> ps.OperatingPoint:
     """This method makes a fixture that is an OperatingPoint initialized with integer
     values to verify type conversion to floats.

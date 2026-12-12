@@ -73,7 +73,9 @@ class Movement(_core.CoreMovement):
         :param airplane_movements: A list of the AirplaneMovements associated with each
             of the UnsteadyProblem's Airplanes.
         :param operating_point_movement: An OperatingPointMovement characterizing any
-            changes to the UnsteadyProblem's operating conditions.
+            changes to the UnsteadyProblem's operating conditions. If Movement is
+            static, its base OperatingPoint's vCg__E must be positive, because with no
+            motion and no freestream there is no flow to simulate.
         :param delta_time: The time between each time step. Accepts the following: None
             (default): Movement analytically estimates the delta_time that produces wake
             ring vortices with roughly the same chord length as the bound trailing edge
@@ -158,6 +160,17 @@ class Movement(_core.CoreMovement):
         )
         _static = _max_period == 0
 
+        # Reject a static Movement at zero speed, where nothing moves and nothing flows.
+        # This comes before the delta_time and num_steps estimates below, which divide
+        # by the speed for static Movements.
+        _base_vCg__E = operating_point_movement.base_operating_point.vCg__E
+        if _static and _base_vCg__E == 0.0:
+            raise ValueError(
+                "A static Movement's base OperatingPoint must have a positive vCg__E, "
+                "because with no motion and no freestream there is no flow to "
+                "simulate."
+            )
+
         _lcm_period: float = 0.0
         if not _static:
             _all_periods: list[float] = []
@@ -201,11 +214,13 @@ class Movement(_core.CoreMovement):
                         mean_trailing_edge_panel_chord(wing) * _num_spanwise
                     )
                     total_num_spanwise += _num_spanwise
-            fast_estimate = (
-                total_weighted_chord
-                / total_num_spanwise
-                / operating_point_movement.base_operating_point.vCg__E
-            )
+
+            # At zero speed the freestream never travels a chord, so there is no fast
+            # estimate, and the analytical optimization raises if it would have fallen
+            # back to one.
+            fast_estimate: float | None = None
+            if _base_vCg__E != 0.0:
+                fast_estimate = total_weighted_chord / total_num_spanwise / _base_vCg__E
 
             # Run analytical optimization to get a better delta_time that accounts for
             # both freestream and geometry motion velocities.
@@ -1456,7 +1471,7 @@ def mean_trailing_edge_panel_chord(wing: _geometry.wing.Wing) -> float:
 def analytically_optimize_delta_time(
     airplane_movements: list[airplane_movement_mod.AirplaneMovement],
     operating_point_movement: operating_point_movement_mod.OperatingPointMovement,
-    initial_delta_time: float,
+    initial_delta_time: float | None,
 ) -> float:
     """Analytically estimates the optimal delta_time from wake displacement.
 
@@ -1478,9 +1493,11 @@ def analytically_optimize_delta_time(
 
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
-    :param initial_delta_time: The initial estimate from the chord-based seed. It must
-        be a positive float. Its units are in seconds. Used as a fallback for static
-        Movements or degenerate cases.
+    :param initial_delta_time: The initial estimate from the chord-based seed, or None
+        if there is no such estimate because the base OperatingPoint's speed is 0.0. If
+        not None, it must be a positive float. Its units are in seconds. Used as a
+        fallback for static Movements or degenerate cases.
+    :raises ValueError: If the fallback is needed and initial_delta_time is None.
     :return: The analytically optimized delta_time value. Its units are in seconds.
     """
     logger.info(_logging.indent() + "Starting analytical delta_time optimization")
@@ -1496,6 +1513,11 @@ def analytically_optimize_delta_time(
 
     # If there is no motion, fall back to the initial estimate.
     if not non_zero_periods:
+        if initial_delta_time is None:
+            raise ValueError(
+                "delta_time can't be estimated at zero speed without motion that "
+                "moves the trailing edges. Set delta_time to a number instead."
+            )
         logger.info(_logging.indent() + "All motion is static")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time
@@ -1638,6 +1660,11 @@ def analytically_optimize_delta_time(
     # Step 4: Compute the weighted average of the number of intervals per LCM period
     # across all Wings.
     if not wing_num_intervals_values:
+        if initial_delta_time is None:
+            raise ValueError(
+                "delta_time can't be estimated at zero speed without motion that "
+                "moves the trailing edges. Set delta_time to a number instead."
+            )
         logger.info(_logging.indent() + "No valid wake displacement data")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time
@@ -1652,6 +1679,11 @@ def analytically_optimize_delta_time(
     )
 
     if weighted_num_intervals <= 0.0:
+        if initial_delta_time is None:
+            raise ValueError(
+                "delta_time can't be estimated at zero speed without motion that "
+                "moves the trailing edges. Set delta_time to a number instead."
+            )
         logger.info(_logging.indent() + "Computed num_intervals is non positive")
         logger.info(_logging.indent() + "Returning the initial delta_time estimate")
         return initial_delta_time

@@ -31,6 +31,12 @@ MIN_INTERVALS_PER_LCM_PERIOD: int = 30
 # time.
 NON_STATIC_CACHE_OVERSAMPLE: int = 2
 
+# The maximum number of times the non static delta_time search doubles its upper bound
+# when its best candidate lands on that bound. The search starts at 2 times the initial
+# estimate's number of time intervals per LCM period, so this limit lets it reach 16
+# times that number.
+MAX_NON_STATIC_SEARCH_EXTENSIONS: int = 3
+
 
 class Movement(_core.CoreMovement):
     """A class used to contain an UnsteadyProblem's movement."""
@@ -1090,8 +1096,9 @@ def optimize_delta_time(
     Strouhal numbers where motion induced velocity is significant.
 
     For non static Movements, the optimization uses a brute force search over integer
-    num_intervals_per_lcm_period values (from 0.5x to 2x the initial estimate). This
-    ensures the resulting delta_time divides the LCM period evenly.
+    num_intervals_per_lcm_period values (from 0.5x to 2x the initial estimate, with the
+    upper bound doubled a limited number of times while the best value lands on it).
+    This ensures the resulting delta_time divides the LCM period evenly.
 
     For static Movements, the optimization uses scipy.optimize.minimize_scalar with
     early termination if the mismatch falls below the specified cutoff value.
@@ -1288,6 +1295,10 @@ def optimize_delta_time_non_static(
     initial estimate. This ensures the resulting delta_time divides the LCM period
     evenly, which is important for clean cycle boundaries when averaging.
 
+    If the best value lands on the upper bound, the search doubles that bound and scores
+    the new values, repeating until the best value is inside the range or the bound has
+    been doubled MAX_NON_STATIC_SEARCH_EXTENSIONS times.
+
     :param airplane_movements: The AirplaneMovements defining the motion.
     :param operating_point_movement: The OperatingPointMovement.
     :param initial_delta_time: The initial estimate. It must be a positive float. Its
@@ -1325,29 +1336,60 @@ def optimize_delta_time_non_static(
 
     candidates = list(range(min_num_intervals, max_num_intervals + 1))
 
-    # Build one high resolution Movement and score every integer candidate against it by
-    # linearly interpolating the cached panel corners. This collapses the per candidate
-    # Movement and UnsteadyProblem cost into a single up front build for the entire
-    # bracket.
-    cached_mismatches = compute_wake_area_mismatches_cached_non_static(
-        airplane_movements=airplane_movements,
-        operating_point_movement=operating_point_movement,
-        lcm_period=lcm_period,
-        num_intervals_candidates=candidates,
-    )
     best_num_intervals = min_num_intervals
     best_mismatch = float("inf")
-    for num_intervals in candidates:
-        mismatch = cached_mismatches[num_intervals]
-        delta_time = lcm_period / num_intervals
-        logger.info(
-            _logging.indent(1) + "num_intervals_per_lcm_period: " + str(num_intervals)
+    num_extensions = 0
+    while True:
+        # Build one high resolution Movement and score every integer candidate against
+        # it by linearly interpolating the cached panel corners. This collapses the per
+        # candidate Movement and UnsteadyProblem cost into a single up front build for
+        # the entire bracket.
+        cached_mismatches = compute_wake_area_mismatches_cached_non_static(
+            airplane_movements=airplane_movements,
+            operating_point_movement=operating_point_movement,
+            lcm_period=lcm_period,
+            num_intervals_candidates=candidates,
         )
-        logger.info(_logging.indent(2) + "delta_time: " + f"{delta_time:#.3G}" + " s")
-        logger.info(_logging.indent(2) + "Mismatch: " + f"{mismatch:#.3G}")
-        if mismatch < best_mismatch:
-            best_mismatch = mismatch
-            best_num_intervals = num_intervals
+        for num_intervals in candidates:
+            mismatch = cached_mismatches[num_intervals]
+            delta_time = lcm_period / num_intervals
+            logger.info(
+                _logging.indent(1)
+                + "num_intervals_per_lcm_period: "
+                + str(num_intervals)
+            )
+            logger.info(
+                _logging.indent(2) + "delta_time: " + f"{delta_time:#.3G}" + " s"
+            )
+            logger.info(_logging.indent(2) + "Mismatch: " + f"{mismatch:#.3G}")
+            if mismatch < best_mismatch:
+                best_mismatch = mismatch
+                best_num_intervals = num_intervals
+
+        # A best candidate on the upper bound means the minimum may lie above the search
+        # range, which happens when the motion spreads the wake ring vortex sizes widely
+        # over the span and the cycle, as it does at low speeds. Extend the search by
+        # doubling the upper bound and scoring only the new candidates, until the best
+        # candidate is inside the range or the extension limit is reached. Each
+        # extension builds a new high resolution Movement, because the previous one is
+        # sized to its largest candidate.
+        if (
+            best_num_intervals != max_num_intervals
+            or num_extensions == MAX_NON_STATIC_SEARCH_EXTENSIONS
+        ):
+            break
+        num_extensions += 1
+        candidates = list(range(max_num_intervals + 1, 2 * max_num_intervals + 1))
+        max_num_intervals = 2 * max_num_intervals
+
+        logger.info(_logging.indent(1) + "Extending the search:")
+        logger.info(
+            _logging.indent(2)
+            + "num_intervals_per_lcm_period: "
+            + str(candidates[0])
+            + " to "
+            + str(max_num_intervals)
+        )
 
     optimized_delta_time = lcm_period / best_num_intervals
 
@@ -1361,7 +1403,8 @@ def optimize_delta_time_non_static(
     logger.info(_logging.indent(1) + "Mismatch: " + f"{best_mismatch:#.3G}")
     logger.info(_logging.indent() + "Optimization complete")
 
-    # Warn if the optimized value is at one of the bounds.
+    # Warn if the optimized value is at one of the bounds. It is only at the upper bound
+    # if the search reached its extension limit.
     if best_num_intervals == min_num_intervals:
         logger.warning(
             _logging.indent() + "num_intervals_per_lcm_period is at the lower bound"

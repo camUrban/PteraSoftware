@@ -9,6 +9,7 @@ import numpy as np
 import pterasoftware as ps
 from pterasoftware import _core
 from pterasoftware._movements.movement import (
+    MAX_NON_STATIC_SEARCH_EXTENSIONS,
     compute_wake_area_mismatch,
     evaluate_cached_wake_area_mismatch,
     mean_trailing_edge_panel_chord,
@@ -1874,6 +1875,54 @@ class TestOptimizeDeltaTimeNonStatic(unittest.TestCase):
         # The bounds are half of 6 and twice 6.
         self.assertEqual(searched_candidates, list(range(3, 13)))
 
+    def test_search_extends_while_best_is_at_upper_bound(self) -> None:
+        """Test that the search doubles its upper bound while the best number of
+        intervals per LCM period lands on it, scores only the new candidates each time,
+        and stops once the best value is inside the bounds."""
+        airplane_movements = [
+            airplane_movement_fixtures.make_basic_airplane_movement_fixture()
+        ]
+        operating_point_movement = ps.OperatingPointMovement(
+            base_operating_point=operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+
+        # These values give 6 intervals per LCM period, so the initial bounds are 3 and
+        # 12.
+        lcm_period = 0.6
+        initial_delta_time = 0.1
+
+        # Mock the cached batch evaluator to record the candidates each call is given.
+        # Its mismatches are lowest at 30 intervals, which is above the initial upper
+        # bound of 12 and the first extension's upper bound of 24, and inside the second
+        # extension's bounds of 25 and 48.
+        searched_candidates_per_call: list[list[int]] = []
+
+        def mock_cached_mismatches(
+            airplane_movements: list[ps.AirplaneMovement],
+            operating_point_movement: ps.OperatingPointMovement,
+            lcm_period: float,
+            num_intervals_candidates: list[int],
+        ) -> dict[int, float]:
+            searched_candidates_per_call.append(list(num_intervals_candidates))
+            return {n: float(abs(n - 30)) for n in num_intervals_candidates}
+
+        with patch(
+            "pterasoftware._movements.movement.compute_wake_area_mismatches_cached_non_static",
+            side_effect=mock_cached_mismatches,
+        ):
+            optimized_delta_time = optimize_delta_time_non_static(
+                airplane_movements=airplane_movements,
+                operating_point_movement=operating_point_movement,
+                initial_delta_time=initial_delta_time,
+                lcm_period=lcm_period,
+            )
+
+        self.assertEqual(
+            searched_candidates_per_call,
+            [list(range(3, 13)), list(range(13, 25)), list(range(25, 49))],
+        )
+        self.assertEqual(optimized_delta_time, lcm_period / 30)
+
 
 class TestOptimizeDeltaTime(unittest.TestCase):
     """This is a class with functions to test the optimize_delta_time function."""
@@ -2827,7 +2876,9 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         This test uses mocking to avoid running the expensive optimization. We mock
         compute_wake_area_mismatches_cached_non_static to return mismatches that
         decrease with num_intervals, forcing the best value to be at max_num_intervals
-        (upper bound).
+        (upper bound) no matter how far the search extends. The search therefore doubles
+        its upper bound MAX_NON_STATIC_SEARCH_EXTENSIONS times before it gives up and
+        warns.
         """
         import logging
 
@@ -2846,13 +2897,16 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         # Mock the cached batch evaluator to return mismatches that decrease with
         # num_intervals, so the best is at max_num_intervals (upper bound = smallest
         # delta_time). Mirrors the original delta_time * 10.0 shape via delta_time =
-        # lcm_period / num_intervals.
+        # lcm_period / num_intervals. Record the largest candidate each call is given.
+        largest_candidate_per_call: list[int] = []
+
         def mock_cached_mismatches(
             airplane_movements: list[ps.AirplaneMovement],
             operating_point_movement: ps.OperatingPointMovement,
             lcm_period: float,
             num_intervals_candidates: list[int],
         ) -> dict[int, float]:
+            largest_candidate_per_call.append(max(num_intervals_candidates))
             return {n: 10.0 * lcm_period / float(n) for n in num_intervals_candidates}
 
         with (
@@ -2878,6 +2932,13 @@ class TestOptimizeDeltaTimeNonStaticWarnings(unittest.TestCase):
         self.assertTrue(
             upper_bound_warning_found,
             "Expected warning about upper bound not found.",
+        )
+
+        # Check that the search doubled its upper bound up to the extension limit before
+        # warning.
+        self.assertEqual(
+            largest_candidate_per_call,
+            [40 * 2**n for n in range(MAX_NON_STATIC_SEARCH_EXTENSIONS + 1)],
         )
 
 

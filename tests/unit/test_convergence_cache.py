@@ -49,59 +49,73 @@ class TestSolveCache(unittest.TestCase):
     _convergence_cache.load_solve_cache, and _convergence_cache.write_cache."""
 
     def test_miss_calls_solve_and_returns_result(self) -> None:
-        """Test that a cache miss calls solve and returns its coefficients and a non-
-        negative solve time."""
-        cache: dict[str, tuple[np.ndarray, float]] = {}
+        """Test that a cache miss calls solve and returns its coefficients, its loads,
+        and a non-negative solve time."""
+        cache: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
         coefficients = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
-        result_coefficients, result_solve_time = _convergence_cache.cached_solve(
-            cache, "key", lambda: coefficients
+        loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
+        result_coefficients, result_loads, result_solve_time = (
+            _convergence_cache.cached_solve(cache, "key", lambda: (coefficients, loads))
         )
         npt.assert_array_equal(result_coefficients, coefficients)
+        npt.assert_array_equal(result_loads, loads)
         self.assertIsInstance(result_solve_time, float)
         self.assertGreaterEqual(result_solve_time, 0.0)
 
     def test_miss_stores_result_in_cache(self) -> None:
-        """Test that a cache miss adds the coefficients and solve time to the in-memory
-        cache."""
-        cache: dict[str, tuple[np.ndarray, float]] = {}
+        """Test that a cache miss adds the coefficients, loads, and solve time to the
+        in-memory cache."""
+        cache: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
         coefficients = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
-        result = _convergence_cache.cached_solve(cache, "key", lambda: coefficients)
+        loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
+        result = _convergence_cache.cached_solve(
+            cache, "key", lambda: (coefficients, loads)
+        )
         self.assertIn("key", cache)
         npt.assert_array_equal(cache["key"][0], coefficients)
-        self.assertEqual(cache["key"][1], result[1])
+        npt.assert_array_equal(cache["key"][1], loads)
+        self.assertEqual(cache["key"][2], result[2])
 
     def test_hit_returns_cached_without_solving(self) -> None:
-        """Test that a cache hit returns the stored coefficients and solve time and
-        skips solve."""
-        cached = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
-        cache: dict[str, tuple[np.ndarray, float]] = {"key": (cached, 42.5)}
+        """Test that a cache hit returns the stored coefficients, loads, and solve time
+        and skips solve."""
+        cached_coefficients = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
+        cached_loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
+        cache: dict[str, tuple[np.ndarray, np.ndarray, float]] = {
+            "key": (cached_coefficients, cached_loads, 42.5)
+        }
         solve_calls = 0
 
-        def solve() -> np.ndarray:
+        def solve() -> tuple[np.ndarray, np.ndarray]:
             nonlocal solve_calls
             solve_calls += 1
-            return np.zeros((1, 6), dtype=float)
+            return np.zeros((1, 6), dtype=float), np.zeros((1, 6), dtype=float)
 
-        result_coefficients, result_solve_time = _convergence_cache.cached_solve(
-            cache, "key", solve
+        result_coefficients, result_loads, result_solve_time = (
+            _convergence_cache.cached_solve(cache, "key", solve)
         )
-        npt.assert_array_equal(result_coefficients, cached)
+        npt.assert_array_equal(result_coefficients, cached_coefficients)
+        npt.assert_array_equal(result_loads, cached_loads)
         self.assertEqual(result_solve_time, 42.5)
         self.assertEqual(solve_calls, 0)
 
     def test_no_persist_callback_does_not_write(self) -> None:
         """Test that a miss with no persist callback writes nothing to disk."""
-        cache: dict[str, tuple[np.ndarray, float]] = {}
+        cache: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
         coefficients = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
+        loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cache.json"
-            _convergence_cache.cached_solve(cache, "key", lambda: coefficients)
+            _convergence_cache.cached_solve(cache, "key", lambda: (coefficients, loads))
             self.assertFalse(path.exists())
 
     def test_hit_does_not_persist(self) -> None:
         """Test that a cache hit does not invoke the persist callback."""
-        cached = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
-        cache: dict[str, tuple[np.ndarray, float]] = {"key": (cached, 42.5)}
+        cached_coefficients = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
+        cached_loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
+        cache: dict[str, tuple[np.ndarray, np.ndarray, float]] = {
+            "key": (cached_coefficients, cached_loads, 42.5)
+        }
         persist_calls = 0
 
         def persist() -> None:
@@ -109,26 +123,31 @@ class TestSolveCache(unittest.TestCase):
             persist_calls += 1
 
         _convergence_cache.cached_solve(
-            cache, "key", lambda: np.zeros((1, 6), dtype=float), persist
+            cache,
+            "key",
+            lambda: (np.zeros((1, 6), dtype=float), np.zeros((1, 6), dtype=float)),
+            persist,
         )
         self.assertEqual(persist_calls, 0)
 
     def test_write_through_persists_to_disk(self) -> None:
         """Test that a miss invokes the persist callback so the entry reloads."""
-        cache: dict[str, tuple[np.ndarray, float]] = {}
+        cache: dict[str, tuple[np.ndarray, np.ndarray, float]] = {}
         coefficients = np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float)
+        loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cache.json"
             _convergence_cache.cached_solve(
                 cache,
                 "key",
-                lambda: coefficients,
+                lambda: (coefficients, loads),
                 lambda: _convergence_cache.write_cache(path, cache, {}),
             )
             reloaded = _convergence_cache.load_solve_cache(path)
         self.assertIn("key", reloaded)
         npt.assert_array_equal(reloaded["key"][0], coefficients)
-        self.assertEqual(reloaded["key"][1], cache["key"][1])
+        npt.assert_array_equal(reloaded["key"][1], loads)
+        self.assertEqual(reloaded["key"][2], cache["key"][2])
 
     def test_load_missing_file_returns_empty(self) -> None:
         """Test that loading a missing cache file returns an empty cache."""
@@ -142,7 +161,13 @@ class TestSolveCache(unittest.TestCase):
 
     def test_load_version_mismatch_returns_empty(self) -> None:
         """Test that a cache file with a mismatched schema version is ignored."""
-        cache = {"key": (np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float), 42.5)}
+        cache = {
+            "key": (
+                np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float),
+                np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float),
+                42.5,
+            )
+        }
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cache.json"
             _convergence_cache.write_cache(path, cache, {})
@@ -153,14 +178,22 @@ class TestSolveCache(unittest.TestCase):
                 json.dump(data, cache_file)
             self.assertEqual(_convergence_cache.load_solve_cache(path), {})
 
-    def test_round_trip_preserves_coefficients_and_solve_times(self) -> None:
-        """Test that writing then loading a cache preserves its coefficients and solve
-        times."""
+    def test_round_trip_preserves_coefficients_loads_and_solve_times(self) -> None:
+        """Test that writing then loading a cache preserves its coefficients, loads, and
+        solve times."""
         cache = {
-            "first": (np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float), 1.25),
+            "first": (
+                np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float),
+                np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float),
+                1.25,
+            ),
             "second": (
                 np.array(
                     [[0.1, 0.2, 0.3, 0.4, 0.5, 0.6], [1.1, 1.2, 1.3, 1.4, 1.5, 1.6]],
+                    dtype=float,
+                ),
+                np.array(
+                    [[7.1, 7.2, 7.3, 7.4, 7.5, 7.6], [8.1, 8.2, 8.3, 8.4, 8.5, 8.6]],
                     dtype=float,
                 ),
                 600.0,
@@ -173,11 +206,39 @@ class TestSolveCache(unittest.TestCase):
         self.assertEqual(set(reloaded), set(cache))
         for key in cache:
             npt.assert_array_equal(reloaded[key][0], cache[key][0])
-            self.assertEqual(reloaded[key][1], cache[key][1])
+            npt.assert_array_equal(reloaded[key][1], cache[key][1])
+            self.assertEqual(reloaded[key][2], cache[key][2])
+
+    def test_nan_coefficient_round_trips_as_null(self) -> None:
+        """Test that a NaN coefficient is written as null, which keeps the file valid
+        JSON, and is read back as NaN."""
+        coefficients = np.array([[1.0, np.nan, 3.0, 4.0, np.nan, 6.0]], dtype=float)
+        loads = np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float)
+        cache = {"key": (coefficients, loads, 42.5)}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cache.json"
+            _convergence_cache.write_cache(path, cache, {})
+            text = path.read_text()
+            with open(path) as cache_file:
+                data = json.load(cache_file)
+            reloaded = _convergence_cache.load_solve_cache(path)
+        self.assertNotIn("NaN", text)
+        self.assertEqual(
+            data["entries"]["key"]["coefficients"],
+            [[1.0, None, 3.0, 4.0, None, 6.0]],
+        )
+        npt.assert_array_equal(reloaded["key"][0], coefficients)
+        npt.assert_array_equal(reloaded["key"][1], loads)
 
     def test_write_ends_file_with_single_newline(self) -> None:
         """Test that writing a cache ends the file with exactly one newline."""
-        cache = {"key": (np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float), 42.5)}
+        cache = {
+            "key": (
+                np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float),
+                np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float),
+                42.5,
+            )
+        }
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cache.json"
             _convergence_cache.write_cache(path, cache, {})
@@ -224,13 +285,35 @@ class TestSolveCache(unittest.TestCase):
         """Test that a current-version file whose entries section holds a malformed
         entry is ignored with a warning."""
         # The variants cover an entry that is not a dict, an entry missing its
-        # coefficients, an entry missing its solve time, and an entry with non-numeric
-        # coefficients.
+        # coefficients, an entry missing its loads, an entry missing its solve time, and
+        # an entry with non-numeric coefficients.
         malformed_entries: tuple[dict[str, object], ...] = (
             {"key": [1.0, 2.0, 3.0]},
-            {"key": {"solve_time": 42.5}},
-            {"key": {"coefficients": [[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]]}},
-            {"key": {"coefficients": [["junk"] * 6], "solve_time": 42.5}},
+            {
+                "key": {
+                    "loads": [[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]],
+                    "solve_time": 42.5,
+                }
+            },
+            {
+                "key": {
+                    "coefficients": [[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]],
+                    "solve_time": 42.5,
+                }
+            },
+            {
+                "key": {
+                    "coefficients": [[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]],
+                    "loads": [[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]],
+                }
+            },
+            {
+                "key": {
+                    "coefficients": [["junk"] * 6],
+                    "loads": [[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]],
+                    "solve_time": 42.5,
+                }
+            },
         )
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "cache.json"
@@ -561,7 +644,11 @@ class TestMemoCacheDisk(unittest.TestCase):
         :return: None
         """
         solve_cache = {
-            "solve": (np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float), 42.5)
+            "solve": (
+                np.array([[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]], dtype=float),
+                np.array([[10.0, 20.0, 30.0, 40.0, 50.0, 60.0]], dtype=float),
+                42.5,
+            )
         }
         memo_key = _convergence_cache.solve_cache_key("abc123", "delta_time", 3, 3)
         memo_cache = {memo_key: 0.0125}
@@ -574,5 +661,6 @@ class TestMemoCacheDisk(unittest.TestCase):
 
         self.assertEqual(set(reloaded_solve), {"solve"})
         npt.assert_array_equal(reloaded_solve["solve"][0], solve_cache["solve"][0])
-        self.assertEqual(reloaded_solve["solve"][1], solve_cache["solve"][1])
+        npt.assert_array_equal(reloaded_solve["solve"][1], solve_cache["solve"][1])
+        self.assertEqual(reloaded_solve["solve"][2], solve_cache["solve"][2])
         self.assertEqual(reloaded_memos, memo_cache)

@@ -3127,10 +3127,15 @@ def get_wake_ring_vortex_surfaces(
 def get_scalars(
     airplanes: tuple[_geometry.airplane.Airplane, ...],
     scalar_type: str,
+    loads_or_coefficients: str,
     qInf__E: float,
 ) -> np.ndarray:
-    """Returns the load coefficient values from a SteadyProblem's Airplanes' Wings'
-    Panels.
+    """Returns the scalars from a SteadyProblem's Airplanes' Wings' Panels, which are
+    either their load coefficients or their forces per unit area.
+
+    Each Panel's force is divided by its area in both forms, since a Panel's force
+    scales with its area, and scalars that followed the Panels' sizes would mostly show
+    the mesh's spacing.
 
     The scalar type is taken as given rather than checked, because the public output
     functions reject an unrecognized one before any geometry is walked, and this is
@@ -3138,13 +3143,18 @@ def get_scalars(
     therefore contributes no scalars rather than raising.
 
     :param airplanes: The tuple of Airplanes with the scalars to return.
-    :param scalar_type: Determines which load coefficient to return as scalars. Can be
-        "induced drag", "crosswind force", or "lift", which respectively use each
-        Panel's induced drag, crosswind force, and lift coefficient.
+    :param scalar_type: Determines which force to return scalars for. Can be "induced
+        drag", "crosswind force", or "lift", which respectively use each Panel's induced
+        drag, crosswind force, and lift.
+    :param loads_or_coefficients: Determines the form of the scalars. Can be
+        "coefficients", which returns each Panel's force coefficient, or "loads", which
+        returns each Panel's force per unit area. It is taken as given rather than
+        checked, for the same reason as the scalar type.
     :param qInf__E: The current freestream dynamic pressure experienced by this
-        SteadyProblem's Airplane(s) (observed in the Earth frame). The units are in
-        Pascals.
-    :return: A (N,) ndarray of floats representing the N Panels' load coefficients.
+        SteadyProblem's Airplane(s) (observed in the Earth frame). It is only used when
+        loads_or_coefficients is "coefficients". The units are in pascals.
+    :return: A (N,) ndarray of floats representing the N Panels' load coefficients,
+        which are unitless, or their forces per unit area, which are in pascals.
     """
     scalars = np.empty(0, dtype=float)
 
@@ -3170,8 +3180,11 @@ def get_scalars(
             for this_panel in these_panels:
                 force = getattr(this_panel, attribute_name)
                 assert force is not None
-                coefficient = force / qInf__E / this_panel.area
-                scalars = np.hstack((scalars, coefficient))
+                if loads_or_coefficients == "loads":
+                    scalar = force / this_panel.area
+                else:
+                    scalar = force / qInf__E / this_panel.area
+                scalars = np.hstack((scalars, scalar))
 
     # Return the resulting ndarray of scalars.
     return scalars
@@ -3406,6 +3419,7 @@ def plot_scalars(
     plotter: pv.Plotter,
     these_scalars: np.ndarray,
     scalar_type: str,
+    loads_or_coefficients: str,
     min_scalar: float,
     max_scalar: float,
     color_map: matplotlib.colors.Colormap,
@@ -3420,9 +3434,12 @@ def plot_scalars(
 
     :param plotter: The Plotter used for visualization.
     :param these_scalars: A (N,) ndarray of floats representing the N Panels' load
-        coefficients.
-    :param scalar_type: Which load coefficient is represented by the scalars. Can be
-        "induced drag", "crosswind force", or "lift".
+        coefficients or forces per unit area.
+    :param scalar_type: Which force is represented by the scalars. Can be "induced
+        drag", "crosswind force", or "lift".
+    :param loads_or_coefficients: The form of the scalars, which sets the scalar bar's
+        title. Can be "coefficients", for load coefficients, or "loads", for forces per
+        unit area in pascals.
     :param min_scalar: Minimum scalar value, which is displayed as text on the Plotter.
     :param max_scalar: Maximum scalar value, which is displayed as text on the Plotter.
     :param color_map: The color map to use for scalar visualization.
@@ -3435,7 +3452,10 @@ def plot_scalars(
         TEXT_COLOR.
     :return: A list of the actors added to the plotter.
     """
-    scalar_bar_title = scalar_type.title() + " Coefficient"
+    if loads_or_coefficients == "loads":
+        scalar_bar_title = scalar_type.title() + " per Unit Area (Pa)"
+    else:
+        scalar_bar_title = scalar_type.title() + " Coefficient"
     scalar_bar_args = dict(
         title=scalar_bar_title,
         title_font_size=round(BAR_TITLE_FONT_SIZE * window_scale),
@@ -3515,6 +3535,7 @@ class ScalarColoring(NamedTuple):
 
     scalars: np.ndarray
     scalar_type: str
+    loads_or_coefficients: str
     min_scalar: float
     max_scalar: float
     color_map: matplotlib.colors.Colormap
@@ -3578,6 +3599,7 @@ def add_frame_geometry(
                 plotter,
                 coloring.scalars,
                 coloring.scalar_type,
+                coloring.loads_or_coefficients,
                 coloring.min_scalar,
                 coloring.max_scalar,
                 coloring.color_map,

@@ -858,9 +858,12 @@ def analyze_unsteady_convergence(
         cache is read or written. The default is None.
     :param force_method: The method each run of the unsteady solver uses for calculating
         aerodynamic forces. Valid options are "joukowski" which uses the Kutta Joukowski
-        theorem on each RingVortex leg, and "katz" which uses the pressure integration
+        theorem on each RingVortex leg, "katz" which uses the pressure integration
         method adapted from "Low Speed Aerodynamics" by Katz and Plotkin (Section 13.12,
-        Eq. 13.150 and 13.151). The default is "joukowski".
+        Eq. 13.150 and 13.151) with an induced drag correction that accounts for leading
+        edge suction, and "pressure" which applies the same pressure differences along
+        the Panels' normals with no such correction, neglecting leading edge suction
+        entirely. The default is "joukowski".
     :return: A tuple of one bool, three ints, and a solver, or a tuple of five Nones. In
         order, the first four elements are the converged wake state (prescribed=True and
         free=False), the converged wake length (in number of cycles for non static
@@ -981,9 +984,10 @@ def analyze_unsteady_convergence(
 
     # Validate the force_method parameter.
     force_method = _parameter_validation.str_return_str(force_method, "force_method")
-    if force_method not in ("joukowski", "katz"):
+    if force_method not in ("joukowski", "katz", "pressure"):
         raise ValueError(
-            f'force_method must be "joukowski" or "katz", got "{force_method}".'
+            'force_method must be "joukowski", "katz", or "pressure", got '
+            f'"{force_method}".'
         )
 
     run_start_time = time.time()

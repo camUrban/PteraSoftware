@@ -671,8 +671,8 @@ class FreeFlightUnsteadyProblem(CoupledUnsteadyProblem):
             )
 
         # A zero g_E with a zero weight passes the consistency check above, but it is
-        # also the all-defaults case, which is rarely what a free-flight user intends.
-        # A weightless body is still a valid model, so warn instead of raising.
+        # also the all-defaults case, which is rarely what a free-flight user intends. A
+        # weightless body is still a valid model, so warn instead of raising.
         if g_E_magnitude == 0.0:
             logger.warning(
                 "The OperatingPoint's g_E is zero, so this FreeFlightUnsteadyProblem "

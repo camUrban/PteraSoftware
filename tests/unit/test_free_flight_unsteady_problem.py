@@ -1,5 +1,6 @@
 """This module contains classes to test FreeFlightUnsteadyProblems."""
 
+import logging
 import tempfile
 import unittest
 from collections.abc import Callable
@@ -11,7 +12,12 @@ import numpy as np
 
 import pterasoftware as ps
 from pterasoftware import _mujoco_model, _problems, _transformations
-from tests.unit.fixtures import mujoco_model_fixtures, problem_fixtures
+from tests.unit.fixtures import (
+    geometry_fixtures,
+    mujoco_model_fixtures,
+    operating_point_fixtures,
+    problem_fixtures,
+)
 
 
 def _movement_and_mass() -> tuple[ps.FreeFlightMovement, float]:
@@ -469,6 +475,69 @@ class TestFreeFlightUnsteadyProblem(unittest.TestCase):
             ps.FreeFlightUnsteadyProblem(
                 movement=movement,
                 mass=mass * 2.0,
+                I_BP1_CgP1=np.eye(3, dtype=float),
+            )
+
+    def test_zero_gravity_logs_weightless_warning(self) -> None:
+        """Test that a zero g_E with a zero weight passes the consistency check but logs
+        a warning about modeling a weightless Airplane in a gravity-free world."""
+        weightless_airplane = ps.Airplane(
+            wings=[geometry_fixtures.make_type_4_wing_fixture()],
+            weight=0.0,
+        )
+        base_wing = weightless_airplane.wings[0]
+        airplane_movement = ps.AirplaneMovement(
+            base_airplane=weightless_airplane,
+            wing_movements=[
+                ps.WingMovement(
+                    base_wing=base_wing,
+                    wing_cross_section_movements=[
+                        ps.WingCrossSectionMovement(
+                            base_wing_cross_section=wing_cross_section,
+                        )
+                        for wing_cross_section in base_wing.wing_cross_sections
+                    ],
+                )
+            ],
+        )
+        base_operating_point = (
+            operating_point_fixtures.make_basic_operating_point_fixture()
+        )
+        np.testing.assert_array_equal(base_operating_point.g_E, np.zeros(3))
+        movement = ps.FreeFlightMovement(
+            airplane_movements=[airplane_movement],
+            operating_point_movement=ps.FreeFlightOperatingPointMovement(
+                base_operating_point=base_operating_point,
+            ),
+            delta_time=0.01,
+            prescribed_num_steps=3,
+            free_num_steps=2,
+        )
+
+        with self.assertLogs(
+            "pterasoftware.problems", level=logging.WARNING
+        ) as log_context:
+            ps.FreeFlightUnsteadyProblem(
+                movement=movement,
+                mass=1.0,
+                I_BP1_CgP1=np.eye(3, dtype=float),
+            )
+
+        self.assertTrue(
+            any(
+                "weightless Airplane in a gravity-free world" in message
+                and "(0.0, 0.0, 9.80665)" in message
+                for message in log_context.output
+            )
+        )
+
+    def test_nonzero_gravity_does_not_log_weightless_warning(self) -> None:
+        """Test that a nonzero g_E does not log the weightless Airplane warning."""
+        movement, mass = _movement_and_mass()
+        with self.assertNoLogs("pterasoftware.problems", level=logging.WARNING):
+            ps.FreeFlightUnsteadyProblem(
+                movement=movement,
+                mass=mass,
                 I_BP1_CgP1=np.eye(3, dtype=float),
             )
 

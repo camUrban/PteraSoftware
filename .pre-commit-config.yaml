@@ -21,7 +21,7 @@ repos:
       - id: isort
         name: fixer    isort
   - repo: https://github.com/psf/black
-    rev: 258e7dbf348bc23cb70b8cdf693481c04634ebcc  # frozen: 26.10.1
+    rev: d90b523343f036139c25bec90a5f3cc13945b33f  # frozen: 26.12.0
     hooks:
       - id: black
         name: fixer    black
@@ -34,7 +34,7 @@ repos:
         args: [--in-place, --config, ./pyproject.toml]
         files: ^(pterasoftware|examples|scripts|tests|validation|docs)/
   - repo: https://github.com/rvben/rumdl-pre-commit
-    rev: 4fe331a7a15503e1530cf27656fb08db83cffa34  # frozen: v0.3.6
+    rev: c3baf6bc5df5077455e9d9fc82f185a8c3b54fd7  # frozen: v0.4.4
     hooks:
       # Table rules only (see [tool.rumdl] in pyproject.toml).
       - id: rumdl-check
